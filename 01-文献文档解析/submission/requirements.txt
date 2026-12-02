@@ -1,0 +1,5 @@
+pdfplumber==0.11.9
+jsonschema==4.25.1
+# Optional comparison, never required by the default path:
+# firecrawl-anydoc==0.2.5
+# Local OCR: install Tesseract separately with the requested language packs.
