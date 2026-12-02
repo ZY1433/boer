@@ -1,0 +1,7 @@
+# Synthetic fixture, not a real research experiment.
+[train]
+seed = 7
+learning_rate = 0.001
+batch_size = 32
+[test]
+batch_size = 64

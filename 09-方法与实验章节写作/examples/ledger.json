@@ -1,0 +1,31 @@
+{
+  "title": "方法与实验设置（合成接口示例）",
+  "language": "zh",
+  "reviewed": true,
+  "requested_status": "partial",
+  "evidence": [
+    {"id":"E1","source_id":"S1","line_start":2,"line_end":5,"quote":"seed = 7\nlearning_rate = 0.001\nbatch_size = 32"},
+    {"id":"E2","source_id":"S1","line_start":6,"line_end":7,"quote":"[test]\nbatch_size = 64"},
+    {"id":"E3","source_id":"S2","line_start":2,"line_end":2,"quote":"方法输入为 ToySet v1 的演示记录，先按固定划分读取，再对训练子集拟合标准化参数，最后用于验证与测试转换；输出为处理后的三个子集，检查转换后记录数不变。"},
+    {"id":"E4","source_id":"S2","line_start":3,"line_end":3,"quote":"ToySet v1 共 100 条演示记录；训练、验证、测试分别为 60、20、20 条。固定划分由演示清单给出，不重新随机划分。"},
+    {"id":"E5","source_id":"S2","line_start":4,"line_end":4,"quote":"基线为 Baseline-A v1，与方法使用相同划分与训练轮数；比较指标为测试集准确率。本演示未提供指标数值、重复次数或统计显著性结果。"},
+    {"id":"E6","source_id":"S2","line_start":5,"line_end":6,"quote":"配置仅描述预期设置；未提供执行日志、硬件、软件环境版本、代码提交或实际运行命令。\n演示只说明写作接口；没有跨数据集验证，不能据此推断真实模型性能。"}
+  ],
+  "sections": [
+    {"category":"steps","heading":"方法步骤","paragraphs":[{"text":"输入为 ToySet v1 的演示记录。首先读取固定划分，然后仅使用训练子集拟合标准化参数，并将其应用于验证和测试子集。处理后的三个子集作为输出，以各子集记录数保持不变作为检查条件。","evidence":["E3"]}]},
+    {"category":"settings","heading":"实验设置","paragraphs":[{"text":"训练配置将随机种子设为 7、学习率设为 0.001，训练批大小为 32；测试批大小单独设为 64。上述数值来自配置，实际执行条件尚未通过日志核实。","evidence":["E1","E2","E6"]}]},
+    {"category":"parameters","heading":"参数记录","paragraphs":[{"text":"训练与测试采用不同批大小，分别为 32 和 64；参数表按阶段分别列出，以保留两个设置各自的作用范围。","evidence":["E1","E2"]}]},
+    {"category":"data","heading":"数据与划分","paragraphs":[{"text":"演示数据 ToySet v1 包含 100 条记录，其中训练、验证与测试子集分别包含 60、20 与 20 条记录。划分使用固定清单，不重新随机采样；标准化参数仅由训练子集拟合。","evidence":["E3","E4"]}]},
+    {"category":"controls","heading":"对照与评价","paragraphs":[{"text":"基线 Baseline-A v1 与方法使用相同数据划分及训练轮数，以测试集准确率作为比较指标。材料未给出指标数值、重复次数及统计显著性结果，因而本示例不作性能优劣结论。","evidence":["E5"]}]},
+    {"category":"reproducibility","heading":"复现条件与适用范围","paragraphs":[{"text":"本示例仅验证写作接口。执行日志、硬件、软件环境版本、代码提交和运行命令均尚未提供，实际复现仍需补齐这些材料；当前没有跨数据集验证依据，不能据此推断真实模型性能。","evidence":["E6"]}]}
+  ],
+  "parameters": [
+    {"name":"seed","value":7,"unit":"不适用（随机种子）","target":"演示方法","phase":"train","run_id":"planned-demo","evidence":["E1"]},
+    {"name":"learning_rate","value":0.001,"unit":"待确认","target":"演示方法","phase":"train","run_id":"planned-demo","evidence":["E1"]},
+    {"name":"batch_size","value":32,"unit":"条记录","target":"演示方法","phase":"train","run_id":"planned-demo","evidence":["E1"]},
+    {"name":"batch_size","value":64,"unit":"条记录","target":"演示方法","phase":"test","run_id":"planned-demo","evidence":["E2"]}
+  ],
+  "uncertainty": ["请提供实际执行日志、硬件、环境版本、代码提交和复现命令。", "请确认学习率单位约定、重复次数与指标统计方式。"],
+  "changes": [{"action":"create","reason":"由合成配置和笔记生成接口演示稿；没有原稿。"}],
+  "not_applicable": {}
+}

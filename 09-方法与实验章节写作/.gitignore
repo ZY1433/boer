@@ -1,0 +1,6 @@
+.uv-cache/
+.venv/
+__pycache__/
+*.pyc
+work/
+verification/
