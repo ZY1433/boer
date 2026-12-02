@@ -1,0 +1,7 @@
+{
+  "case_id": "synthetic-intro-demo",
+  "status": "complete",
+  "manuscript": "manuscript.md",
+  "evidence_file": "evidence.json",
+  "custom_review_note": {"example_only": true, "meaning": "合成接口示例完成；不是正式案例、真实科研结果或平台评分。"}
+}

@@ -1,0 +1,18 @@
+{
+  "case_id": "synthetic-intro-demo",
+  "example_only": true,
+  "materials": ["paper_a.txt", "paper_b.txt", "our_study.txt"],
+  "organizer_extra_input": {"must_survive": true},
+  "output_contract": {
+    "type": "object",
+    "required": ["case_id", "status", "manuscript", "evidence_file", "custom_review_note"],
+    "additionalProperties": false,
+    "properties": {
+      "case_id": {"type": "string"},
+      "status": {"enum": ["complete", "partial", "failed"]},
+      "manuscript": {"type": "string", "minLength": 1},
+      "evidence_file": {"type": "string", "minLength": 1},
+      "custom_review_note": {"type": "object", "required": ["example_only"], "properties": {"example_only": {"const": true}}}
+    }
+  }
+}

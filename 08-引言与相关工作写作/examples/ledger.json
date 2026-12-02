@@ -1,0 +1,40 @@
+{
+  "case_id": "synthetic-intro-demo",
+  "title": "合成示例：动态噪声条件下的阈值校准",
+  "language": "zh",
+  "citation_style": "numeric",
+  "sources": [
+    {"id": "A", "kind": "literature", "path": "paper_a.txt", "title": "固定阈值的受限评估（合成教学文献）", "authors": ["示例甲"], "year": "2024", "venue": "合成资料集", "required": true},
+    {"id": "B", "kind": "literature", "path": "paper_b.txt", "title": "自适应阈值与标注依赖（合成教学文献）", "authors": ["示例乙"], "year": "2025", "venue": "合成资料集", "required": true},
+    {"id": "OWN", "kind": "own_work", "path": "our_study.txt", "title": "无新增标注的阈值校准实验（合成实验）", "authors": ["示例研究组"], "year": "2026", "venue": "合成实验记录"}
+  ],
+  "evidence": [
+    {"id": "E1", "source_id": "A", "quote": "固定阈值方法在同一传感器的稳定噪声条件下进行评估。", "locator": "paper_a.txt 第3行", "start_line": 3, "end_line": 3},
+    {"id": "E2", "source_id": "A", "quote": "该研究未评估噪声随时间变化的场景。", "locator": "paper_a.txt 第4行", "start_line": 4, "end_line": 4},
+    {"id": "E3", "source_id": "B", "quote": "自适应阈值方法可以根据已有标注调整阈值。", "locator": "paper_b.txt 第3行", "start_line": 3, "end_line": 3},
+    {"id": "E4", "source_id": "B", "quote": "该研究需要持续获得人工标注；未评估无新增标注时的动态噪声场景。", "locator": "paper_b.txt 第4行", "start_line": 4, "end_line": 4},
+    {"id": "E5", "source_id": "OWN", "quote": "方法：使用无新增标注的滑动窗口统计量校准阈值。", "locator": "our_study.txt 方法，第3行", "start_line": 3, "end_line": 3},
+    {"id": "E6", "source_id": "OWN", "quote": "表1：在该合成数据的动态噪声设置下，固定阈值误报率为12%，校准方法为8%。", "locator": "our_study.txt 表1，第4行", "start_line": 4, "end_line": 4},
+    {"id": "E7", "source_id": "OWN", "quote": "仅评估了该合成数据，未进行跨传感器迁移测试。", "locator": "our_study.txt 第5行", "start_line": 5, "end_line": 5}
+  ],
+  "claims": [
+    {"id": "C1", "kind": "fact", "text": "给定材料中的固定阈值研究在同一传感器、稳定噪声条件下开展评估，噪声随时间变化时的适用性尚未在该研究中得到检验。", "evidence_ids": ["E1", "E2"], "review": {"verdict": "supported", "reason": "限定为资料A的实验范围，没有外推整个领域。"}},
+    {"id": "C2", "kind": "fact", "text": "按阈值调整机制，给定相关工作可分为固定阈值与标注驱动的自适应阈值两条路线。前者在稳定噪声条件下评估；后者依据已有标注调整阈值，但依赖持续的人工标注。两者的适用条件应分别从噪声变化与标注可得性比较。", "evidence_ids": ["E1", "E3", "E4"], "review": {"verdict": "supported", "reason": "方法区分与条件均来自A/B，没有声称性能优劣。"}},
+    {"id": "C3", "kind": "author_judgment", "text": "在所给材料范围内，无新增标注条件下的动态噪声评估仍未被覆盖：固定阈值工作未考察时变噪声，标注驱动工作未考察无新增标注的对应场景。由此，本研究聚焦这一条件组合的阈值校准，而不据此宣称领域内不存在其他方案。", "evidence_ids": ["E2", "E4"], "review": {"verdict": "supported", "reason": "由两篇资料明确未评估的条件推导有边界的材料空白。"}},
+    {"id": "C4", "kind": "fact", "text": "本研究采用无新增标注的滑动窗口统计量校准阈值。在给定合成数据的动态噪声设置下，固定阈值与校准方法的误报率分别为12%和8%。这一结果限定于当前合成数据，跨传感器迁移效果尚未评估。", "evidence_ids": ["E5", "E6", "E7"], "review": {"verdict": "supported", "reason": "方法、两个百分数及未评估边界逐项对应本研究记录，未宣称统计显著性。"}}
+  ],
+  "groups": [
+    {"name": "固定阈值", "basis": "阈值不随新增标注更新", "source_ids": ["A"], "comparison": "设置：单传感器稳定噪声(E1)；未覆盖：时变噪声(E2)。性能数值未提供，不比较优劣。"},
+    {"name": "标注驱动自适应阈值", "basis": "依赖已有与持续人工标注调整阈值", "source_ids": ["B"], "comparison": "更新机制：已有标注(E3)；数据要求：持续人工标注；未覆盖：无新增标注动态噪声(E4)。"}
+  ],
+  "gaps": [{"claim_id": "C3", "premise_claim_ids": ["C1", "C2"], "reasoning": "E2/E4共同未覆盖无新增标注与动态噪声条件组合；只在所给材料范围内成立。"}],
+  "contributions": [{"claim_id": "C4", "own_evidence_ids": ["E5", "E6", "E7"], "scope": "仅合成数据动态噪声，不含迁移或显著性结论。"}],
+  "sections": [
+    {"key": "background", "title": "研究背景", "claim_ids": ["C1"]},
+    {"key": "related_work", "title": "相关工作", "claim_ids": ["C2"]},
+    {"key": "gap", "title": "研究空白", "claim_ids": ["C3"]},
+    {"key": "contributions", "title": "本文贡献", "claim_ids": ["C4"]}
+  ],
+  "uncertainty": [],
+  "changes": [{"location": "全文", "reason": "合成示例新稿；材料原有未评估边界已保留，不冒充正式案例。"}]
+}
