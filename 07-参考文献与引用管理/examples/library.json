@@ -1,0 +1,4 @@
+[
+  {"id":"demo","type":"report","title":"Synthetic citation audit example","author":[{"literal":"Example Group"}],"issued":{"date-parts":[[2026]]}},
+  {"id":"demo-copy","type":"report","title":"Synthetic citation audit example","author":[{"literal":"Example Group"}],"issued":{"date-parts":[[2026]]}}
+]
