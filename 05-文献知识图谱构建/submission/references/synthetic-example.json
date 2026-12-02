@@ -1,0 +1,55 @@
+{
+  "notice": "SYNTHETIC INTERFACE EXAMPLE ONLY; not an official case or scientific evidence.",
+  "case": {"case_id":"synthetic-literature-demo","output_contract":{"answer":"string","coverage":"object","unknown_future_field":"object","status":"string"}},
+  "manifest": {"papers":[
+    {"source_id":"paper-a","doi":"synthetic:paper-a","title":"Synthetic paper A","authors":["Example A"],"license":"CC0 synthetic fixture"},
+    {"source_id":"paper-b","doi":"synthetic:paper-b","title":"Synthetic paper B","authors":["Example B"],"license":"CC0 synthetic fixture"}
+  ]},
+  "materials": {
+    "primary-material.json":{"paragraphs":[
+      {"paragraph_id":"a1","text":"Spectral method (SM) estimates spectra. Sample X was measured using SM at 20 C.","section":"Methods"},
+      {"paragraph_id":"a2","text":"Under protocol P, SM outperformed baseline B on accuracy: 0.90 versus 0.80.","section":"Results"},
+      {"paragraph_id":"a3","text":"Earlier work suggested SM may support screening; we did not test screening.","section":"Discussion"}
+    ]},
+    "secondary-material.json":{"paragraphs":[
+      {"paragraph_id":"b1","text":"Spectral method (SM) estimates spectra. Sample X in this study is a separately prepared sample measured using SM at 30 C.","section":"Methods"},
+      {"paragraph_id":"b2","text":"Under protocol Q, SM did not outperform baseline B on accuracy: 0.70 versus 0.75.","section":"Results"}
+    ]}
+  },
+  "spec":{"sources":[
+    {"source_id":"paper-a","manifest_pointer":"/papers/0","paragraph_sets":[{"path":"primary-material.json","pointer":"/paragraphs"}]},
+    {"source_id":"paper-b","manifest_pointer":"/papers/1","paragraph_sets":[{"path":"secondary-material.json","pointer":"/paragraphs"}]}
+  ]},
+  "extraction": {
+    "nodes":[
+      {"key":"method","source_id":"paper-a","label":"Spectral method","type":"method","level":"concept","evidence":[{"source_id":"paper-a","paragraph_id":"a1","quote":"Spectral method (SM) estimates spectra."}],"aliases":[{"label":"SM","evidence":[{"source_id":"paper-a","paragraph_id":"a1","quote":"Spectral method (SM)"}]}]},
+      {"key":"sample","source_id":"paper-a","label":"Sample X","type":"material","level":"instance","evidence":[{"source_id":"paper-a","paragraph_id":"a1","quote":"Sample X was measured using SM at 20 C."}]},
+      {"key":"baseline","source_id":"paper-a","label":"baseline B","type":"method","level":"concept","evidence":[{"source_id":"paper-a","paragraph_id":"a2","quote":"baseline B"}]},
+      {"key":"screening","source_id":"paper-a","label":"screening","type":"task","level":"concept","evidence":[{"source_id":"paper-a","paragraph_id":"a3","quote":"we did not test screening."}]},
+      {"key":"method","source_id":"paper-b","label":"Spectral method","type":"method","level":"concept","evidence":[{"source_id":"paper-b","paragraph_id":"b1","quote":"Spectral method (SM) estimates spectra."}]},
+      {"key":"sample","source_id":"paper-b","label":"Sample X","type":"material","level":"instance","evidence":[{"source_id":"paper-b","paragraph_id":"b1","quote":"Sample X in this study is a separately prepared sample measured using SM at 30 C."}]},
+      {"key":"baseline","source_id":"paper-b","label":"baseline B","type":"method","level":"concept","evidence":[{"source_id":"paper-b","paragraph_id":"b2","quote":"baseline B"}]}
+    ],
+    "edges":[
+      {"from":"paper-a:sample","to":"paper-a:method","type":"measured_using","source_id":"paper-a","conditions":{"temperature":"20 C"},"attribution":"author_method","polarity":"positive","evidence_strength":"direct","evidence":[{"source_id":"paper-a","paragraph_id":"a1","quote":"Sample X was measured using SM at 20 C."}]},
+      {"from":"paper-b:sample","to":"paper-b:method","type":"measured_using","source_id":"paper-b","conditions":{"temperature":"30 C"},"attribution":"author_method","polarity":"positive","evidence_strength":"direct","evidence":[{"source_id":"paper-b","paragraph_id":"b1","quote":"Sample X in this study is a separately prepared sample measured using SM at 30 C."}]},
+      {"from":"paper-a:method","to":"paper-a:baseline","type":"outperforms","source_id":"paper-a","conditions":{"protocol":"P","metric":"accuracy","value":"0.90 versus 0.80"},"attribution":"author_result","polarity":"positive","evidence_strength":"direct","evidence":[{"source_id":"paper-a","paragraph_id":"a2","quote":"Under protocol P, SM outperformed baseline B on accuracy: 0.90 versus 0.80."}]},
+      {"from":"paper-b:method","to":"paper-b:baseline","type":"outperforms","source_id":"paper-b","conditions":{"protocol":"Q","metric":"accuracy","value":"0.70 versus 0.75"},"attribution":"author_result","polarity":"negative","evidence_strength":"direct","evidence":[{"source_id":"paper-b","paragraph_id":"b2","quote":"Under protocol Q, SM did not outperform baseline B on accuracy: 0.70 versus 0.75."}]},
+      {"from":"paper-a:method","to":"paper-a:screening","type":"supports","source_id":"paper-a","conditions":{"tested_here":false},"attribution":"cited","polarity":"uncertain","evidence_strength":"tentative","evidence":[{"source_id":"paper-a","paragraph_id":"a3","quote":"Earlier work suggested SM may support screening; we did not test screening."}]}
+    ],
+    "alignments":[
+      {"left":"paper-a:method","right":"paper-b:method","decision":"merge","basis":"definition_match","reason":"The two synthetic paragraphs explicitly give the same method definition; physical samples remain separate.","evidence":[{"source_id":"paper-a","paragraph_id":"a1","quote":"Spectral method (SM) estimates spectra."},{"source_id":"paper-b","paragraph_id":"b1","quote":"Spectral method (SM) estimates spectra."}]},
+      {"left":"paper-a:sample","right":"paper-b:sample","decision":"keep_separate","basis":"different_instances","reason":"Distinct prepared samples in separate papers and temperatures; same label is not identity.","evidence":[{"source_id":"paper-a","paragraph_id":"a1","quote":"Sample X was measured using SM at 20 C."},{"source_id":"paper-b","paragraph_id":"b1","quote":"Sample X in this study is a separately prepared sample measured using SM at 30 C."}]},
+      {"left":"paper-a:baseline","right":"paper-b:baseline","decision":"uncertain","basis":"name_only","reason":"Same label but no shared definition; do not merge.","evidence":[{"source_id":"paper-a","paragraph_id":"a2","quote":"baseline B"},{"source_id":"paper-b","paragraph_id":"b2","quote":"baseline B"}]}
+    ],
+    "uncertainty":["Baseline identity is unconfirmed; protocol P and Q results cannot be combined or treated as a same-condition contradiction."]
+  },
+  "requests":[
+    {"kind":"neighborhood","entity":"paper-a:sample","direction":"out"},
+    {"kind":"relations","filters":{"type":"outperforms","polarity":"positive","conditions":{"protocol":"P"}}},
+    {"kind":"cross_source"},
+    {"kind":"path","from":"paper-a:sample","to":"paper-a:baseline","max_hops":2},
+    {"kind":"relations","filters":{"type":"cures"}}
+  ],
+  "payload":{"answer":"Synthetic demonstration: two source-scoped samples and five assertions retained; matching method concepts linked by audited redirect.","coverage":{"paper-a":["a1","a2","a3"],"paper-b":["b1","b2"]},"unknown_future_field":{"preserved":true},"status":"partial","semantic_review":{"completed":true,"notes":"Synthetic fixture manually reviewed: method definition equivalent, samples distinct, P/Q conditions different, cited screening tentative; baseline alignment unresolved."}}
+}
