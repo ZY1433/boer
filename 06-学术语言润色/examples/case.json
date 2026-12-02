@@ -1,0 +1,12 @@
+{
+  "case_id": "example-polish-01",
+  "task": "示例：最小语法修改和词表一致性；不是正式案例。",
+  "output_contract": {
+    "case_id": "原案例标识",
+    "main_result": "完整润色稿",
+    "change_records": "逐句修改记录",
+    "sources": "来源映射",
+    "status": "真实运行状态",
+    "uncertainty": "未决问题"
+  }
+}
