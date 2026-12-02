@@ -1,0 +1,35 @@
+SYNTHETIC TEACHING MATERIAL. This is not a real paper or an official case. Title: Synthetic catalyst and sensor study. Author: Example Researcher. Year: 2026. Version: teaching-v1.
+
+At 25 degrees C, catalyst A increased yield from 40% to 60% compared with the untreated control and reduced reaction time from 10 to 8 minutes.
+
+At 50 degrees C, catalyst A produced a yield of 55%.
+
+For catalyst B versus the untreated control, the yield difference was not statistically significant (p = 0.30; n = 12).
+
+After 24 hours in buffer X, catalyst A retained 90% of its initial activity.
+
+In the tested batch, coating C did not reduce leakage relative to the uncoated control.
+
+For sensor S in water at 20 degrees C, the detection limit was 2 mg/L.
+
+For sensor S in water at 20 degrees C, the response time was 4 seconds.
+
+In 30 observational samples, temperature was positively associated with signal intensity; the study did not establish causation.
+
+The linear model predicted signal intensity with cross-validated R2 = 0.72 in the 30-sample dataset.The median particle diameter in batch D was 10 nm (interquartile range 8 to 12 nm).
+
+Cell line E was exposed to compound F at 5 micromolar for 48 hours.
+
+Under that exposure, cell line E viability was 80% of vehicle-control viability.
+
+For the viability comparison, the mean difference was -20 percentage points (95% CI -28 to -12).
+
+Figure 1 caption: Sensor S was stable for 7 days at 20 degrees C in water.
+
+Table 1: Catalyst A, three independent batches, mean yield 60%, standard deviation 3 percentage points, temperature 25 degrees C.
+
+The authors hypothesized that pore structure explained the yield improvement; no mechanistic experiment was performed.
+
+A preliminary measurement reported a 65% yield for catalyst A at 25 degrees C. The corrected measurement for the same sample was 60%.
+
+No survival outcome was measured. The experiment did not include human participants.

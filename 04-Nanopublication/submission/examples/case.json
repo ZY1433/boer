@@ -1,0 +1,17 @@
+{
+  "case_id": "SYNTHETIC-20",
+  "example_only": true,
+  "task_file": "task.md",
+  "materials": [
+    "source.txt"
+  ],
+  "output_contract": {
+    "case_id": "Original ID",
+    "status": "Execution state",
+    "main_result": "Atomic claims",
+    "sources": "Source metadata and evidence",
+    "uncertainty": "Boundaries",
+    "change_records": "Actual changes",
+    "custom_review_note": "An extra field that must not disappear"
+  }
+}

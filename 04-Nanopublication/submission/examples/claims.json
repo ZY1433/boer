@@ -1,0 +1,794 @@
+{
+  "case_id": "SYNTHETIC-20",
+  "assertions": [
+    {
+      "id": "A01",
+      "text": "At 25 degrees C, catalyst A increased yield from 40% to 60% versus untreated control.",
+      "subject": "catalyst A",
+      "relation": "increases",
+      "relation_label": "increases",
+      "object": "yield",
+      "qualifiers": {
+        "condition": "25 degrees C",
+        "comparator": "untreated control",
+        "estimate": "40% to 60%"
+      },
+      "polarity": "positive",
+      "modality": "observed",
+      "evidence": [
+        {
+          "source_id": "S1",
+          "unit_id": "p1.para2",
+          "quote": "At 25 degrees C, catalyst A increased yield from 40% to 60% compared with the untreated control and reduced reaction time from 10 to 8 minutes.",
+          "role": "supports",
+          "locator": {
+            "page": 1,
+            "paragraph": 2
+          }
+        }
+      ],
+      "status": "accepted",
+      "uncertainty": [],
+      "confidence": {
+        "level": "high",
+        "basis": "Exact synthetic passage states this scoped claim; this is extraction confidence, not scientific probability."
+      },
+      "review": {
+        "atomic": true,
+        "scope_preserved": true,
+        "entailment": "supported",
+        "rationale": "One outcome with the stated population, comparison and conditions retained."
+      }
+    },
+    {
+      "id": "A02",
+      "text": "At 25 degrees C, catalyst A reduced reaction time from 10 to 8 minutes versus untreated control.",
+      "subject": "catalyst A",
+      "relation": "decreases",
+      "relation_label": "decreases",
+      "object": "reaction time",
+      "qualifiers": {
+        "condition": "25 degrees C",
+        "comparator": "untreated control",
+        "estimate": "10 to 8 minutes"
+      },
+      "polarity": "positive",
+      "modality": "observed",
+      "evidence": [
+        {
+          "source_id": "S1",
+          "unit_id": "p1.para2",
+          "quote": "At 25 degrees C, catalyst A increased yield from 40% to 60% compared with the untreated control and reduced reaction time from 10 to 8 minutes.",
+          "role": "supports",
+          "locator": {
+            "page": 1,
+            "paragraph": 2
+          }
+        }
+      ],
+      "status": "accepted",
+      "uncertainty": [],
+      "confidence": {
+        "level": "high",
+        "basis": "Exact synthetic passage states this scoped claim; this is extraction confidence, not scientific probability."
+      },
+      "review": {
+        "atomic": true,
+        "scope_preserved": true,
+        "entailment": "supported",
+        "rationale": "One outcome with the stated population, comparison and conditions retained."
+      }
+    },
+    {
+      "id": "A03",
+      "text": "Catalyst A produced 55% yield at 50 degrees C.",
+      "subject": "catalyst A",
+      "relation": "measured_as",
+      "relation_label": "measured as",
+      "object": "55% yield",
+      "qualifiers": {
+        "condition": "50 degrees C"
+      },
+      "polarity": "positive",
+      "modality": "observed",
+      "evidence": [
+        {
+          "source_id": "S1",
+          "unit_id": "p1.para3",
+          "quote": "At 50 degrees C, catalyst A produced a yield of 55%.",
+          "role": "supports",
+          "locator": {
+            "page": 1,
+            "paragraph": 3
+          }
+        }
+      ],
+      "status": "accepted",
+      "uncertainty": [],
+      "confidence": {
+        "level": "high",
+        "basis": "Exact synthetic passage states this scoped claim; this is extraction confidence, not scientific probability."
+      },
+      "review": {
+        "atomic": true,
+        "scope_preserved": true,
+        "entailment": "supported",
+        "rationale": "One outcome with the stated population, comparison and conditions retained."
+      }
+    },
+    {
+      "id": "A04",
+      "text": "The yield difference for catalyst B versus untreated control was not statistically significant (p=0.30; n=12).",
+      "subject": "catalyst B yield",
+      "relation": "no_significant_difference",
+      "relation_label": "no significant difference",
+      "object": "untreated control yield",
+      "qualifiers": {
+        "p_value": "0.30",
+        "n": 12
+      },
+      "polarity": "positive",
+      "modality": "observed",
+      "evidence": [
+        {
+          "source_id": "S1",
+          "unit_id": "p1.para4",
+          "quote": "For catalyst B versus the untreated control, the yield difference was not statistically significant (p = 0.30; n = 12).",
+          "role": "supports",
+          "locator": {
+            "page": 1,
+            "paragraph": 4
+          }
+        }
+      ],
+      "status": "accepted",
+      "uncertainty": [],
+      "confidence": {
+        "level": "high",
+        "basis": "Exact synthetic passage states this scoped claim; this is extraction confidence, not scientific probability."
+      },
+      "review": {
+        "atomic": true,
+        "scope_preserved": true,
+        "entailment": "supported",
+        "rationale": "One outcome with the stated population, comparison and conditions retained."
+      }
+    },
+    {
+      "id": "A05",
+      "text": "Catalyst A retained 90% activity after 24 hours in buffer X.",
+      "subject": "catalyst A",
+      "relation": "measured_as",
+      "relation_label": "measured as",
+      "object": "90% initial activity",
+      "qualifiers": {
+        "time": "24 hours",
+        "condition": "buffer X"
+      },
+      "polarity": "positive",
+      "modality": "observed",
+      "evidence": [
+        {
+          "source_id": "S1",
+          "unit_id": "p1.para5",
+          "quote": "After 24 hours in buffer X, catalyst A retained 90% of its initial activity.",
+          "role": "supports",
+          "locator": {
+            "page": 1,
+            "paragraph": 5
+          }
+        }
+      ],
+      "status": "accepted",
+      "uncertainty": [],
+      "confidence": {
+        "level": "high",
+        "basis": "Exact synthetic passage states this scoped claim; this is extraction confidence, not scientific probability."
+      },
+      "review": {
+        "atomic": true,
+        "scope_preserved": true,
+        "entailment": "supported",
+        "rationale": "One outcome with the stated population, comparison and conditions retained."
+      }
+    },
+    {
+      "id": "A06",
+      "text": "Coating C did not reduce leakage versus uncoated control in the tested batch.",
+      "subject": "coating C",
+      "relation": "decreases",
+      "relation_label": "decreases",
+      "object": "leakage",
+      "qualifiers": {
+        "population": "tested batch",
+        "comparator": "uncoated control"
+      },
+      "polarity": "negative",
+      "modality": "observed",
+      "evidence": [
+        {
+          "source_id": "S1",
+          "unit_id": "p1.para6",
+          "quote": "In the tested batch, coating C did not reduce leakage relative to the uncoated control.",
+          "role": "supports",
+          "locator": {
+            "page": 1,
+            "paragraph": 6
+          }
+        }
+      ],
+      "status": "accepted",
+      "uncertainty": [],
+      "confidence": {
+        "level": "high",
+        "basis": "Exact synthetic passage states this scoped claim; this is extraction confidence, not scientific probability."
+      },
+      "review": {
+        "atomic": true,
+        "scope_preserved": true,
+        "entailment": "supported",
+        "rationale": "One outcome with the stated population, comparison and conditions retained."
+      }
+    },
+    {
+      "id": "A07",
+      "text": "Sensor S detection limit in water at 20 degrees C was 2 mg/L.",
+      "subject": "sensor S",
+      "relation": "measured_as",
+      "relation_label": "measured as",
+      "object": "detection limit 2 mg/L",
+      "qualifiers": {
+        "condition": "water at 20 degrees C",
+        "unit": "mg/L"
+      },
+      "polarity": "positive",
+      "modality": "observed",
+      "evidence": [
+        {
+          "source_id": "S1",
+          "unit_id": "p1.para7",
+          "quote": "For sensor S in water at 20 degrees C, the detection limit was 2 mg/L.",
+          "role": "supports",
+          "locator": {
+            "page": 1,
+            "paragraph": 7
+          }
+        }
+      ],
+      "status": "accepted",
+      "uncertainty": [],
+      "confidence": {
+        "level": "high",
+        "basis": "Exact synthetic passage states this scoped claim; this is extraction confidence, not scientific probability."
+      },
+      "review": {
+        "atomic": true,
+        "scope_preserved": true,
+        "entailment": "supported",
+        "rationale": "One outcome with the stated population, comparison and conditions retained."
+      }
+    },
+    {
+      "id": "A08",
+      "text": "Sensor S response time in water at 20 degrees C was 4 seconds.",
+      "subject": "sensor S",
+      "relation": "measured_as",
+      "relation_label": "measured as",
+      "object": "response time 4 seconds",
+      "qualifiers": {
+        "condition": "water at 20 degrees C"
+      },
+      "polarity": "positive",
+      "modality": "observed",
+      "evidence": [
+        {
+          "source_id": "S1",
+          "unit_id": "p1.para8",
+          "quote": "For sensor S in water at 20 degrees C, the response time was 4 seconds.",
+          "role": "supports",
+          "locator": {
+            "page": 1,
+            "paragraph": 8
+          }
+        }
+      ],
+      "status": "accepted",
+      "uncertainty": [],
+      "confidence": {
+        "level": "high",
+        "basis": "Exact synthetic passage states this scoped claim; this is extraction confidence, not scientific probability."
+      },
+      "review": {
+        "atomic": true,
+        "scope_preserved": true,
+        "entailment": "supported",
+        "rationale": "One outcome with the stated population, comparison and conditions retained."
+      }
+    },
+    {
+      "id": "A09",
+      "text": "Temperature was positively associated with signal in 30 observational samples.",
+      "subject": "temperature",
+      "relation": "associated_with",
+      "relation_label": "associated with",
+      "object": "signal intensity",
+      "qualifiers": {
+        "n": 30,
+        "design": "observational"
+      },
+      "polarity": "positive",
+      "modality": "observed",
+      "evidence": [
+        {
+          "source_id": "S1",
+          "unit_id": "p1.para9",
+          "quote": "In 30 observational samples, temperature was positively associated with signal intensity; the study did not establish causation.",
+          "role": "supports",
+          "locator": {
+            "page": 1,
+            "paragraph": 9
+          }
+        }
+      ],
+      "status": "accepted",
+      "uncertainty": [],
+      "confidence": {
+        "level": "high",
+        "basis": "Exact synthetic passage states this scoped claim; this is extraction confidence, not scientific probability."
+      },
+      "review": {
+        "atomic": true,
+        "scope_preserved": true,
+        "entailment": "supported",
+        "rationale": "One outcome with the stated population, comparison and conditions retained."
+      }
+    },
+    {
+      "id": "A10",
+      "text": "The linear model predicted signal with cross-validated R2=0.72 in the 30-sample dataset.",
+      "subject": "linear model",
+      "relation": "predicts",
+      "relation_label": "predicts",
+      "object": "signal intensity",
+      "qualifiers": {
+        "n": 30,
+        "metric": "cross-validated R2=0.72"
+      },
+      "polarity": "positive",
+      "modality": "observed",
+      "evidence": [
+        {
+          "source_id": "S1",
+          "unit_id": "p1.para10",
+          "quote": "The linear model predicted signal intensity with cross-validated R2 = 0.72 in the 30-sample dataset.",
+          "role": "supports",
+          "locator": {
+            "page": 1,
+            "paragraph": 10
+          }
+        }
+      ],
+      "status": "accepted",
+      "uncertainty": [],
+      "confidence": {
+        "level": "high",
+        "basis": "Exact synthetic passage states this scoped claim; this is extraction confidence, not scientific probability."
+      },
+      "review": {
+        "atomic": true,
+        "scope_preserved": true,
+        "entailment": "supported",
+        "rationale": "One outcome with the stated population, comparison and conditions retained."
+      }
+    },
+    {
+      "id": "A11",
+      "text": "Batch D median particle diameter was 10 nm (IQR 8 to 12 nm).",
+      "subject": "batch D particles",
+      "relation": "measured_as",
+      "relation_label": "measured as",
+      "object": "median diameter 10 nm",
+      "qualifiers": {
+        "IQR": "8 to 12 nm"
+      },
+      "polarity": "positive",
+      "modality": "observed",
+      "evidence": [
+        {
+          "source_id": "S1",
+          "unit_id": "p2.para1",
+          "quote": "The median particle diameter in batch D was 10 nm (interquartile range 8 to 12 nm).",
+          "role": "supports",
+          "locator": {
+            "page": 2,
+            "paragraph": 1
+          }
+        }
+      ],
+      "status": "accepted",
+      "uncertainty": [],
+      "confidence": {
+        "level": "high",
+        "basis": "Exact synthetic passage states this scoped claim; this is extraction confidence, not scientific probability."
+      },
+      "review": {
+        "atomic": true,
+        "scope_preserved": true,
+        "entailment": "supported",
+        "rationale": "One outcome with the stated population, comparison and conditions retained."
+      }
+    },
+    {
+      "id": "A12",
+      "text": "Cell line E received compound F at 5 micromolar for 48 hours.",
+      "subject": "cell line E",
+      "relation": "has_property",
+      "relation_label": "has property",
+      "object": "compound F exposure",
+      "qualifiers": {
+        "dose": "5 micromolar",
+        "time": "48 hours"
+      },
+      "polarity": "positive",
+      "modality": "observed",
+      "evidence": [
+        {
+          "source_id": "S1",
+          "unit_id": "p2.para2",
+          "quote": "Cell line E was exposed to compound F at 5 micromolar for 48 hours.",
+          "role": "supports",
+          "locator": {
+            "page": 2,
+            "paragraph": 2
+          }
+        }
+      ],
+      "status": "accepted",
+      "uncertainty": [],
+      "confidence": {
+        "level": "high",
+        "basis": "Exact synthetic passage states this scoped claim; this is extraction confidence, not scientific probability."
+      },
+      "review": {
+        "atomic": true,
+        "scope_preserved": true,
+        "entailment": "supported",
+        "rationale": "One outcome with the stated population, comparison and conditions retained."
+      }
+    },
+    {
+      "id": "A13",
+      "text": "After compound F at 5 micromolar for 48 hours, cell line E viability was 80% of vehicle control.",
+      "subject": "cell line E",
+      "relation": "measured_as",
+      "relation_label": "measured as",
+      "object": "80% vehicle-control viability",
+      "qualifiers": {
+        "dose": "5 micromolar",
+        "time": "48 hours",
+        "comparator": "vehicle control"
+      },
+      "polarity": "positive",
+      "modality": "observed",
+      "evidence": [
+        {
+          "source_id": "S1",
+          "unit_id": "p2.para2",
+          "quote": "Cell line E was exposed to compound F at 5 micromolar for 48 hours.",
+          "role": "context",
+          "locator": {
+            "page": 2,
+            "paragraph": 2
+          }
+        },
+        {
+          "source_id": "S1",
+          "unit_id": "p2.para3",
+          "quote": "Under that exposure, cell line E viability was 80% of vehicle-control viability.",
+          "role": "supports",
+          "locator": {
+            "page": 2,
+            "paragraph": 3
+          }
+        }
+      ],
+      "status": "accepted",
+      "uncertainty": [],
+      "confidence": {
+        "level": "high",
+        "basis": "Exact synthetic passage states this scoped claim; this is extraction confidence, not scientific probability."
+      },
+      "review": {
+        "atomic": true,
+        "scope_preserved": true,
+        "entailment": "supported",
+        "rationale": "One outcome with the stated population, comparison and conditions retained."
+      }
+    },
+    {
+      "id": "A14",
+      "text": "Under compound F exposure, viability mean difference versus vehicle control was -20 percentage points (95% CI -28 to -12).",
+      "subject": "cell line E viability",
+      "relation": "compared_with",
+      "relation_label": "compared with",
+      "object": "vehicle-control viability",
+      "qualifiers": {
+        "dose": "5 micromolar",
+        "time": "48 hours",
+        "estimate": "-20 percentage points",
+        "CI": "95%: -28 to -12"
+      },
+      "polarity": "positive",
+      "modality": "observed",
+      "evidence": [
+        {
+          "source_id": "S1",
+          "unit_id": "p2.para2",
+          "quote": "Cell line E was exposed to compound F at 5 micromolar for 48 hours.",
+          "role": "context",
+          "locator": {
+            "page": 2,
+            "paragraph": 2
+          }
+        },
+        {
+          "source_id": "S1",
+          "unit_id": "p2.para3",
+          "quote": "Under that exposure, cell line E viability was 80% of vehicle-control viability.",
+          "role": "context",
+          "locator": {
+            "page": 2,
+            "paragraph": 3
+          }
+        },
+        {
+          "source_id": "S1",
+          "unit_id": "p2.para4",
+          "quote": "For the viability comparison, the mean difference was -20 percentage points (95% CI -28 to -12).",
+          "role": "supports",
+          "locator": {
+            "page": 2,
+            "paragraph": 4
+          }
+        }
+      ],
+      "status": "accepted",
+      "uncertainty": [],
+      "confidence": {
+        "level": "high",
+        "basis": "Exact synthetic passage states this scoped claim; this is extraction confidence, not scientific probability."
+      },
+      "review": {
+        "atomic": true,
+        "scope_preserved": true,
+        "entailment": "supported",
+        "rationale": "One outcome with the stated population, comparison and conditions retained."
+      }
+    },
+    {
+      "id": "A15",
+      "text": "Sensor S was stable for 7 days in water at 20 degrees C.",
+      "subject": "sensor S",
+      "relation": "has_property",
+      "relation_label": "has property",
+      "object": "stability for 7 days",
+      "qualifiers": {
+        "condition": "water at 20 degrees C"
+      },
+      "polarity": "positive",
+      "modality": "observed",
+      "evidence": [
+        {
+          "source_id": "S1",
+          "unit_id": "p2.para5",
+          "quote": "Figure 1 caption: Sensor S was stable for 7 days at 20 degrees C in water.",
+          "role": "supports",
+          "locator": {
+            "page": 2,
+            "paragraph": 5,
+            "figure": "Figure 1 caption"
+          }
+        }
+      ],
+      "status": "accepted",
+      "uncertainty": [],
+      "confidence": {
+        "level": "high",
+        "basis": "Exact synthetic passage states this scoped claim; this is extraction confidence, not scientific probability."
+      },
+      "review": {
+        "atomic": true,
+        "scope_preserved": true,
+        "entailment": "supported",
+        "rationale": "One outcome with the stated population, comparison and conditions retained."
+      }
+    },
+    {
+      "id": "A16",
+      "text": "Catalyst A mean yield across three independent batches at 25 degrees C was 60% (SD 3 percentage points).",
+      "subject": "catalyst A",
+      "relation": "measured_as",
+      "relation_label": "measured as",
+      "object": "mean yield 60%",
+      "qualifiers": {
+        "n": 3,
+        "condition": "25 degrees C",
+        "SD": "3 percentage points"
+      },
+      "polarity": "positive",
+      "modality": "observed",
+      "evidence": [
+        {
+          "source_id": "S1",
+          "unit_id": "p2.para6",
+          "quote": "Table 1: Catalyst A, three independent batches, mean yield 60%, standard deviation 3 percentage points, temperature 25 degrees C.",
+          "role": "supports",
+          "locator": {
+            "page": 2,
+            "paragraph": 6,
+            "table": "Table 1"
+          }
+        }
+      ],
+      "status": "accepted",
+      "uncertainty": [],
+      "confidence": {
+        "level": "high",
+        "basis": "Exact synthetic passage states this scoped claim; this is extraction confidence, not scientific probability."
+      },
+      "review": {
+        "atomic": true,
+        "scope_preserved": true,
+        "entailment": "supported",
+        "rationale": "One outcome with the stated population, comparison and conditions retained."
+      }
+    },
+    {
+      "id": "A17",
+      "text": "Pore structure caused the yield improvement.",
+      "subject": "pore structure",
+      "relation": "causes",
+      "relation_label": "causes",
+      "object": "yield improvement",
+      "qualifiers": {},
+      "polarity": "positive",
+      "modality": "hypothesis",
+      "evidence": [
+        {
+          "source_id": "S1",
+          "unit_id": "p2.para7",
+          "quote": "The authors hypothesized that pore structure explained the yield improvement; no mechanistic experiment was performed.",
+          "role": "supports",
+          "locator": {
+            "page": 2,
+            "paragraph": 7
+          }
+        }
+      ],
+      "status": "uncertain",
+      "uncertainty": [
+        "Only a hypothesis; no mechanistic experiment."
+      ],
+      "confidence": {
+        "level": "low",
+        "basis": "Only a hypothesis; no mechanistic experiment."
+      },
+      "review": {
+        "atomic": true,
+        "scope_preserved": true,
+        "entailment": "indirect",
+        "rationale": "Only a hypothesis; no mechanistic experiment."
+      }
+    },
+    {
+      "id": "A18",
+      "text": "Catalyst A corrected yield at 25 degrees C was 60% for the specified sample.",
+      "subject": "catalyst A",
+      "relation": "measured_as",
+      "relation_label": "measured as",
+      "object": "corrected yield 60%",
+      "qualifiers": {
+        "condition": "25 degrees C",
+        "version": "corrected same-sample measurement"
+      },
+      "polarity": "positive",
+      "modality": "observed",
+      "evidence": [
+        {
+          "source_id": "S1",
+          "unit_id": "p2.para8",
+          "quote": "A preliminary measurement reported a 65% yield for catalyst A at 25 degrees C. The corrected measurement for the same sample was 60%.",
+          "role": "supports",
+          "locator": {
+            "page": 2,
+            "paragraph": 8
+          }
+        }
+      ],
+      "status": "accepted",
+      "uncertainty": [],
+      "confidence": {
+        "level": "high",
+        "basis": "Exact synthetic passage states this scoped claim; this is extraction confidence, not scientific probability."
+      },
+      "review": {
+        "atomic": true,
+        "scope_preserved": true,
+        "entailment": "supported",
+        "rationale": "One outcome with the stated population, comparison and conditions retained."
+      }
+    },
+    {
+      "id": "A19",
+      "text": "Catalyst A yield at 25 degrees C was 65% in the final measurement.",
+      "subject": "catalyst A",
+      "relation": "measured_as",
+      "relation_label": "measured as",
+      "object": "final yield 65%",
+      "qualifiers": {
+        "condition": "25 degrees C"
+      },
+      "polarity": "positive",
+      "modality": "observed",
+      "evidence": [
+        {
+          "source_id": "S1",
+          "unit_id": "p2.para8",
+          "quote": "A preliminary measurement reported a 65% yield for catalyst A at 25 degrees C. The corrected measurement for the same sample was 60%.",
+          "role": "contradicts",
+          "locator": {
+            "page": 2,
+            "paragraph": 8
+          }
+        }
+      ],
+      "status": "contradicted",
+      "uncertainty": [
+        "65% was preliminary and corrected to 60%."
+      ],
+      "confidence": {
+        "level": "low",
+        "basis": "65% was preliminary and corrected to 60%."
+      },
+      "review": {
+        "atomic": true,
+        "scope_preserved": true,
+        "entailment": "conflict",
+        "rationale": "65% was preliminary and corrected to 60%."
+      }
+    },
+    {
+      "id": "A20",
+      "text": "Compound F improves human survival.",
+      "subject": "compound F",
+      "relation": "increases",
+      "relation_label": "increases",
+      "object": "human survival",
+      "qualifiers": {},
+      "polarity": "positive",
+      "modality": "observed",
+      "evidence": [],
+      "status": "unsupported",
+      "uncertainty": [
+        "No survival outcome or human participants; not inferable from viability."
+      ],
+      "confidence": {
+        "level": "low",
+        "basis": "No survival outcome or human participants; not inferable from viability."
+      },
+      "review": {
+        "atomic": true,
+        "scope_preserved": true,
+        "entailment": "unsupported",
+        "rationale": "No survival outcome or human participants; not inferable from viability."
+      }
+    }
+  ],
+  "uncertainty": [
+    "SYNTHETIC teaching fixture, not scientific evidence or an official case."
+  ],
+  "change_records": [
+    "Manually separated yield and reaction time; retained shared temperature and comparator.",
+    "Bound exposure context across paragraphs; retained hypothesis, corrected result and unsupported claim."
+  ]
+}

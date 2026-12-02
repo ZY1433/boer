@@ -1,0 +1,1053 @@
+{
+  "case_id": "SYNTHETIC-20",
+  "input_fingerprint": "1463da8e6ffd090ebfc01592380faaa70ed071873d2cde3d657362fd27ecb85a",
+  "coverage": {
+    "scope": "The full two-page SYNTHETIC teaching text, including corrected, unsupported and hypothetical candidates",
+    "expected_minimum": 20,
+    "reviewed_claim_ids": [
+      "A01",
+      "A02",
+      "A03",
+      "A04",
+      "A05",
+      "A06",
+      "A07",
+      "A08",
+      "A09",
+      "A10",
+      "A11",
+      "A12",
+      "A13",
+      "A14",
+      "A15",
+      "A16",
+      "A17",
+      "A18",
+      "A19",
+      "A20"
+    ],
+    "reviewed_units": [
+      {
+        "source_id": "S1",
+        "unit_id": "p1.para1"
+      },
+      {
+        "source_id": "S1",
+        "unit_id": "p1.para2"
+      },
+      {
+        "source_id": "S1",
+        "unit_id": "p1.para3"
+      },
+      {
+        "source_id": "S1",
+        "unit_id": "p1.para4"
+      },
+      {
+        "source_id": "S1",
+        "unit_id": "p1.para5"
+      },
+      {
+        "source_id": "S1",
+        "unit_id": "p1.para6"
+      },
+      {
+        "source_id": "S1",
+        "unit_id": "p1.para7"
+      },
+      {
+        "source_id": "S1",
+        "unit_id": "p1.para8"
+      },
+      {
+        "source_id": "S1",
+        "unit_id": "p1.para9"
+      },
+      {
+        "source_id": "S1",
+        "unit_id": "p1.para10"
+      },
+      {
+        "source_id": "S1",
+        "unit_id": "p2.para1"
+      },
+      {
+        "source_id": "S1",
+        "unit_id": "p2.para2"
+      },
+      {
+        "source_id": "S1",
+        "unit_id": "p2.para3"
+      },
+      {
+        "source_id": "S1",
+        "unit_id": "p2.para4"
+      },
+      {
+        "source_id": "S1",
+        "unit_id": "p2.para5"
+      },
+      {
+        "source_id": "S1",
+        "unit_id": "p2.para6"
+      },
+      {
+        "source_id": "S1",
+        "unit_id": "p2.para7"
+      },
+      {
+        "source_id": "S1",
+        "unit_id": "p2.para8"
+      },
+      {
+        "source_id": "S1",
+        "unit_id": "p2.para9"
+      }
+    ],
+    "omissions": [],
+    "complete": true,
+    "rationale": "All 20 authored candidates were inspected; three unresolved candidates are explicitly retained, not counted as accepted."
+  },
+  "assertions": {
+    "A01": {
+      "fingerprint": "36b13d2e4182342ce129e967a04a7d3a9f723b81503f53ddaf9c46bf65860120",
+      "decision": "approved",
+      "facets": {
+        "subject": {
+          "status": "supported",
+          "evidence": [
+            0
+          ],
+          "reason": "The synthetic evidence names the scoped subject: catalyst A"
+        },
+        "relation": {
+          "status": "supported",
+          "evidence": [
+            0
+          ],
+          "reason": "The quoted passage supports the reported direction: increases; no causal upgrade is made."
+        },
+        "object": {
+          "status": "supported",
+          "evidence": [
+            0
+          ],
+          "reason": "The endpoint/result is retained as: yield"
+        },
+        "quantities": {
+          "status": "supported",
+          "evidence": [
+            0
+          ],
+          "reason": "Numbers and units in the authored assertion are retained from the linked synthetic result/context passages."
+        },
+        "conditions": {
+          "status": "supported",
+          "evidence": [
+            0
+          ],
+          "reason": "The linked context supplies these retained qualifiers: {\"condition\": \"25 degrees C\", \"comparator\": \"untreated control\", \"estimate\": \"40% to 60%\"}"
+        },
+        "polarity_modality": {
+          "status": "supported",
+          "evidence": [
+            0
+          ],
+          "reason": "The claim retains polarity=positive, modality=observed; it does not promote a hypothesis."
+        }
+      }
+    },
+    "A02": {
+      "fingerprint": "a7422d4a53549919a850a954fd9341a73a4631e9a1df69ea3beab275ed6f0f5c",
+      "decision": "approved",
+      "facets": {
+        "subject": {
+          "status": "supported",
+          "evidence": [
+            0
+          ],
+          "reason": "The synthetic evidence names the scoped subject: catalyst A"
+        },
+        "relation": {
+          "status": "supported",
+          "evidence": [
+            0
+          ],
+          "reason": "The quoted passage supports the reported direction: decreases; no causal upgrade is made."
+        },
+        "object": {
+          "status": "supported",
+          "evidence": [
+            0
+          ],
+          "reason": "The endpoint/result is retained as: reaction time"
+        },
+        "quantities": {
+          "status": "supported",
+          "evidence": [
+            0
+          ],
+          "reason": "Numbers and units in the authored assertion are retained from the linked synthetic result/context passages."
+        },
+        "conditions": {
+          "status": "supported",
+          "evidence": [
+            0
+          ],
+          "reason": "The linked context supplies these retained qualifiers: {\"condition\": \"25 degrees C\", \"comparator\": \"untreated control\", \"estimate\": \"10 to 8 minutes\"}"
+        },
+        "polarity_modality": {
+          "status": "supported",
+          "evidence": [
+            0
+          ],
+          "reason": "The claim retains polarity=positive, modality=observed; it does not promote a hypothesis."
+        }
+      }
+    },
+    "A03": {
+      "fingerprint": "5ffcb505668a2accb545533bc2ef926fd0e3910dedb3910e39b99d5c737154d2",
+      "decision": "approved",
+      "facets": {
+        "subject": {
+          "status": "supported",
+          "evidence": [
+            0
+          ],
+          "reason": "The synthetic evidence names the scoped subject: catalyst A"
+        },
+        "relation": {
+          "status": "supported",
+          "evidence": [
+            0
+          ],
+          "reason": "The quoted passage supports the reported direction: measured as; no causal upgrade is made."
+        },
+        "object": {
+          "status": "supported",
+          "evidence": [
+            0
+          ],
+          "reason": "The endpoint/result is retained as: 55% yield"
+        },
+        "quantities": {
+          "status": "supported",
+          "evidence": [
+            0
+          ],
+          "reason": "Numbers and units in the authored assertion are retained from the linked synthetic result/context passages."
+        },
+        "conditions": {
+          "status": "supported",
+          "evidence": [
+            0
+          ],
+          "reason": "The linked context supplies these retained qualifiers: {\"condition\": \"50 degrees C\"}"
+        },
+        "polarity_modality": {
+          "status": "supported",
+          "evidence": [
+            0
+          ],
+          "reason": "The claim retains polarity=positive, modality=observed; it does not promote a hypothesis."
+        }
+      }
+    },
+    "A04": {
+      "fingerprint": "b10f7bac840d2771cba2526bea0d08d510813c96939401b0c6f644ab08edf573",
+      "decision": "approved",
+      "facets": {
+        "subject": {
+          "status": "supported",
+          "evidence": [
+            0
+          ],
+          "reason": "The synthetic evidence names the scoped subject: catalyst B yield"
+        },
+        "relation": {
+          "status": "supported",
+          "evidence": [
+            0
+          ],
+          "reason": "The quoted passage supports the reported direction: no significant difference; no causal upgrade is made."
+        },
+        "object": {
+          "status": "supported",
+          "evidence": [
+            0
+          ],
+          "reason": "The endpoint/result is retained as: untreated control yield"
+        },
+        "quantities": {
+          "status": "supported",
+          "evidence": [
+            0
+          ],
+          "reason": "Numbers and units in the authored assertion are retained from the linked synthetic result/context passages."
+        },
+        "conditions": {
+          "status": "supported",
+          "evidence": [
+            0
+          ],
+          "reason": "The linked context supplies these retained qualifiers: {\"p_value\": \"0.30\", \"n\": 12}"
+        },
+        "polarity_modality": {
+          "status": "supported",
+          "evidence": [
+            0
+          ],
+          "reason": "The claim retains polarity=positive, modality=observed; it does not promote a hypothesis."
+        }
+      }
+    },
+    "A05": {
+      "fingerprint": "14af8c4c32e37e4eeab64b5741f2a3b74b0be80fbd3972ec14dc31282bf192c4",
+      "decision": "approved",
+      "facets": {
+        "subject": {
+          "status": "supported",
+          "evidence": [
+            0
+          ],
+          "reason": "The synthetic evidence names the scoped subject: catalyst A"
+        },
+        "relation": {
+          "status": "supported",
+          "evidence": [
+            0
+          ],
+          "reason": "The quoted passage supports the reported direction: measured as; no causal upgrade is made."
+        },
+        "object": {
+          "status": "supported",
+          "evidence": [
+            0
+          ],
+          "reason": "The endpoint/result is retained as: 90% initial activity"
+        },
+        "quantities": {
+          "status": "supported",
+          "evidence": [
+            0
+          ],
+          "reason": "Numbers and units in the authored assertion are retained from the linked synthetic result/context passages."
+        },
+        "conditions": {
+          "status": "supported",
+          "evidence": [
+            0
+          ],
+          "reason": "The linked context supplies these retained qualifiers: {\"time\": \"24 hours\", \"condition\": \"buffer X\"}"
+        },
+        "polarity_modality": {
+          "status": "supported",
+          "evidence": [
+            0
+          ],
+          "reason": "The claim retains polarity=positive, modality=observed; it does not promote a hypothesis."
+        }
+      }
+    },
+    "A06": {
+      "fingerprint": "242b1acdf4b2bc361b6a6f795d88f61636a561676fd6146a46853f5b18a0b716",
+      "decision": "approved",
+      "facets": {
+        "subject": {
+          "status": "supported",
+          "evidence": [
+            0
+          ],
+          "reason": "The synthetic evidence names the scoped subject: coating C"
+        },
+        "relation": {
+          "status": "supported",
+          "evidence": [
+            0
+          ],
+          "reason": "The quoted passage supports the reported direction: decreases; no causal upgrade is made."
+        },
+        "object": {
+          "status": "supported",
+          "evidence": [
+            0
+          ],
+          "reason": "The endpoint/result is retained as: leakage"
+        },
+        "quantities": {
+          "status": "not_applicable",
+          "evidence": [],
+          "reason": "This synthetic assertion makes no numerical estimate."
+        },
+        "conditions": {
+          "status": "supported",
+          "evidence": [
+            0
+          ],
+          "reason": "The linked context supplies these retained qualifiers: {\"population\": \"tested batch\", \"comparator\": \"uncoated control\"}"
+        },
+        "polarity_modality": {
+          "status": "supported",
+          "evidence": [
+            0
+          ],
+          "reason": "The claim retains polarity=negative, modality=observed; it does not promote a hypothesis."
+        }
+      }
+    },
+    "A07": {
+      "fingerprint": "09ddafd7d82c6b21a467594937bb549cc41cdc7a233ec851f25906a5aa29aa9e",
+      "decision": "approved",
+      "facets": {
+        "subject": {
+          "status": "supported",
+          "evidence": [
+            0
+          ],
+          "reason": "The synthetic evidence names the scoped subject: sensor S"
+        },
+        "relation": {
+          "status": "supported",
+          "evidence": [
+            0
+          ],
+          "reason": "The quoted passage supports the reported direction: measured as; no causal upgrade is made."
+        },
+        "object": {
+          "status": "supported",
+          "evidence": [
+            0
+          ],
+          "reason": "The endpoint/result is retained as: detection limit 2 mg/L"
+        },
+        "quantities": {
+          "status": "supported",
+          "evidence": [
+            0
+          ],
+          "reason": "Numbers and units in the authored assertion are retained from the linked synthetic result/context passages."
+        },
+        "conditions": {
+          "status": "supported",
+          "evidence": [
+            0
+          ],
+          "reason": "The linked context supplies these retained qualifiers: {\"condition\": \"water at 20 degrees C\", \"unit\": \"mg/L\"}"
+        },
+        "polarity_modality": {
+          "status": "supported",
+          "evidence": [
+            0
+          ],
+          "reason": "The claim retains polarity=positive, modality=observed; it does not promote a hypothesis."
+        }
+      }
+    },
+    "A08": {
+      "fingerprint": "8e2613028cfa298092639be29614bfd53161ee724d63f3c24113b6d2711d2974",
+      "decision": "approved",
+      "facets": {
+        "subject": {
+          "status": "supported",
+          "evidence": [
+            0
+          ],
+          "reason": "The synthetic evidence names the scoped subject: sensor S"
+        },
+        "relation": {
+          "status": "supported",
+          "evidence": [
+            0
+          ],
+          "reason": "The quoted passage supports the reported direction: measured as; no causal upgrade is made."
+        },
+        "object": {
+          "status": "supported",
+          "evidence": [
+            0
+          ],
+          "reason": "The endpoint/result is retained as: response time 4 seconds"
+        },
+        "quantities": {
+          "status": "supported",
+          "evidence": [
+            0
+          ],
+          "reason": "Numbers and units in the authored assertion are retained from the linked synthetic result/context passages."
+        },
+        "conditions": {
+          "status": "supported",
+          "evidence": [
+            0
+          ],
+          "reason": "The linked context supplies these retained qualifiers: {\"condition\": \"water at 20 degrees C\"}"
+        },
+        "polarity_modality": {
+          "status": "supported",
+          "evidence": [
+            0
+          ],
+          "reason": "The claim retains polarity=positive, modality=observed; it does not promote a hypothesis."
+        }
+      }
+    },
+    "A09": {
+      "fingerprint": "2b905289838d14e4cdbd3414df6e5bcbe2e167a7f813e7e4e35357984abda228",
+      "decision": "approved",
+      "facets": {
+        "subject": {
+          "status": "supported",
+          "evidence": [
+            0
+          ],
+          "reason": "The synthetic evidence names the scoped subject: temperature"
+        },
+        "relation": {
+          "status": "supported",
+          "evidence": [
+            0
+          ],
+          "reason": "The quoted passage supports the reported direction: associated with; no causal upgrade is made."
+        },
+        "object": {
+          "status": "supported",
+          "evidence": [
+            0
+          ],
+          "reason": "The endpoint/result is retained as: signal intensity"
+        },
+        "quantities": {
+          "status": "supported",
+          "evidence": [
+            0
+          ],
+          "reason": "Numbers and units in the authored assertion are retained from the linked synthetic result/context passages."
+        },
+        "conditions": {
+          "status": "supported",
+          "evidence": [
+            0
+          ],
+          "reason": "The linked context supplies these retained qualifiers: {\"n\": 30, \"design\": \"observational\"}"
+        },
+        "polarity_modality": {
+          "status": "supported",
+          "evidence": [
+            0
+          ],
+          "reason": "The claim retains polarity=positive, modality=observed; it does not promote a hypothesis."
+        }
+      }
+    },
+    "A10": {
+      "fingerprint": "d11fa7b0993cbd2fbc35065e26f26c0c4434319bfccfde0459adcc9c26e9ccf2",
+      "decision": "approved",
+      "facets": {
+        "subject": {
+          "status": "supported",
+          "evidence": [
+            0
+          ],
+          "reason": "The synthetic evidence names the scoped subject: linear model"
+        },
+        "relation": {
+          "status": "supported",
+          "evidence": [
+            0
+          ],
+          "reason": "The quoted passage supports the reported direction: predicts; no causal upgrade is made."
+        },
+        "object": {
+          "status": "supported",
+          "evidence": [
+            0
+          ],
+          "reason": "The endpoint/result is retained as: signal intensity"
+        },
+        "quantities": {
+          "status": "supported",
+          "evidence": [
+            0
+          ],
+          "reason": "Numbers and units in the authored assertion are retained from the linked synthetic result/context passages."
+        },
+        "conditions": {
+          "status": "supported",
+          "evidence": [
+            0
+          ],
+          "reason": "The linked context supplies these retained qualifiers: {\"n\": 30, \"metric\": \"cross-validated R2=0.72\"}"
+        },
+        "polarity_modality": {
+          "status": "supported",
+          "evidence": [
+            0
+          ],
+          "reason": "The claim retains polarity=positive, modality=observed; it does not promote a hypothesis."
+        }
+      }
+    },
+    "A11": {
+      "fingerprint": "cc7ee3dcd6bfd13b31cbc7cef6b387ad2ab59ded2b30859e5dd8d4cf419f2ca6",
+      "decision": "approved",
+      "facets": {
+        "subject": {
+          "status": "supported",
+          "evidence": [
+            0
+          ],
+          "reason": "The synthetic evidence names the scoped subject: batch D particles"
+        },
+        "relation": {
+          "status": "supported",
+          "evidence": [
+            0
+          ],
+          "reason": "The quoted passage supports the reported direction: measured as; no causal upgrade is made."
+        },
+        "object": {
+          "status": "supported",
+          "evidence": [
+            0
+          ],
+          "reason": "The endpoint/result is retained as: median diameter 10 nm"
+        },
+        "quantities": {
+          "status": "supported",
+          "evidence": [
+            0
+          ],
+          "reason": "Numbers and units in the authored assertion are retained from the linked synthetic result/context passages."
+        },
+        "conditions": {
+          "status": "supported",
+          "evidence": [
+            0
+          ],
+          "reason": "The linked context supplies these retained qualifiers: {\"IQR\": \"8 to 12 nm\"}"
+        },
+        "polarity_modality": {
+          "status": "supported",
+          "evidence": [
+            0
+          ],
+          "reason": "The claim retains polarity=positive, modality=observed; it does not promote a hypothesis."
+        }
+      }
+    },
+    "A12": {
+      "fingerprint": "a1d8b22344c0089fb14770f5fa00d9be7793325c376c53fb15f78f0824b442c1",
+      "decision": "approved",
+      "facets": {
+        "subject": {
+          "status": "supported",
+          "evidence": [
+            0
+          ],
+          "reason": "The synthetic evidence names the scoped subject: cell line E"
+        },
+        "relation": {
+          "status": "supported",
+          "evidence": [
+            0
+          ],
+          "reason": "The quoted passage supports the reported direction: has property; no causal upgrade is made."
+        },
+        "object": {
+          "status": "supported",
+          "evidence": [
+            0
+          ],
+          "reason": "The endpoint/result is retained as: compound F exposure"
+        },
+        "quantities": {
+          "status": "supported",
+          "evidence": [
+            0
+          ],
+          "reason": "Numbers and units in the authored assertion are retained from the linked synthetic result/context passages."
+        },
+        "conditions": {
+          "status": "supported",
+          "evidence": [
+            0
+          ],
+          "reason": "The linked context supplies these retained qualifiers: {\"dose\": \"5 micromolar\", \"time\": \"48 hours\"}"
+        },
+        "polarity_modality": {
+          "status": "supported",
+          "evidence": [
+            0
+          ],
+          "reason": "The claim retains polarity=positive, modality=observed; it does not promote a hypothesis."
+        }
+      }
+    },
+    "A13": {
+      "fingerprint": "4c100f53b6d99fd3ed7fa983cddfdfa8d773b9e7196ca1bdbc7d32641852126d",
+      "decision": "approved",
+      "facets": {
+        "subject": {
+          "status": "supported",
+          "evidence": [
+            0,
+            1
+          ],
+          "reason": "The synthetic evidence names the scoped subject: cell line E"
+        },
+        "relation": {
+          "status": "supported",
+          "evidence": [
+            0,
+            1
+          ],
+          "reason": "The quoted passage supports the reported direction: measured as; no causal upgrade is made."
+        },
+        "object": {
+          "status": "supported",
+          "evidence": [
+            0,
+            1
+          ],
+          "reason": "The endpoint/result is retained as: 80% vehicle-control viability"
+        },
+        "quantities": {
+          "status": "supported",
+          "evidence": [
+            0,
+            1
+          ],
+          "reason": "Numbers and units in the authored assertion are retained from the linked synthetic result/context passages."
+        },
+        "conditions": {
+          "status": "supported",
+          "evidence": [
+            0,
+            1
+          ],
+          "reason": "The linked context supplies these retained qualifiers: {\"dose\": \"5 micromolar\", \"time\": \"48 hours\", \"comparator\": \"vehicle control\"}"
+        },
+        "polarity_modality": {
+          "status": "supported",
+          "evidence": [
+            0,
+            1
+          ],
+          "reason": "The claim retains polarity=positive, modality=observed; it does not promote a hypothesis."
+        }
+      }
+    },
+    "A14": {
+      "fingerprint": "172e5c95b6bc2ba52510eca115036fae80640c26cda5da48b473aa34c0e1ec02",
+      "decision": "approved",
+      "facets": {
+        "subject": {
+          "status": "supported",
+          "evidence": [
+            0,
+            1,
+            2
+          ],
+          "reason": "The synthetic evidence names the scoped subject: cell line E viability"
+        },
+        "relation": {
+          "status": "supported",
+          "evidence": [
+            0,
+            1,
+            2
+          ],
+          "reason": "The quoted passage supports the reported direction: compared with; no causal upgrade is made."
+        },
+        "object": {
+          "status": "supported",
+          "evidence": [
+            0,
+            1,
+            2
+          ],
+          "reason": "The endpoint/result is retained as: vehicle-control viability"
+        },
+        "quantities": {
+          "status": "supported",
+          "evidence": [
+            0,
+            1,
+            2
+          ],
+          "reason": "Numbers and units in the authored assertion are retained from the linked synthetic result/context passages."
+        },
+        "conditions": {
+          "status": "supported",
+          "evidence": [
+            0,
+            1,
+            2
+          ],
+          "reason": "The linked context supplies these retained qualifiers: {\"dose\": \"5 micromolar\", \"time\": \"48 hours\", \"estimate\": \"-20 percentage points\", \"CI\": \"95%: -28 to -12\"}"
+        },
+        "polarity_modality": {
+          "status": "supported",
+          "evidence": [
+            0,
+            1,
+            2
+          ],
+          "reason": "The claim retains polarity=positive, modality=observed; it does not promote a hypothesis."
+        }
+      }
+    },
+    "A15": {
+      "fingerprint": "2ab761f119ede7d6d52875e45cfb0a0e2ccfb0ccd296fd24bb74ffc1b29fc43d",
+      "decision": "approved",
+      "facets": {
+        "subject": {
+          "status": "supported",
+          "evidence": [
+            0
+          ],
+          "reason": "The synthetic evidence names the scoped subject: sensor S"
+        },
+        "relation": {
+          "status": "supported",
+          "evidence": [
+            0
+          ],
+          "reason": "The quoted passage supports the reported direction: has property; no causal upgrade is made."
+        },
+        "object": {
+          "status": "supported",
+          "evidence": [
+            0
+          ],
+          "reason": "The endpoint/result is retained as: stability for 7 days"
+        },
+        "quantities": {
+          "status": "supported",
+          "evidence": [
+            0
+          ],
+          "reason": "Numbers and units in the authored assertion are retained from the linked synthetic result/context passages."
+        },
+        "conditions": {
+          "status": "supported",
+          "evidence": [
+            0
+          ],
+          "reason": "The linked context supplies these retained qualifiers: {\"condition\": \"water at 20 degrees C\"}"
+        },
+        "polarity_modality": {
+          "status": "supported",
+          "evidence": [
+            0
+          ],
+          "reason": "The claim retains polarity=positive, modality=observed; it does not promote a hypothesis."
+        }
+      }
+    },
+    "A16": {
+      "fingerprint": "733be24960fe6145de43eba8ac5fd880dbab068677ae56dbe21a844ad96fce9e",
+      "decision": "approved",
+      "facets": {
+        "subject": {
+          "status": "supported",
+          "evidence": [
+            0
+          ],
+          "reason": "The synthetic evidence names the scoped subject: catalyst A"
+        },
+        "relation": {
+          "status": "supported",
+          "evidence": [
+            0
+          ],
+          "reason": "The quoted passage supports the reported direction: measured as; no causal upgrade is made."
+        },
+        "object": {
+          "status": "supported",
+          "evidence": [
+            0
+          ],
+          "reason": "The endpoint/result is retained as: mean yield 60%"
+        },
+        "quantities": {
+          "status": "supported",
+          "evidence": [
+            0
+          ],
+          "reason": "Numbers and units in the authored assertion are retained from the linked synthetic result/context passages."
+        },
+        "conditions": {
+          "status": "supported",
+          "evidence": [
+            0
+          ],
+          "reason": "The linked context supplies these retained qualifiers: {\"n\": 3, \"condition\": \"25 degrees C\", \"SD\": \"3 percentage points\"}"
+        },
+        "polarity_modality": {
+          "status": "supported",
+          "evidence": [
+            0
+          ],
+          "reason": "The claim retains polarity=positive, modality=observed; it does not promote a hypothesis."
+        }
+      }
+    },
+    "A17": {
+      "fingerprint": "8096a523ed53100b294297366adc82cd71347ab5d93f56a59b12695ff1651d09",
+      "decision": "rejected",
+      "facets": {
+        "subject": {
+          "status": "unresolved",
+          "evidence": [],
+          "reason": ""
+        },
+        "relation": {
+          "status": "unresolved",
+          "evidence": [],
+          "reason": ""
+        },
+        "object": {
+          "status": "unresolved",
+          "evidence": [],
+          "reason": ""
+        },
+        "quantities": {
+          "status": "unresolved",
+          "evidence": [],
+          "reason": ""
+        },
+        "conditions": {
+          "status": "unresolved",
+          "evidence": [],
+          "reason": ""
+        },
+        "polarity_modality": {
+          "status": "unresolved",
+          "evidence": [],
+          "reason": ""
+        }
+      }
+    },
+    "A18": {
+      "fingerprint": "576340d1ce7f8a57516a0e34167c195e57c223cfb071eb31b728e0376daf9812",
+      "decision": "approved",
+      "facets": {
+        "subject": {
+          "status": "supported",
+          "evidence": [
+            0
+          ],
+          "reason": "The synthetic evidence names the scoped subject: catalyst A"
+        },
+        "relation": {
+          "status": "supported",
+          "evidence": [
+            0
+          ],
+          "reason": "The quoted passage supports the reported direction: measured as; no causal upgrade is made."
+        },
+        "object": {
+          "status": "supported",
+          "evidence": [
+            0
+          ],
+          "reason": "The endpoint/result is retained as: corrected yield 60%"
+        },
+        "quantities": {
+          "status": "supported",
+          "evidence": [
+            0
+          ],
+          "reason": "Numbers and units in the authored assertion are retained from the linked synthetic result/context passages."
+        },
+        "conditions": {
+          "status": "supported",
+          "evidence": [
+            0
+          ],
+          "reason": "The linked context supplies these retained qualifiers: {\"condition\": \"25 degrees C\", \"version\": \"corrected same-sample measurement\"}"
+        },
+        "polarity_modality": {
+          "status": "supported",
+          "evidence": [
+            0
+          ],
+          "reason": "The claim retains polarity=positive, modality=observed; it does not promote a hypothesis."
+        }
+      }
+    },
+    "A19": {
+      "fingerprint": "ef712fbe48756ff571ec69a050883dee5fa83b201df1e54169d40bcb3148e0f5",
+      "decision": "rejected",
+      "facets": {
+        "subject": {
+          "status": "unresolved",
+          "evidence": [],
+          "reason": ""
+        },
+        "relation": {
+          "status": "unresolved",
+          "evidence": [],
+          "reason": ""
+        },
+        "object": {
+          "status": "unresolved",
+          "evidence": [],
+          "reason": ""
+        },
+        "quantities": {
+          "status": "unresolved",
+          "evidence": [],
+          "reason": ""
+        },
+        "conditions": {
+          "status": "unresolved",
+          "evidence": [],
+          "reason": ""
+        },
+        "polarity_modality": {
+          "status": "unresolved",
+          "evidence": [],
+          "reason": ""
+        }
+      }
+    },
+    "A20": {
+      "fingerprint": "5a22b0768c3115b07ebddc20bf274e8523ae7f52a52d33f492e18ae6246ea7fd",
+      "decision": "rejected",
+      "facets": {
+        "subject": {
+          "status": "unresolved",
+          "evidence": [],
+          "reason": ""
+        },
+        "relation": {
+          "status": "unresolved",
+          "evidence": [],
+          "reason": ""
+        },
+        "object": {
+          "status": "unresolved",
+          "evidence": [],
+          "reason": ""
+        },
+        "quantities": {
+          "status": "unresolved",
+          "evidence": [],
+          "reason": ""
+        },
+        "conditions": {
+          "status": "unresolved",
+          "evidence": [],
+          "reason": ""
+        },
+        "polarity_modality": {
+          "status": "unresolved",
+          "evidence": [],
+          "reason": ""
+        }
+      }
+    }
+  }
+}
