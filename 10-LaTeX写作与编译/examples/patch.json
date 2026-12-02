@@ -1,0 +1,7 @@
+{
+  "file": "main.tex",
+  "before": "\\fracc{x_1+x_2}{2}",
+  "after": "\\frac{x_1+x_2}{2}",
+  "reason": "Correct the command typo explicitly specified by the local task; preserve the expression and all values.",
+  "evidence": [{"file": "input/task.md", "quote": "Use the LaTeX command \\frac in place of \\fracc.", "locator": "line 4"}]
+}

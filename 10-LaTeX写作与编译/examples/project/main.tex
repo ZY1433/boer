@@ -1,0 +1,30 @@
+\documentclass{article}
+\usepackage{amsmath}
+\usepackage{booktabs}
+\title{Synthetic compilation example}
+\author{Local demonstration}
+\date{}
+\begin{document}
+\maketitle
+This is a synthetic software fixture, not a research result.
+The mean of the two illustrative values is defined in Equation~\ref{eq:mean}.
+\begin{equation}
+  m = \fracc{x_1+x_2}{2} \label{eq:mean}
+\end{equation}
+\begin{table}[ht]
+\centering
+\begin{tabular}{lr}
+\toprule
+Item & Value \\
+\midrule
+$x_1$ & 2 \\
+$x_2$ & 4 \\
+\bottomrule
+\end{tabular}
+\caption{Illustrative input values, not measured data.}\label{tab:values}
+\end{table}
+The inputs appear in Table~\ref{tab:values}. The source is the local fixture specification~\cite{fixture}.
+\begin{thebibliography}{1}
+\bibitem{fixture} Local demonstration. \emph{Synthetic fixture specification}, 2026.
+\end{thebibliography}
+\end{document}
