@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Evidence-bound literature graph; Python 3.10+, standard library only.
+"""Evidence-bound literature graph; Python 3.10+, jsonschema for schema contracts.
 The calling Agent performs semantic extraction. This program does not infer facts.
 """
 import argparse
@@ -10,12 +10,19 @@ import json
 import sys
 import traceback
 from collections import deque
+from itertools import islice
 from pathlib import Path
 from xml.etree import ElementTree as ET
 
 
 class Invalid(ValueError):
     pass
+
+
+class OutputContractError(Invalid):
+    def __init__(self, message, errors=None):
+        super().__init__(message)
+        self.validation_errors = errors or []
 
 
 def require(ok, message):
@@ -102,6 +109,49 @@ def merge_fields(base, supplied):
     return result
 
 
+def validate_output_contract(contract, result):
+    try:
+        json.dumps(result, allow_nan=False)
+    except ValueError as exc:
+        raise OutputContractError("contract_validation_failed: non-finite JSON number") from exc
+    if not schema_contract(contract):
+        return {"status": "fields_preserved", "mode": "field_template", "types": "not declared"}
+    try:
+        from jsonschema import Draft202012Validator, validators
+        from jsonschema.exceptions import SchemaError
+        from referencing import Registry
+        from referencing.exceptions import NoSuchResource
+    except ImportError as exc:
+        raise OutputContractError("jsonschema==4.26.0 is required for JSON Schema output_contract; "
+                                  "use uv run --no-project --with jsonschema==4.26.0 python ...") from exc
+    cls = validators.validator_for(contract, default=None) if "$schema" in contract else Draft202012Validator
+    require(cls is not None, "Unsupported JSON Schema dialect; provide a supported $schema")
+    try:
+        cls.check_schema(contract)
+    except SchemaError as exc:
+        raise OutputContractError("output_contract_schema_invalid: " + exc.message[:800]) from exc
+
+    def reject_remote(uri):
+        # Contracts are input data. Never fetch URLs or local files named by them.
+        raise NoSuchResource(ref=uri)
+
+    def json_pointer(parts):
+        return "".join("/" + str(x).replace("~", "~0").replace("/", "~1") for x in parts)
+
+    try:
+        errors = list(islice(cls(contract, registry=Registry(retrieve=reject_remote)).iter_errors(result), 26))
+    except Exception as exc:
+        raise OutputContractError("output_contract_schema_invalid: external or unresolved ref; "
+                                  "embed referenced schemas with local #/$defs pointers. " + str(exc)[:800]) from exc
+    if errors:
+        details = [{"instance_path": json_pointer(e.absolute_path), "schema_path": json_pointer(e.absolute_schema_path),
+                    "validator": e.validator, "message": e.message[:800]} for e in errors[:25]]
+        raise OutputContractError("contract_validation_failed: " + details[0]["instance_path"] + ": " +
+                                  details[0]["message"] + ("; additional errors omitted" if len(errors) > 25 else ""), details)
+    return {"status": "valid", "mode": "json_schema", "dialect": cls.META_SCHEMA.get("$id", cls.META_SCHEMA.get("id")),
+            "external_refs": "disabled", "format": "annotation only"}
+
+
 def checkpoint(case, output):
     require(isinstance(case, dict) and "case_id" in case and "output_contract" in case, "Missing case_id/output_contract")
     output = Path(output)
@@ -117,7 +167,7 @@ def checkpoint(case, output):
     workflow = {"status": "partial", "reason": "Material inspection/extraction pending",
         "output_contract": case["output_contract"], "uncertainty": ["No semantic extraction performed"],
         "sources": [], "changes": [], "contract_validation": "pending; checkpoint is not a validated final result"}
-    if not (schema_contract(case["output_contract"]) and case["output_contract"].get("additionalProperties") is False):
+    if not schema_contract(case["output_contract"]):
         result["_workflow"] = workflow
     write(output, result)
     write(Path(output).with_name("workflow.json"), workflow)
@@ -638,13 +688,12 @@ def finalize(case, graph, queries, payload, workflow_out=None, input_root=None):
     validate_graph(graph)
     require("case_id" in case and "output_contract" in case, "Missing input contract")
     contract = case["output_contract"]
-    strict = schema_contract(contract) and contract.get("additionalProperties") is False
+    is_schema = schema_contract(contract)
     fields = skeleton(contract)
     supplied = {k: v for k, v in payload.items() if k != "semantic_review" or k in fields}
-    if strict:
-        require(set(supplied) <= set(fields), "Payload contains fields forbidden by output_contract")
-        require("case_id" in fields, "Strict output_contract must allow required case_id")
-    result = merge_fields(fields, supplied)
+    # Schema optional fields may be absent; inserting null can violate their type.
+    # Required fields and composed schemas are checked by the actual validator.
+    result = copy.deepcopy(supplied) if is_schema else merge_fields(fields, supplied)
     result["case_id"] = case["case_id"]
     actual = [query(graph, q["request"] if "request" in q else q, input_root) for q in queries]
     missing = []
@@ -676,12 +725,14 @@ def finalize(case, graph, queries, payload, workflow_out=None, input_root=None):
     status = "partial" if uncertainty else "success"
     if status == "partial" and str(result.get("status", "")).lower() in ("success", "succeeded", "completed", "ok", "成功"):
         result["status"] = "部分完成" if result["status"] == "成功" else "partial"
+    contract_validation = validate_output_contract(contract, result)
     workflow = {"status": status, "output_contract": case["output_contract"],
         "graph": graph, "queries": actual, "sources": graph["sources"], "uncertainty": uncertainty,
-        "changes": graph["changes"], "semantic_review": review, "validation": validate_graph(graph), "source_verification": verification}
+        "changes": graph["changes"], "semantic_review": review, "validation": validate_graph(graph), "source_verification": verification,
+        "contract_validation": contract_validation}
     if workflow_out:
         write(workflow_out, workflow)
-    if not strict:
+    if not is_schema:
         result["_workflow"] = workflow
     return result
 
@@ -773,6 +824,8 @@ def main():
         diagnostic = {"status": "error", "exception_type": type(exc).__name__, "error": str(exc),
                       "traceback": traceback.format_exc(),
                       "action": "Inspect diagnostics and correct input/mapping; the final result was not successfully regenerated"}
+        if isinstance(exc, OutputContractError):
+            diagnostic["validation_errors"] = exc.validation_errors
         path = save_diagnostic(args, diagnostic)
         print(json.dumps({**diagnostic, "diagnostics_path": str(path)}, ensure_ascii=False), file=sys.stderr)
         return 2 if isinstance(exc, (Invalid, KeyError, IndexError, TypeError, ValueError, OSError, ET.ParseError)) else 1

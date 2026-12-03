@@ -50,10 +50,13 @@ class ReviewRegressions(unittest.TestCase):
                 "answer": {"type": "object", "required": ["description", "sources"],
                            "properties": {"description": {"type": "string"}, "sources": {"type": "array"}}}}}}
         result = eg.finalize(case, self.graph, self.sample["requests"],
-            {"answer": {"description": "Synthetic"}, "status": "success"}, self.root / "workflow.json", self.root)
+            {"answer": {"description": "Synthetic", "sources": []}, "status": "success"}, self.root / "workflow.json", self.root)
         self.assertEqual(set(result), {"case_id", "answer", "status"})
-        self.assertEqual(result["answer"], {"description": "Synthetic", "sources": None})
+        self.assertEqual(result["answer"], {"description": "Synthetic", "sources": []})
         self.assertEqual(result["status"], "partial")
+        with self.assertRaisesRegex(eg.Invalid, "contract_validation_failed"):
+            eg.finalize(case, self.graph, self.sample["requests"],
+                        {"answer": {"description": "Synthetic"}, "status": "success"}, input_root=self.root)
 
     def assert_alignment_proof(self, graph, result, expected_count):
         merges = result["subgraph"]["alignments"]

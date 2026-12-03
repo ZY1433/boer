@@ -1,0 +1,2 @@
+# Only needed for declared JSON Schema output_contract validation.
+jsonschema==4.26.0
