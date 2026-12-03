@@ -63,11 +63,15 @@ query 传 `--input-root` 时执行前后原件回查，响应 `source_verificati
 
 ## 输出契约与审计
 
-payload.json 由 Agent 按本次 output_contract 填写，不是固定模板答案。finalize 支持 field mapping、字符串或 name 对象列表、JSON Schema properties；未知字段不会被删除。契约字段为空保留 null 并登记 partial；嵌套对象递归保留字段，不允许以标量覆盖整个契约对象。`case_id` 强制取输入；CLI 始终写 workflow.json 保存完整图、查询、来源、状态、改动和原始 output_contract。宽松契约同时附加 `_workflow`；严格 additionalProperties:false 契约不添加此键，并拒绝 payload 顶层额外字段。严格契约必须允许题面要求的 case_id。`semantic_review` 至少 completed 与具体 notes，是 Agent 自报复核，不是程序证明；它作为控制信息进入 workflow，不强塞进严格契约。
+payload.json 由 Agent 按本次 output_contract 填写，不是固定模板答案。字段模板保留未知字段，缺失字段保留 null 并登记 partial，嵌套对象不能被标量覆盖。JSON Schema 则验证真实 payload，可选字段不强塞 null，必填项缺失或类型错误会失败。case_id 强制取输入。校验通过后写 workflow.json 保存完整图、查询、来源、状态、改动和原始契约；JSON Schema 结果不添加 _workflow，字段模板仍保留此内部审计字段。契约必须允许题面要求的 case_id。semantic_review 为 Agent 自报复核，作为控制信息进入 workflow，只有契约根 properties 显式声明时才同时进入结果。
 
-格式在 output_contract 根层识别：含 `$schema`、对象形式的 `properties` 或 `type="object"` 时按 JSON Schema 读取 properties/required；其余映射按业务字段模板递归展开。模板内部的 description/type/$ref/properties 均可作普通字段名，不会改变格式；例如 `{"answer":{"description":"说明","sources":"来源"}}` 缺少 sources 时保留 `sources:null` 并标 partial。需要声明 JSON Schema 类型时使用根 properties 格式，不混合两种方言。复杂 Schema 的完整验证仍由运行 Agent 按当前环境完成。
+格式在 output_contract 根层识别：含 $schema、对象形式的 properties 或 type="object" 时按 JSON Schema 处理；其他映射按业务字段模板展开。模板内部的 description/type/$ref/properties 可作业务字段名，不改变格式；缺失模板字段仍保留 null，不推测自然语言说明中的类型。
 
-若计算状态为 partial，payload 中 success/succeeded/completed/ok/成功会被调整为 partial/部分完成，避免外部状态掩盖缺失。其他契约状态词及枚举须由 Agent 按本次契约检查，程序并不完整实现任意 JSON Schema。inspect 创建的是早期诚实检查点，未知字段可能为 null；finalize 后仍需按实际类型填写或明确说明为何不能完整满足契约。
+JSON Schema 验证依赖 requirements.txt 中的 jsonschema==4.26.0。使用声明的 $schema 方言，缺省为 Draft 2020-12；未知方言和不合法 schema 明确失败。验证包括嵌套对象、数组元素、required、enum、组合条件、额外字段和本地引用等标准约束。format 保持注解语义，不声称验证日期、网址等业务含义。外部引用不发起网络或本地文件读取，需将定义嵌入契约并使用本地指针。NaN/Infinity 不能作为最终结果数值。
+
+校验在状态调整后、写出最终 result/workflow 前执行；失败不替换既有文件。finalize-diagnostics.json 保留最多 25 项 validation_errors，包括 instance_path、schema_path 的 JSON Pointer、validator、message；另保留异常类型和 traceback。缺少验证库时给出 uv 安装运行命令，不跳过校验。首次执行只有检查点时，它保持 partial 和未验证状态；不能为了通过 schema 而编造事实。
+
+若计算状态为 partial，payload 中 success/succeeded/completed/ok/成功会调整为 partial/部分完成，调整后的值仍须通过契约枚举检查。其他状态词由 Agent 按契约填写。inspect 是早期检查点，未知字段可能为 null，workflow 明确标记它不是已通过契约校验的最终结果。
 
 finalize 传 `--input-root` 后会重新执行各查询及原件校验，将实际结果写入 workflow.source_verification；不会信任历史 queries.json 中的 verified 标签或旧 verification 报告。没有 input-root 则明确 snapshot_only/partial，不能沿用过期报告假称已回查。
 

@@ -5,7 +5,7 @@ description: Build and query a literature knowledge graph from independent resea
 
 # 文献证据图
 
-目标是让节点、关系、跨篇对齐和查询均回到原论文。宿主 Agent 执行语义阅读与抽取；`scripts/evidence_graph.py` 负责确定性校验、ID、查询与导出，不调用其他模型、服务或凭据。Python 3.10+，只有标准库；可用 `uv run --no-project --no-sync python` 或已安装 `python`，不要为此安装框架。
+目标是让节点、关系、跨篇对齐和查询均回到原论文。宿主 Agent 执行语义阅读与抽取；`scripts/evidence_graph.py` 负责确定性校验、ID、查询与导出，不调用其他模型、服务或凭据。Python 3.10+；图谱核心和字段模板使用标准库，JSON Schema 输出契约另需 `jsonschema==4.26.0`（见 requirements.txt）。开始时用当前 Python 检查 `import jsonschema`；缺少时将下文的 `python` 换成 `uv run --no-project --with jsonschema==4.26.0 python`，复用同一环境。没有安装条件时保留检查点并报告依赖缺失，不能跳过契约校验。
 
 ## 执行
 
@@ -14,7 +14,7 @@ description: Build and query a literature knowledge graph from independent resea
 3. 逐篇读原段落与上下文，写 `/app/work/extraction.json`，按下面的约束抽取。对公式/上下标疑点核对实际 publisher XML；无图像、附件、底层实验数据时明确无法核对，不推导缺失数值。按论文分批保存可校验结果，避免 900 秒预算末尾才交付。
 4. `build` 后先运行 `verify-sources --input-root /input`，重新打开实际 JSON/XML 核对文件 hash、段落 ID、映射字段及正文；之后审查每个关系的方向、条件、归属、原文蕴含和每个别名。精确短引存在只证明字符匹配，不证明语义正确。按 task 要求覆盖实体类型，逐段记录已处理/不相关/未处理范围及原因，写入 payload 的 coverage 字段或契约对应字段。
 5. 至少执行三个有实际科研意义的查询，默认选择实体邻域、关系与条件筛选、跨篇对齐审计三类；可追加有向路径。`query` 与 `finalize` 均传 `--input-root /input` 进行原件前后回查，包括空查询；不传时只允许解释为 snapshot_only。先按用户问题选实体/关系，再调用 `query`，不手写结果子图。跨概念等同关系的路径及扩展邻域必须附实际使用的 merge 链、理由与证据；脚本会拒绝缺少对齐依据的跳转，新增证据同样计入查询上限。无结果保留 empty 子图、证据不足说明；超限是明确错误，按来源/条件收窄请求，不能改成 no_match 或完整结果。路径不自动构成因果链或跨条件的传递结论。
-6. `export` 输出 JSON、CSV、GraphML 与对齐审计；按真实 `output_contract` 写 payload，`finalize` 会重新执行查询并动态合并契约字段。检查所有契约字段的类型/内容与任务要求；脚本保留字段但不替代未知契约的完整 JSON Schema 验证。最终输出 `/app/output/result.json`，图和可编辑导出也在 `/app/output`。`workflow.json` 始终保留内部审计；当契约声明 additionalProperties:false 时不向 result.json 添加内部字段。Agent 的 `semantic_review` 写清实际复核对象和发现，禁止未复核就置 completed。若图、查询或来源不全，保留 partial 和具体交接点。
+6. `export` 输出 JSON、CSV、GraphML 与对齐审计；按真实 `output_contract` 写 payload，`finalize` 会重新执行查询并动态合并契约字段。JSON Schema 使用 jsonschema 校验声明方言、嵌套类型、必填项、枚举、组合条件和额外字段；无 $schema 时按 Draft 2020-12。允许本地引用，不下载外部引用；format 作为注解。可选字段可以省略，必填内容不能补造。自然语言字段模板只保留结构，类型及科学语义仍需 Agent 复核。契约失败时查看 finalize-diagnostics.json 的 validation_errors，修正 payload 后重跑；旧结果不会被失败覆盖。最终输出 `/app/output/result.json`，图和可编辑导出也在 `/app/output`。`workflow.json` 始终保留内部审计；JSON Schema 契约均不向 result.json 添加内部字段，审计统一放在 workflow.json。Agent 的 `semantic_review` 写清实际复核对象和发现，禁止未复核就置 completed。若图、查询或来源不全，保留 partial 和具体交接点。
 
 ## 抽取与对齐硬约束
 
