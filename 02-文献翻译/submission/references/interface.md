@@ -1,5 +1,19 @@
 # 文件接口与动态输出契约
 
+## 原文直接在案例 JSON 中
+
+读取根对象及 `materials/files/documents/inputs` 容器内明确的 `source_text` 字符串、`source_segments` 或 `segments` 列表。列表项可以是原文字符串，也可以是含一个 `source` 或 `source_text` 字段的对象。每段记录指向原值的 JSON Pointer。长 `source_text` 按空行分段，额外记录 Python 字符区间 `[char_start, char_end)`，结合 case.json 哈希可逐字回查。示例、任务指令、契约和元数据不参与抽取。
+
+同一节点有多种原文表示时，检查 `inline_source_conflict` 并根据任务消除歧义。外部文件与内联原文并存时保留两者，按 `mixed_input_sources` 核实是否重复；若任务只指定其中的部分，使用明确选段和理由。缺文件或解析失败时保留可读部分，通过实际补充材料与新工作目录恢复。
+
+## 可编辑批次
+
+`pack` 在 `batch-index.json` 的 `draft_files` 中列出当前可编辑文件。每段 `locks` 将标记映射至原文和回填值，逐句编辑 `sentences[].target`。每段记录 `basis`。逐项核查完下方 review 示例列出的七个维度后可设 `reviewed_all: true`；有特定疑点则填写与下方示例相同的逐项 `review` 和具体 `uncertainty`。若同时提供，逐项 `review` 优先。`assemble --drafts` 自动从原文和实际目标句生成句对；同一段仍有空句或错误标记时，可回填并通过数字等不变量校验的句子会出现在双语文档和 `audit.json` 的 `bilingual[].sentence_progress` 中。每项有原句序号、原文、目标句和状态，未译或未通过机械校验的位置保留空目标值。若问题只涉及语义，保留译句并提示复核。段落标为 `partially_translated`，完整段译文 `translation` 在该阶段为 null；整段覆盖率只计核验通过的完整段落。补齐后再组装即可生成完整译文。
+
+仅更改分批大小时，pack 会按原段号沿用当前索引中的编辑；调整后的批次以新索引为准。原文、目标语、术语表或选段变化时应重新核对翻译。
+
+指定页段任务可用 `pack --scope-file scope.json`，文件含非空 `reason` 和选中原段号列表 `ids`。重复或未知段号会报错。审计中的 `selection` 保留选择依据；`qa.coverage_of_requested_segments` 的分母是所选段数，`qa.coverage_of_extracted_segments` 的分母是全部抽取段数。更改范围后需核对新草稿。旧版手写文件仍可用下方格式和 `--translation` 组装。
+
 ## 工作文件
 
 - `state.json`：只读原文账本与原 output_contract，不手改 id/source_hash。
