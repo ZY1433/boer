@@ -8,6 +8,7 @@ import csv
 import hashlib
 import json
 import sys
+import traceback
 from collections import deque
 from pathlib import Path
 from xml.etree import ElementTree as ET
@@ -101,19 +102,50 @@ def merge_fields(base, supplied):
     return result
 
 
-def inspect_case(case_path, task_path, output):
-    case = read(case_path)
-    require("case_id" in case and "output_contract" in case, "Missing case_id/output_contract")
-    task = Path(task_path).read_text(encoding="utf-8-sig")
+def checkpoint(case, output):
+    require(isinstance(case, dict) and "case_id" in case and "output_contract" in case, "Missing case_id/output_contract")
+    output = Path(output)
+    if output.exists():
+        existing = read(output)
+        require(isinstance(existing, dict) and existing.get("case_id") == case["case_id"],
+                "Existing output belongs to another case or has no case_id; choose a new output path")
+        return existing
     result = skeleton(case["output_contract"])
     result["case_id"] = case["case_id"]
+    if "status" in result and not schema_contract(case["output_contract"]):
+        result["status"] = "partial"
     workflow = {"status": "partial", "reason": "Material inspection/extraction pending",
-        "output_contract": case["output_contract"], "uncertainty": ["No semantic extraction performed"], "sources": [], "changes": []}
+        "output_contract": case["output_contract"], "uncertainty": ["No semantic extraction performed"],
+        "sources": [], "changes": [], "contract_validation": "pending; checkpoint is not a validated final result"}
     if not (schema_contract(case["output_contract"]) and case["output_contract"].get("additionalProperties") is False):
         result["_workflow"] = workflow
     write(output, result)
     write(Path(output).with_name("workflow.json"), workflow)
+
+    return result
+
+
+def resolve_task(case_path, task_path=None):
+    if task_path is not None:
+        selected = Path(task_path).resolve()
+        require(selected.is_file(), f"Explicit task file not found: {selected}")
+        return selected
+    parent = Path(case_path).resolve().parent
+    candidates = list(dict.fromkeys([parent / "task.md", parent.parent / "task.md",
+                                    Path("/app/task.md"), Path.cwd() / "task.md"]))
+    for candidate in candidates:
+        if candidate.is_file():
+            return candidate.resolve()
+    raise Invalid("Task file not found; pass --task PATH. Checked: " + ", ".join(map(str, candidates)))
+
+
+def inspect_case(case_path, task_path, output):
+    case = read(case_path)
+    result = checkpoint(case, output)
+    selected = resolve_task(case_path, task_path)
+    task = selected.read_text(encoding="utf-8-sig")
     return {"case_id": case["case_id"], "contract_fields": list(result), "task": task,
+            "task_path": str(selected),
             "input_files": sorted(p.name for p in Path(case_path).parent.iterdir() if p.is_file())}
 
 
@@ -654,12 +686,23 @@ def finalize(case, graph, queries, payload, workflow_out=None, input_root=None):
     return result
 
 
+def save_diagnostic(args, value):
+    target = Path(getattr(args, "out", None) or getattr(args, "graph", "/app/work/graph.json"))
+    directory = target if args.command == "export" else target.parent
+    path = directory / (args.command + "-diagnostics.json")
+    try:
+        write(path, {"command": args.command, **value})
+    except OSError as exc:
+        print(json.dumps({"diagnostic_write_error": str(exc), "path": str(path)}, ensure_ascii=False), file=sys.stderr)
+    return path
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     sub = parser.add_subparsers(dest="command", required=True)
     p = sub.add_parser("inspect")
     p.add_argument("--case", default="/input/case.json")
-    p.add_argument("--task", default="/input/task.md")
+    p.add_argument("--task", help="Explicit task path; omitted: discover beside case.json, its parent, /app, or cwd")
     p.add_argument("--out", default="/app/output/result.json")
     p = sub.add_parser("prepare")
     p.add_argument("--input-root", default="/input")
@@ -717,15 +760,22 @@ def main():
             export(read(args.graph), args.out)
             value = {"exported": args.out}
         else:
+            case = read(args.case)
+            checkpoint(case, args.out)
             workflow_path = Path(args.out).with_name("workflow.json")
-            value = finalize(read(args.case), read(args.graph), read(args.queries), read(args.payload), workflow_path, args.input_root)
+            value = finalize(case, read(args.graph), read(args.queries), read(args.payload), workflow_path, args.input_root)
             write(args.out, value)
             value = {"case_id": value["case_id"], "status": read(workflow_path)["status"]}
+        save_diagnostic(args, {"status": "ok"})
         print(json.dumps(value, ensure_ascii=False, indent=2))
         return 0
-    except (Invalid, KeyError, IndexError, TypeError, ValueError, OSError, ET.ParseError) as exc:
-        print(json.dumps({"status": "error", "error": str(exc), "action": "Inspect actual input and correct mapping/extraction; previous artifacts remain intact"}, ensure_ascii=False), file=sys.stderr)
-        return 2
+    except Exception as exc:
+        diagnostic = {"status": "error", "exception_type": type(exc).__name__, "error": str(exc),
+                      "traceback": traceback.format_exc(),
+                      "action": "Inspect diagnostics and correct input/mapping; the final result was not successfully regenerated"}
+        path = save_diagnostic(args, diagnostic)
+        print(json.dumps({**diagnostic, "diagnostics_path": str(path)}, ensure_ascii=False), file=sys.stderr)
+        return 2 if isinstance(exc, (Invalid, KeyError, IndexError, TypeError, ValueError, OSError, ET.ParseError)) else 1
 
 
 if __name__ == "__main__":

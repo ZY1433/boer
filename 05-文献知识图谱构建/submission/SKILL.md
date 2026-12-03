@@ -9,7 +9,7 @@ description: Build and query a literature knowledge graph from independent resea
 
 ## 执行
 
-1. 读取 `/input/case.json`、实际 `task.md`（先检查 `/input/task.md`，不存在则按运行环境真实路径）、`environment/resources.yaml` 及指定原材料。先运行 `inspect` 创建诚实的 partial `result.json`。保留所有 `output_contract` 字段与原 `case_id`。脚本支持字段映射、字段名列表和 JSON Schema properties；其他结构先按实际契约适配，禁止猜隐藏案例。
+1. 读取 `/input/case.json`、实际 `task.md`、`environment/resources.yaml` 及指定原材料。先运行 `inspect`，它在读取任务文件前创建诚实的 partial `result.json`。省略 `--task` 时依次检查 case 所在目录、上一级目录、`/app/task.md`、当前目录；输出 `task_path`，必须核对选中的文件。其他路径显式传 `--task`，显式路径不存在会报错，不擅自换文件。保留所有 `output_contract` 字段与原 `case_id`。脚本支持字段映射、字段名列表和 JSON Schema properties；其他结构先按实际契约适配，禁止猜隐藏案例。
 2. 读取 [protocol.md](references/protocol.md)，按实际 JSON 字段写 `/app/work/source-map.json`，运行 `prepare`。以 corpus-manifest 中的独立论文为来源；material 汇总索引、primary、secondary 与同篇 Markdown 都不是额外论文。每篇 DOI/title/authors/license 从各自 manifest 条目读取，根元数据只属于第一篇。核对来源哈希；manifest hash 对应哪个文件必须查清，不把不同表示的 hash 强行比较。保留缺失字段状态。
 3. 逐篇读原段落与上下文，写 `/app/work/extraction.json`，按下面的约束抽取。对公式/上下标疑点核对实际 publisher XML；无图像、附件、底层实验数据时明确无法核对，不推导缺失数值。按论文分批保存可校验结果，避免 900 秒预算末尾才交付。
 4. `build` 后先运行 `verify-sources --input-root /input`，重新打开实际 JSON/XML 核对文件 hash、段落 ID、映射字段及正文；之后审查每个关系的方向、条件、归属、原文蕴含和每个别名。精确短引存在只证明字符匹配，不证明语义正确。按 task 要求覆盖实体类型，逐段记录已处理/不相关/未处理范围及原因，写入 payload 的 coverage 字段或契约对应字段。
@@ -32,7 +32,7 @@ description: Build and query a literature knowledge graph from independent resea
 
 ```bash
 S=/skills/weekly-skill
-python "$S/scripts/evidence_graph.py" inspect --case /input/case.json --task /input/task.md
+python "$S/scripts/evidence_graph.py" inspect --case /input/case.json
 python "$S/scripts/evidence_graph.py" prepare --spec /app/work/source-map.json
 python "$S/scripts/evidence_graph.py" build --corpus /app/work/corpus.json --extraction /app/work/extraction.json
 python "$S/scripts/evidence_graph.py" verify-sources --graph /app/work/graph.json --input-root /input
@@ -45,4 +45,4 @@ python "$S/scripts/evidence_graph.py" finalize --graph /app/work/graph.json --qu
 
 ## 失败与边界
 
-脚本错误返回 2 且保留既有结果；先修映射/引用，不绕过证据校验。材料缺失写 `partial`；不存在任何可用材料写 `unable_to_determine` 及缺失清单；不以空图报成功。默认适配 JSON 段落数组与带 ID 的 JATS XML，若只给 PDF/扫描件，使用环境声明的实际解析工具并保留真实页码，在可追溯适配实现前交付部分结果。OCR、未知 JSON 结构的人工适配和科学语义判断不由脚本自动完成。不要伪造基线、正式测试结果或分数。
+常见输入错误返回 2，未预期异常返回 1；stderr 和输出目录的 `<命令>-diagnostics.json` 保留异常类型、具体消息和完整 traceback，成功重试会刷新该命令诊断。`inspect` 与 `finalize` 在 case 可读时先保存检查点；已有同 case 结果保留，其他 case 的结果拒绝覆盖。case 不可读时只保存诊断，不编造 case_id。检查点未完成最终契约校验，不能当作成功交付。先修映射/引用，不绕过证据校验。材料缺失写 `partial`；不存在任何可用材料写 `unable_to_determine` 及缺失清单；不以空图报成功。默认适配 JSON 段落数组与带 ID 的 JATS XML，若只给 PDF/扫描件，使用环境声明的实际解析工具并保留真实页码，在可追溯适配实现前交付部分结果。OCR、未知 JSON 结构的人工适配和科学语义判断不由脚本自动完成。不要伪造基线、正式测试结果或分数。
