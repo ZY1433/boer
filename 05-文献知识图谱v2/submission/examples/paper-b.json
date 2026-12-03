@@ -1,0 +1,8 @@
+{
+  "notice": "SYNTHETIC EXAMPLE; not a real paper or official case",
+  "title": "Synthetic coating experiment B",
+  "paragraphs": [
+    {"id": "b-p1", "text": "An independent sample named Amber used the Foil assay. At 60 C, the Foil assay did not increase yield relative to the untreated control."},
+    {"id": "b-p2", "text": "We hypothesize that the Foil assay may improve stability. Stability was not measured."}
+  ]
+}

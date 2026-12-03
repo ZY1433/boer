@@ -1,0 +1,9 @@
+{
+  "status":"success",
+  "reason":"SYNTHETIC example was manually annotated and reviewed; local mechanics are demonstrated, not formal performance.",
+  "semantic_review":true,
+  "main_result":"SYNTHETIC: one general assay concept is shared. Two independent Amber samples remain distinct. Yield evidence differs at 20 C and 60 C; this alone is not a contradiction. Stability is an unmeasured hypothesis.",
+  "evidence":[{"source_id":"paper-a","paragraph_id":"a-p1"},{"source_id":"paper-b","paragraph_id":"b-p1"},{"source_id":"paper-b","paragraph_id":"b-p2"}],
+  "uncertainty":["Follow-up duration not reported in A.","Stability not measured in B.","Different experimental temperatures cannot be treated as contradictory measurements."],
+  "custom_case_field":{"notice":"Synthetic field demonstrating preservation of case-specific output fields"}
+}
