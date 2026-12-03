@@ -35,4 +35,4 @@ inspect 自动定位 task.md，先保存部分结果；失败不覆盖已有同 
 
 对应玻尔题目：[阅读15｜文献知识图谱构建](https://play.bohrium.com/challenge/product-arena-10-760d1a0b)。提交材料为 `submission/` 下的 8 个文本文件，仓库额外提供测试与说明。作品直达链接写入 [GITHUB_URL.txt](submission/GITHUB_URL.txt)，用于公开链接附加分核验；实际得分由平台评审决定。
 
-本轮是本地可靠性修复，尚未重新提交平台评测，也未确认这些缺口就是历史 RuntimeError 的根因。
+本轮可靠性修复已完成本地验收；正式评测状态以平台记录为准。本地测试通过不代表已经确认或消除历史 RuntimeError 的根因。
