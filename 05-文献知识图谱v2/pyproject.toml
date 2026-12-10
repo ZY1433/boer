@@ -1,9 +1,0 @@
-[project]
-name = "paper-evidence-graph"
-version = "0.1.0"
-description = "Host-agent evidence graph with offline validation and queries"
-requires-python = ">=3.10"
-dependencies = []
-
-[tool.uv]
-package = false

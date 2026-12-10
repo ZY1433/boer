@@ -1,6 +1,0 @@
-[
-  {"id":"q1","question":"SYNTHETIC: What outcomes does the assay connect to, under which conditions?","kind":"neighbors","node_id":"m-a","direction":"out"},
-  {"id":"q2","question":"SYNTHETIC: Which concepts have evidence from both papers?","kind":"shared"},
-  {"id":"q3","question":"SYNTHETIC: Which improvements are directly affirmed?","kind":"relation","relation":"improves","polarity":"affirmed","attribution":"direct"},
-  {"id":"q4","question":"SYNTHETIC: Does this graph contain a measured stability relation?","kind":"relation","relation":"measures","term":"stability"}
-]

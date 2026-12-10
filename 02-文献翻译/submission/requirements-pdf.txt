@@ -1,2 +1,0 @@
-# Optional fallback for text-based PDF extraction; not needed for TXT/Markdown/JSON.
-pdfplumber==0.11.9

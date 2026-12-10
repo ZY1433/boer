@@ -1,5 +1,0 @@
-{
-  "case_id":"synthetic-example-only",
-  "notice":"SYNTHETIC interface example, not a platform case",
-  "output_contract": {"required":["case_id","status","main_result","evidence","uncertainty","change_records","custom_case_field"]}
-}

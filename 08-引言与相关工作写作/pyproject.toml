@@ -1,9 +1,0 @@
-[project]
-name = "evidence-intro-skill"
-version = "0.1.0"
-description = "Evidence-grounded introduction and related work skill"
-requires-python = ">=3.10"
-dependencies = []
-
-[tool.uv]
-package = false

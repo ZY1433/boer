@@ -1,9 +1,0 @@
-[project]
-name = "methods-evidence-skill"
-version = "0.1.0"
-description = "Evidence-aligned methods and experiments Skill"
-requires-python = ">=3.11"
-dependencies = []
-
-[tool.uv]
-package = false

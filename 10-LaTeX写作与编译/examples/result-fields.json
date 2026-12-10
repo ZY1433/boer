@@ -1,4 +1,0 @@
-{
-  "manuscript": "editable/main.tex",
-  "repair_summary": "Corrected the explicitly specified fracc typo to frac; kept the synthetic values, equation, table and local fixture citation. See audit.json for actual compilation and review status."
-}

@@ -1,8 +1,0 @@
-{
-  "case_id": "LOCAL-DEMO-NOT-OFFICIAL",
-  "project": "project",
-  "output_contract": {
-    "manuscript": "Path to editable main TeX file",
-    "repair_summary": "Actual changes and limitations"
-  }
-}

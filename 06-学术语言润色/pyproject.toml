@@ -1,9 +1,0 @@
-[project]
-name = "academic-polish-guard"
-version = "0.2.0"
-description = "Auditable minimal academic editing skill"
-requires-python = ">=3.11"
-dependencies = []
-
-[tool.uv]
-package = false
