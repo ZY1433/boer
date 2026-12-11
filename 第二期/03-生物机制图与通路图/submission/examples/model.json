@@ -1,0 +1,19 @@
+{
+  "case_id": "example-only",
+  "title": "Signal S regulation",
+  "sources": [
+    {"id":"s1","file":"notes.txt","locator":"line 1","quote":"R and B are fictional proteins"},
+    {"id":"s2","file":"notes.txt","locator":"line 2","quote":"R binds B. B may inhibit signal S."}
+  ],
+  "lanes": [{"id":"panel","label":"Interactions reported in the notes"}],
+  "nodes": [
+    {"id":"r","label":"R","kind":"protein","lane":"panel","column":0,"evidence":["s1"]},
+    {"id":"b","label":"B","kind":"protein","lane":"panel","column":1,"evidence":["s1"]},
+    {"id":"s","label":"S","kind":"signal","lane":"panel","column":2,"evidence":["s2"]}
+  ],
+  "edges": [
+    {"id":"rb","from":"r","to":"b","kind":"binding","evidence":["s2"]},
+    {"id":"bs","from":"b","to":"s","kind":"inhibition","uncertain":true,"evidence":["s2"]}
+  ],
+  "uncertainty":["The inhibitory effect is tentative in the supplied notes."]
+}

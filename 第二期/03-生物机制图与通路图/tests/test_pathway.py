@@ -1,0 +1,98 @@
+"""Local behavioural checks; all fixtures are synthetic, outside the submission."""
+import hashlib
+import json
+from pathlib import Path
+import shutil
+import subprocess
+import sys
+import tempfile
+import unittest
+import xml.etree.ElementTree as ET
+
+HERE = Path(__file__).resolve().parents[1] / "submission"
+sys.path.insert(0, str(HERE / "scripts"))
+
+from draw import draw
+from evidence import resolve_sources
+from render import check
+
+NS = {"s": "http://www.w3.org/2000/svg"}
+
+
+class PathwayTests(unittest.TestCase):
+    def setUp(self):
+        self.temp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.temp.cleanup)
+        self.root = Path(self.temp.name)
+        shutil.copy(HERE / "examples/notes.txt", self.root)
+        self.model = json.loads((HERE / "examples/model.json").read_text(encoding="utf-8"))
+
+    def run_case(self, mode, model, out, *extra):
+        plan = self.root / "plan.json"
+        plan.write_text(json.dumps(model), encoding="utf-8")
+        path = self.root / out
+        result = subprocess.run([sys.executable, "-B", str(HERE / "scripts/pathway.py"), mode,
+                                 str(plan), "--out", str(path), "--input-root", str(self.root),
+                                 "--dpi", "96", *extra], capture_output=True)
+        return result.returncode, json.loads((path / "audit.json").read_text(encoding="utf-8"))
+
+    def test_edit_preserves_original_and_other_elements(self):
+        source = self.root / "old.svg"
+        source.write_text('<svg xmlns="http://www.w3.org/2000/svg" width="180" height="60">'
+                          '<defs><marker id="marker"/></defs><g id="group" transform="translate(8 24)">'
+                          '<rect id="keep" width="12" height="12"/><text id="label" x="20">old</text>'
+                          '</g></svg>', encoding="utf-8")
+        original = source.read_bytes()
+        plan = dict(case_id="edit", sources=self.model["sources"],
+                    changes=[dict(op="text", id="label", old="old", new="revised", evidence=["s1"])])
+        rc, report = self.run_case("edit", plan, "revision", "--original", "old.svg")
+        self.assertEqual(rc, 0, report)
+        self.assertEqual(source.read_bytes(), original)
+        edited = ET.parse(self.root / "revision/figure.svg")
+        self.assertEqual(edited.find(".//*[@id='label']").text, "revised")
+        edited.find(".//*[@id='label']").text = "old"
+        self.assertEqual(ET.tostring(edited.getroot()), ET.tostring(ET.fromstring(original)))
+        plan["changes"][0]["old"] = "stale"
+        rc, report = self.run_case("edit", plan, "stale", "--original", "old.svg")
+        self.assertEqual((rc, report["status"]), (1, "failed"))
+
+    def test_semantics_layout_and_export(self):
+        self.model["lanes"].append({"id":"other", "label":"Second panel"})
+        self.model["nodes"].append(dict(id="state", kind="signal", label="S (later)",
+                                        lane="other", column=2, evidence=["s2"]))
+        self.model["edges"].extend([
+            {"id":"branch", "from":"b", "to":"state", "kind":"transport", "evidence":["s2"]},
+            {"id":"feedback", "from":"s", "to":"r", "kind":"activation", "evidence":["s2"]}])
+        rc, report = self.run_case("draw", self.model, "drawn")
+        self.assertEqual((rc, report["status"]), (0, "rendered"), report)
+        out = self.root / "drawn"
+        svg = ET.parse(out / "figure.svg")
+        binding = svg.find(".//*[@id='edge-rb']")
+        self.assertIsNone(binding.find("s:polygon", NS))
+        inhib = svg.find(".//*[@id='edge-bs']")
+        self.assertGreater(len(inhib.findall("s:line", NS)), 1)
+        self.assertIsNotNone(inhib.find("s:polyline", NS))
+        self.assertEqual(svg.find(".//*[@id='node-state']").get("data-lane"), "other")
+        self.assertEqual(report["sources"]["s1"]["sha256"],
+                         hashlib.sha256((self.root / "notes.txt").read_bytes()).hexdigest())
+        w = int(svg.getroot().get("width"))
+        self.assertAlmostEqual(report["export"]["pdf_points"][0], w*.75, delta=1)
+        self.assertAlmostEqual(report["export"]["png_pixels"][0], w, delta=2)
+        check(out / "figure.png", out / "figure.pdf", 96)
+        sources = resolve_sources(self.model["sources"], self.root)
+        self.assertEqual(draw(self.model, sources)[0], (out / "figure.svg").read_bytes())
+
+    def test_wrong_evidence_dangling_edge_and_obstructed_route(self):
+        sources = resolve_sources(self.model["sources"], self.root)
+        self.model["edges"][0]["to"] = "s"
+        self.assertTrue(any("crosses node b" in w for w in draw(self.model, sources)[1]))
+        self.model["edges"][0]["to"] = "missing"
+        with self.assertRaises(ValueError):
+            draw(self.model, sources)
+        self.model["sources"][0]["quote"] = "absent text"
+        with self.assertRaises(ValueError):
+            resolve_sources(self.model["sources"], self.root)
+
+
+if __name__ == "__main__":
+    unittest.main()

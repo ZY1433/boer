@@ -1,0 +1,2 @@
+Toy example for software demonstration only. R and B are fictional proteins in a single diagram panel.
+R binds B. B may inhibit signal S. The direction of binding is unspecified.

@@ -1,0 +1,69 @@
+"""Create or revise an editable diagram and keep auditable partial results."""
+import argparse
+from pathlib import Path
+import sys
+import time
+
+from draw import draw
+from evidence import digest, read_json, resolve_sources, write_json
+from patch_svg import patch
+from render import export
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("mode", choices=["draw", "edit"])
+    parser.add_argument("plan", type=Path)
+    parser.add_argument("--input-root", required=True, type=Path)
+    parser.add_argument("--out", required=True, type=Path, help="fresh directory for this revision")
+    parser.add_argument("--dpi", type=int, default=150)
+    parser.add_argument("--original", type=Path, help="original SVG, relative to input root")
+    args = parser.parse_args()
+    args.out.mkdir(parents=True, exist_ok=True)
+    if any(args.out.iterdir()):
+        parser.error("--out must be empty; choose a new revision directory")
+    start = time.monotonic()
+    report = {"version": "1.0", "status": "failed", "mode": args.mode, "artifacts": [],
+              "warnings": [], "uncertainty": [], "changes": []}
+    try:
+        model = read_json(args.plan)
+        report.update(case_id=model["case_id"], uncertainty=model.get("uncertainty", []),
+                      plan_sha256=digest(args.plan))
+        sources = resolve_sources(model["sources"], args.input_root)
+        report["sources"] = sources
+        if args.mode == "draw":
+            if args.original:
+                raise ValueError("use edit for an original drawing")
+            svg, report["warnings"] = draw(model, sources)
+            report["changes"] = [{"action": "created from source-bound model"}]
+        else:
+            if not args.original:
+                raise ValueError("edit needs --original")
+            original = (args.input_root / args.original).resolve()
+            if not original.is_relative_to(args.input_root.resolve()):
+                raise ValueError("original must be under input root")
+            svg, edit = patch(original, model, sources)
+            report.update(edit)
+        target = args.out / "figure.svg"
+        target.write_bytes(svg)
+        write_json(args.out / "model.json", model)
+        report.update(status="partial", artifacts=["figure.svg", "model.json"], svg_sha256=digest(target))
+        render_report = export(target, args.dpi)
+        report["export"] = render_report
+        report["artifacts"].extend(["figure.png", "figure.pdf"])
+        report["status"] = "review_required" if report["warnings"] else "rendered"
+    except Exception as exc:
+        report["error"] = f"{type(exc).__name__}: {exc}"
+    report["elapsed_seconds"] = round(time.monotonic()-start, 3)
+    write_json(args.out / "audit.json", report)
+    print(f"{report['status']} | {args.out / 'audit.json'}")
+    for issue in report["warnings"]:
+        print(issue, file=sys.stderr)
+    if "error" in report:
+        print(report["error"], file=sys.stderr)
+        return 1
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
