@@ -31,17 +31,22 @@ def variants(svg):
     bad_ref = copy.deepcopy(svg)
     bad_ref.xpath("//*[@id='F1']/*[local-name()='polyline']")[0].set("marker-end","url(#absent)")
     yield "missing_marker_definition",bad_ref
+    wrong_source = copy.deepcopy(svg)
+    wrong_source.xpath("//*[@id='F1']")[0].set("data-sources","F2")
+    yield "wrong_source_row_in_svg",wrong_source
 
 
 def main():
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument("svg",type=Path)
     p.add_argument("fig_eye",type=Path,help="reviewed Xiasts v8 fig_eye.py from the pinned commit")
+    p.add_argument("--recipe",type=Path,help="recipe used to generate this water-loop SVG")
     args = p.parse_args()
     module_spec = importlib.util.spec_from_file_location("xiasts_eye",args.fig_eye)
     eye = importlib.util.module_from_spec(module_spec)
     module_spec.loader.exec_module(eye)
-    recipe = read_json(BASE/"examples/loop.json")
+    sibling = args.svg.with_name("recipe.json")
+    recipe = read_json(args.recipe or (sibling if sibling.is_file() else BASE/"examples/loop.json"))
     rows = []
     with tempfile.TemporaryDirectory() as tmp:
         for name,svg in variants(ET.parse(str(args.svg))):
