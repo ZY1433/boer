@@ -8,10 +8,12 @@ import tempfile
 import unicodedata
 
 from pptx import Presentation
+from pptx.parts.slide import SlidePart
+from pptx.opc.constants import RELATIONSHIP_TYPE as RT
 
 from charts import add_chart
-from deck import geometry, insert_visual
-from scoped_package import overlay
+from deck import geometry, insert_visual, make_slide
+from scoped_package import overlay, package_diff, sequence
 from sources import QUANTITY, check_claim, checked_evidence, digest, read, write
 
 
@@ -102,6 +104,39 @@ def locate(slide, shape_id):
     return shapes[0]
 
 
+def page_sequence(specs, count):
+    explicit = any("from_page" in page or "new_slide" in page for page in specs)
+    if not explicit:
+        if len(specs) != count:
+            raise ValueError("page count changed; identify each retained from_page or supply new_slide")
+        return list(range(1, count+1))
+    order = []
+    for page in specs:
+        if ("from_page" in page) == ("new_slide" in page):
+            raise ValueError("give each final page exactly one of from_page or new_slide")
+        origin = page.get("from_page")
+        if "from_page" in page and (type(origin) is not int or not 1 <= origin <= count or origin in order):
+            raise ValueError(f"invalid or repeated from_page {origin}")
+        order.append(origin)
+    return order
+
+
+def add_planned_slide(deck, page, sources, entries, number):
+    spec = {**page["new_slide"], "seconds": page["seconds"], "role": page["role"]}
+    master, layout = spec["layout"]
+    if min(master, layout) < 0:
+        raise ValueError("master and layout indices start at zero")
+    layout = deck.slide_masters[master].slide_layouts[layout]
+    package = deck.part.package
+    part = SlidePart.new(package.next_partname("/ppt/slides/slide%d.xml"), package, layout.part)
+    rid = deck.part.relate_to(part, RT.SLIDE)
+    deck._element.sldIdLst.add_sldId(rid)
+    slide = part.slide
+    slide.shapes.clone_layout_placeholders(layout)
+    record = make_slide(deck, spec, sources, entries, number, False, slide)
+    return slide, {**record, "from_page": None, "part": part_name(part), "changes": [{"kind":"insert"}]}
+
+
 def apply_action(slide, action, sources, evidence):
     kind = action["kind"]
     if not action["reason"].strip():
@@ -164,24 +199,24 @@ def revise(plan_path, out):
     source = base / plan["parent"]["path"]
     if digest(source) != plan["parent"]["sha256"]:
         raise ValueError("parent SHA-256 mismatch; inspect the current deck")
-    if not plan["actions"]:
-        raise ValueError("specify the scoped changes")
     sources, evidence = checked_evidence(plan, base)
     deck = Presentation(source)
-    slides = pages_in_order(deck)
+    originals = pages_in_order(deck)
     specs = plan["pages"]
-    if len(specs) != len(slides) or len(slides) != plan["slide_count"]:
-        raise ValueError("page evidence, slide count and actual parent must agree")
+    if not specs or len(specs) != plan["slide_count"]:
+        raise ValueError("final page count and requested slide count must agree")
+    order = page_sequence(specs, len(originals))
+    structural = order != list(range(1,len(originals)+1))
+    if not plan["actions"] and not structural:
+        raise ValueError("specify the scoped changes")
     if (not plan["audience"].strip() or any(not math.isfinite(p["seconds"]) or p["seconds"] <= 0 for p in specs)
             or not math.isclose(sum(p["seconds"] for p in specs), plan["duration_seconds"])):
         raise ValueError("check the audience and page timings")
-    records = []
-    for n, (slide, spec) in enumerate(zip(slides, specs), 1):
-        check_claim(spec["claim"], evidence)
+    for n, spec in enumerate(specs, 1):
+        if "new_slide" not in spec:
+            check_claim(spec["claim"], evidence)
         if not spec["role"].strip():
             raise ValueError(f"page {n}: supply narrative role")
-        records.append({**spec, "slide": n, "layout": slide.slide_layout.name,
-                        "part": part_name(slide.part), "changes": [], "objects": []})
     out.parent.mkdir(parents=True, exist_ok=True)
     if out.exists():
         raise ValueError("choose a new revision directory")
@@ -190,7 +225,17 @@ def revise(plan_path, out):
         stage = work/"revision"
         stage.mkdir()
         deck.save(work/"before.pptx")
-        permitted = set()
+        permitted = {part_name(deck.part)} if structural else set()
+        slides, records = [], []
+        for n,(origin,spec) in enumerate(zip(order,specs), 1):
+            if origin is None:
+                slide, record = add_planned_slide(deck, spec, sources, evidence, n)
+            else:
+                slide = originals[origin-1]
+                record = {**spec, "slide": n, "from_page": origin, "layout": slide.slide_layout.name,
+                          "part": part_name(slide.part), "changes": [], "objects": []}
+            slides.append(slide)
+            records.append(record)
         # Several edits may address the same object. Verify its final state only.
         visual_checks = {}
         for action in plan["actions"]:
@@ -214,7 +259,11 @@ def revise(plan_path, out):
             records[n-1]["objects"].append(obj)
         deck.save(work/"after.pptx")
         target = stage/"presentation.pptx"
-        delta = overlay(source, work/"before.pptx", work/"after.pptx", target, permitted)
+        interim = work/"with-edits.pptx" if structural else target
+        delta = overlay(source, work/"before.pptx", work/"after.pptx", interim, permitted)
+        if structural:
+            sequence(interim, target, part_name(deck.part), [p["part"] for p in records])
+            delta = package_diff(source, target)
         actual = pages_in_order(Presentation(target))
         for page, slide in zip(records, actual, strict=True):
             if page["part"] != part_name(slide.part):
@@ -225,7 +274,10 @@ def revise(plan_path, out):
                     "parent": {"path": str(source.resolve()), "sha256": digest(source)},
                     "plan_sha256": digest(plan_path), "deck_sha256": digest(target),
                     "sources": {k: {"path": v["path"], "sha256": v["sha256"]} for k,v in sources.items()},
-                    "evidence": evidence, "pages": records, "uncertainty": plan["uncertainty"], **delta}
+                    "evidence": evidence, "pages": records, "uncertainty": plan["uncertainty"],
+                    "parent_count": len(originals), "page_order": order,
+                    "omitted_pages": [n for n in range(1,len(originals)+1) if n not in order],
+                    "structure_reason": plan.get("structure_reason"), **delta}
         replay = {**plan, "parent": manifest["parent"], "sources": manifest["sources"]}
         write(stage/"replay.json", replay)
         manifest["replay_sha256"] = digest(stage/"replay.json")

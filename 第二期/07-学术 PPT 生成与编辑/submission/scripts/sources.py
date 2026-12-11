@@ -27,8 +27,11 @@ def write(path, data):
 
 
 def digest(path):
+    result = hashlib.sha256()
     with Path(path).open("rb") as stream:
-        return hashlib.file_digest(stream, "sha256").hexdigest()
+        for chunk in iter(lambda: stream.read(1 << 20), b""):
+            result.update(chunk)
+    return result.hexdigest()
 
 
 def normalized(value):
@@ -106,8 +109,9 @@ def index(path, pdf_ranges=None):
 def checked_evidence(plan, base):
     sources = {}
     for sid, spec in plan["sources"].items():
-        ranges = [(entry["at"], entry.get("through", entry["at"]))
-                  for entry in plan["evidence"].values() if entry["source"] == sid]
+        refs = [entry for entry in plan["evidence"].values() if entry["source"] == sid]
+        ranges = ([(e["at"], e.get("through", e["at"])) for e in refs]
+                  if all("at" in e for e in refs) else None)
         item = index(base / spec["path"], pdf_ranges=ranges)
         if item["sha256"] != spec["sha256"]:
             raise ValueError(f"{sid}: source hash differs; inspect the current original")
@@ -115,12 +119,18 @@ def checked_evidence(plan, base):
     entries = {}
     for key, spec in plan["evidence"].items():
         item = sources[spec["source"]]
+        quote = spec.get("quote", "").strip()
+        if "at" not in spec:
+            needle = normalized(quote)
+            found = [i for i, unit in enumerate(item["units"],1) if needle and needle in normalized(unit)]
+            if len(found) != 1:
+                raise ValueError(f"{key}: quote found in {len(found)} source units; inspect and specify at")
+            spec = {**spec, "at": found[0]}
         start = spec["at"]
         end = spec.get("through", start)
         if not 1 <= start <= end <= len(item["units"]):
             raise ValueError(f"{key}: invalid {item['unit']} range {start}..{end}")
         text = "\n".join(item["units"][start - 1:end])
-        quote = spec.get("quote", "").strip()
         finding = "quote verified"
         if "cell_box" in spec:
             if item["unit"] != "PDF page" or start != end or not quote:

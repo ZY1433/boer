@@ -99,12 +99,13 @@ def insert_visual(slide, target, spec, sources, entries):
     return cells
 
 
-def make_slide(deck, spec, sources, entries, number, fill):
+def make_slide(deck, spec, sources, entries, number, fill, slide=None):
     master, layout = spec["layout"]
     if min(master, layout) < 0:
         raise ValueError("master/layout indices start at zero")
     binding = deck.slide_masters[master].slide_layouts[layout]
-    slide = deck.slides[number-1] if fill else deck.slides.add_slide(binding)
+    if slide is None:
+        slide = deck.slides[number-1] if fill else deck.slides.add_slide(binding)
     if slide.slide_layout.part != binding.part:
         raise ValueError("starting slide and requested layout differ")
     canvas = (deck.slide_width, deck.slide_height)

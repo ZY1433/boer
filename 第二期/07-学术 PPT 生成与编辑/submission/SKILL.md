@@ -3,34 +3,34 @@ name: revise-academic-slides
 description: 按论文、数据和模板生成可编辑学术 PPT，或定点修订给定起始稿中的文字、表格、图和备注，交付页级证据、逐页渲染与版本差异。适用于组会、答辩和评审汇报。
 ---
 
-读取实际的 `/input/case.json`、task.md、材料原件和环境资源表。记下 case_id、原始 output_contract、听众、时长、页数、必需页、模板、起始稿和允许改动的范围。先在 `/app/output/result.json` 写入已有字段和真实的部分进度。案例给定文件名和字段类型优先。以下令 `S=/skills/weekly-skill`，在 `/app/work` 内执行，最终版本放在 `/app/output`。Python 3.11+，可先试现有环境，缺包时用工作区虚拟环境和 `uv pip install -r "$S/requirements.txt"`。导出需要 LibreOffice Impress，可用 `--office` 指定可执行文件。
+## 从原件开始
 
-**从实际材料决定每页讲什么。** 用 inspect 扫描整篇论文、模板和数据，再读图注、方法、结果及限制。按听众写一句要解决的问题和一句有证据支持的回答；按时间决定哪些条件必须上屏、哪些进备注。对照实验保留比较组和误差定义，综述保留不同研究的归属，理论推导说明假设。父稿中的旧数字只用于定位。对同一结论检查方向、分母、适用条件及原文措辞；把冲突或仅凭目读的判断写进 uncertainty。
-
-```sh
-python "$S/scripts/deck.py" inspect PAPER.pdf TEMPLATE.pptx DATA.csv --out inventory.json
-```
-
-**编辑已有稿。** 用真实起始稿做父版本，比较指定模板与父稿的母版、版式和字体。局部修改沿用已有对象；如果任务另要求整体换模板，应按指定模板生成，并逐页核对和记录迁移。先生成对象清单，按页码、形状 ID 和旧值制作 [修订计划](references/edit.md)。对只需压缩措辞、纠正数值、翻译、换受众或更新备注的页，定位受影响的段落。结果页需要插图时，用实际槽位放原 PDF 裁区、原生表格或有原始数据的原生图表。每条改动附来源与理由，每页记录讲解角色、主张、证据和秒数。已有备注可局部修改；缺备注时补写读图顺序、解释和过渡。
+读取 `/input/case.json`、`task.md` 和提供的资源表，确定听众、语言、时长、页数、允许改动、指定模板、起始稿、文件名及原始 output_contract。下面的变量指本次案例里的实际文件。先试环境已有的 Python 3.11+、python-pptx、PyMuPDF、Pillow、lxml 和 jsonschema；需要安装时可用工作虚拟环境和 requirements.txt。系统 LibreOffice Impress 提供真实导出。
 
 ```sh
-python "$S/scripts/revise.py" inspect START.pptx --out objects.json
-python "$S/scripts/revise.py" apply edit.json --out /app/output/r1
-python "$S/scripts/render.py" /app/output/r1
+S=/skills/weekly-skill
+python "$S/scripts/caseflow.py" start --source "$PAPER" --template "$TEMPLATE" --parent "$STARTING_DECK"
 ```
 
-**按模板新建。** 无起始稿且要求生成时，按 [生成计划](references/plan.md) 选择真实 master/layout/slot，编写每页 role、标题主张、要点、图表、notes 和 seconds。表格按真实单元格绑定，按要求在页面或讲稿保留图表编号；只有位图可读时保留原图，不估算原始数据。执行 `python "$S/scripts/deck.py" build plan.json --out /app/output/r1`，然后同样运行 render.py。生成示例和完整的修订示例在 [examples/run.md](examples/run.md)。
+新建整稿时省略 `--parent`。每份材料再加一次 `--source`。若约束写在自然语言任务里，用 `--audience`、`--slides`、`--seconds` 填本次采用的受众、页数和讲解时长。start 先保存部分结果，在 `/app/work/inventory.json` 写入实际材料内容、版式和原对象 ID，在 `/app/work/plan.json` 初始化材料哈希、案例约束、真实页和槽位。材料缺失时说明缺件，保留已读到的信息。
 
-**输出检查与回填。** 可编辑稿一旦生成就登记到部分结果。打开 PDF 或逐页 PNG，读一遍主张、关键数、原图图例、表头与单位，检查裁切、漏字和字体替换，确认讲解能在时限内完成。编辑模式的 render.json 给出父版与修订版逐页像素差异范围；仅改备注时投影应一致。evidence.json 保存逐页证据和实际修改的包内部件，replay.json 可用于重放。第二轮以采纳版本为新的 parent，重新 inspect 并绑定哈希。回退时选择前一目录的整套 PPTX、映射和 PDF。
+## 把材料变成可讲的页计划
 
-从 CSV/TSV 插入图表时，用 category_column 指定原表组名列，用系列的 value_column 指定测量列。对照 chart_points 逐点确认图中的组名、图例、数值及原始记录。使用翻译标签时检查译名与材料组别是否一致。遇到 category_check 为 review 或 value_column_matched 为 false，回原表或论文图注复核相应的组名或指标，将仍有疑问的项写入 uncertainty。[图表接口与示例](references/plan.md)
+1. 先确定听众在规定时间内要回答的研究问题，再选择最能支撑回答的实验、原图或表格。综述区分不同研究的归属，理论推导交代假设。对结果逐项核对组别、分母、实验条件、数值方向、误差或缺失值。原文只支持相关关系时保留这一限定。
+2. 在 plan.json 写每页的主张、role、seconds 和备注。标题说明结果，正文保留理解结果所需的条件；备注解释读图顺序、适用边界和到下一页的过渡。将原图表编号放在可见图注或讲稿中。为主张填 refs，给 evidence 条目写 source、label、原文短引 quote。引句仅出现于单一物理页或记录时可自动定位；重复值须填 at 和具体单元格。发现正文与表格冲突，应并列两处定位，将选取依据与未决问题写入 uncertainty。
+3. **编辑起始稿。** 按最终放映顺序填写 pages。保留页用 from_page，新增页用 new_slide，被要求删去的页从序列省略，actions 的页码按最终顺序计数。定点修改选择形状 ID 和唯一旧值，表格再指定行列。比较 inputs.master_layout_theme_bytes_match 与实际版式；指定模板与原稿有差异时按任务处理并记录。只需压缩措辞、翻译或换受众的页，保留原始数据和既有格式。[修订接口](references/edit.md)
+4. **用模板生成或插页。** 按真实 master/layout/slot 填标题、讲稿与视觉对象。原表有数值时可以生成可编辑表格和带工作簿的原生图。CSV/TSV 图表指定 category_column 和系列的 value_column；把译名和原表组别逐一对应。只有位图时保留原 PDF 裁区，记录目读限制。[生成计划和证据格式](references/plan.md) · [现场生成输入的最小示例](examples/run.md)
 
-缺原件、材料无法判读和工具运行失败分别说明。遇到受保护或合并的特殊对象、组合内图形、混合公式或超出脚本能力的改动，保留可核实的部分，说明哪一页需要原生编辑。导出失败保留 PPTX、evidence.json 和 render.json 中的错误；渲染有问题先改实际来源或版式再生成新版本。根据剩余时间先完成要求的交付，不循环做无变化的导出。
-
-依实际契约填写 final.json，包括原 case_id、主结果、相对产物路径、来源、状态、版本记录和不确定性。所需页级核对表可从 evidence.json 的 pages 与 evidence 展开。将实际存在的文件逐一传入最终检查；只有实际通过且经目视复核的版本可标为完成。
+## 交付与复核
 
 ```sh
-python "$S/scripts/result.py" final.json --case /input/case.json --out /app/output \
-  --artifact r1/presentation.pptx --artifact r1/evidence.json --artifact r1/replay.json \
-  --artifact r1/presentation.pdf --artifact r1/render.json
+python "$S/scripts/caseflow.py" run
+# 打开 r1 的实际 PDF/PNG，读页标题、图例、原数据和备注，并核对变更范围。
+python "$S/scripts/caseflow.py" finish --reviewed
 ```
+
+run 在 `/app/output/r1` 生成可编辑稿、实际 PDF/PNG、evidence.json、speaker-notes.md、changes.json 和可重放的 replay.json。导出前已保存可编辑稿。检查字体替换、溢出、图例、裁切和原稿固定对象，核对页数、顺序和讲解时长。render.json 记录每个保留页对应的原页和实际像素差异；新增页检查目标区域。审核 chart_points 中需目读的组名、指标和量纲。finish 复用本轮产物，检查页级证据与源文件哈希后按案例字段发布 `/app/output/result.json`。
+
+若返回 needs_fields，查看本版 delivery.json 和原始契约，将另外要求的字段或嵌套结构写入一个 JSON 对象，再运行 `finish --fields /app/work/fields.json --reviewed`。案例指定固定交付路径时将同版文件放在要求的位置并核对哈希，按实际位置填写。缺原件、事实无法判定和工具运行失败分别说明。渲染失败时仍有可编辑稿和真实错误记录。需要修稿时以新目录运行，例如 `--revision r2`；从上版 PPTX 继续编辑须重新绑定父稿哈希。回退可直接选前一版本的一整套文件。
+
+仅需独立操作时，用 deck.py inspect/build 查看原件或按模板建稿，revise.py inspect/apply 对原稿定点修订，render.py 重新导出，result.py 校验手写结果。组合内的特殊对象、合并单元格或与删除页相关的跳转可用原生编辑器处理，记录仍需复核的页和对象。

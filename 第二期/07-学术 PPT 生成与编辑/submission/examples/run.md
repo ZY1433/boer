@@ -1,5 +1,21 @@
 # 合成调用示例
 
+## 从一份已填科学内容的计划走完整交付
+
+在 Skill 根目录运行下列命令。示例程序现场生成 PDF、模板、案例契约和填好的页计划。正式案例的同类计划从 `caseflow.py start` 初始化，再根据原材料填写主张和引用。这个示例仅用来试接口。
+
+```sh
+S="$PWD"
+W=/app/work/sample-input
+O=/app/work/sample-delivery
+python "$S/examples/make_example.py" "$W"
+python "$S/scripts/caseflow.py" run --case "$W/case.json" --plan "$W/plan.json" --out "$O"
+# 检查 "$O/r1/presentation.pdf" 的三页，核对图表、证据和讲稿后执行下一行
+python "$S/scripts/caseflow.py" finish --case "$W/case.json" --plan "$W/plan.json" --out "$O" --reviewed
+```
+
+示意输出为三页演示稿、PDF 和逐页 PNG，另有 speaker-notes.md 与 evidence-map.json；合成案例的 result.json 引用这些实际文件。缺少导出器时，打开 result.json 可看到部分交付状态及原因。
+
 ## 修改一份已有演示稿
 
 在 Skill 根目录下执行，下列脚本会生成真实三页的起始稿、两页合成 PDF，以及带来源的修订计划。起始稿结果页把 12 ms 误写成 21 ms，数字为粗体，单位为斜体。

@@ -57,10 +57,16 @@ def inspect_pdf(pdf, mapping, previews):
 
 def compare_parent(parent_pdf, final_pdf, mapping, report):
     with fitz.open(parent_pdf) as parent, fitz.open(final_pdf) as final:
-        if len(parent) != len(final):
-            report["issues"].append("parent and revision page count differ")
+        if len(parent) != mapping.get("parent_count", len(final)) or len(final) != len(mapping["pages"]):
+            report["issues"].append("exported page count differs from the recorded parent or final page order")
             return
-        for a, b, page, result in zip(parent, final, mapping["pages"], report["pages"]):
+        for b, page, result in zip(final, mapping["pages"], report["pages"]):
+            origin = page.get("from_page", page["slide"])
+            result["compared_to_parent_page"] = origin
+            if origin is None:
+                result["comparison"] = "inserted slide; inspected against its planned objects"
+                continue
+            a = parent[origin-1]
             left, right = (p.get_pixmap(alpha=False) for p in (a, b))
             size = (left.width, left.height)
             issue = None

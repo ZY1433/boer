@@ -18,13 +18,10 @@ def field_names(contract):
             raise ValueError("Read the original field definitions and supply --fields with the reviewed names")
         return set(names)
     if isinstance(contract, dict):
-        names = set()
-        for key in ("required", "required_fields", "fields", "properties"):
+        for key in ("required_fields", "required", "fields", "properties"):
             if key in contract:
                 value = contract[key]
-                names.update(value.keys() if isinstance(value, dict) else field_names(value))
-        if names:
-            return names
+                return set(value) if isinstance(value, dict) else field_names(value)
         if "type" not in contract and "$schema" not in contract:
             return set(contract)
     raise ValueError("Read the original output_contract and pass its field names via --fields")
@@ -51,6 +48,20 @@ def install(case_path, draft_path, out, files, fields=None):
             if not fields:
                 raise
             names = fields
+        if isinstance(contract, dict) and "fields" in contract:
+            descriptors = contract["fields"]
+            if isinstance(descriptors, list):
+                descriptors = {f.get("name", f.get("field")): f for f in descriptors if isinstance(f, dict)}
+            for key, descriptor in descriptors.items():
+                if key in draft and isinstance(descriptor, dict) and "type" in descriptor:
+                    from jsonschema import validators
+                    from referencing import Registry
+                    schema = dict(descriptor)
+                    if isinstance(schema.get("required"), bool):
+                        del schema["required"]
+                    validator = validators.validator_for(schema)
+                    validator.check_schema(schema)
+                    validator(schema, registry=Registry()).validate(draft[key])
     missing = (set(names) | set(fields or [])) - draft.keys()
     if missing:
         raise ValueError("Missing original output fields: " + ", ".join(sorted(missing)))
