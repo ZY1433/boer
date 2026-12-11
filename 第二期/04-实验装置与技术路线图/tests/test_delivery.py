@@ -13,6 +13,7 @@ BASE = Path(__file__).resolve().parents[1]/"submission"
 EXAMPLE = BASE/"examples"
 sys.path.insert(0,str(BASE/"scripts"))
 from finish import finish
+from draw import fit_lines
 from model import analyze
 from sources import read_json, resolve_sources
 from verify_topology import verify
@@ -64,6 +65,14 @@ class SourceTests(unittest.TestCase):
         self.spec["nodes"][1]["box"] = self.spec["nodes"][0]["box"]
         with self.assertRaisesRegex(ValueError,"overlapping units"):
             build(self.spec)
+
+    def test_wrap_preserves_mixed_labels(self):
+        lines,size = fit_lines(["Stage 1","Capture a reference image"],164,59,"capture")
+        self.assertEqual(" ".join(lines),"Stage 1 Capture a reference image")
+        self.assertGreaterEqual(size,11)
+        lines,_ = fit_lines(["参考图采集之后同时计算两种校正结果"],100,70,"capture")
+        self.assertGreater(len(lines),1)
+        self.assertEqual("".join(lines),"参考图采集之后同时计算两种校正结果")
 
 
 class DeliveryTests(unittest.TestCase):

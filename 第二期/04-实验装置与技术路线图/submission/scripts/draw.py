@@ -1,5 +1,6 @@
 """Render equipment geometry and routed connections into an editable layered SVG."""
 import math
+import re
 import unicodedata
 from itertools import pairwise
 
@@ -36,6 +37,25 @@ def text(parent, x,y, value, size, anchor="start", **attrs):
     node.text = value
 
 
+def fit_lines(original, usable, room, node_id):
+    # Preserve explicit paragraph breaks. Prefer word breaks in Latin text and
+    # allow individual CJK ideographs to wrap without introducing a space.
+    for size in range(17,10,-1):
+        lines = []
+        for paragraph in original:
+            current = ""
+            for token in re.findall(r"[\u2e80-\u9fff]|[^\s\u2e80-\u9fff]+|\s+",paragraph):
+                if current.strip() and token.strip() and width(current+token,size) > usable:
+                    lines.append(current.rstrip())
+                    current = ""
+                current += token
+            if current.strip():
+                lines.append(current.strip())
+        if lines and len(lines)*1.22*size <= room and max(width(s,size) for s in lines) <= usable:
+            return lines,size
+    raise ValueError(f"{node_id}: enlarge box or split its label")
+
+
 def shape(group, n):
     x,y,w,h = n["box"]
     cx,cy = x+w/2, y+h/2
@@ -66,11 +86,8 @@ def shape(group, n):
                 else:
                     mark(group,"path",d=f"M{ix-7},{cy+6} l7,-9 l5,-3",stroke=DARK,fill="none")
             usable -= gutter
-    lines = n["lines"]
     room = h*(0.50 if kind=="decision" else 0.57 if kind=="vessel" else .82)
-    size = min(17, usable/max(width(v,1) for v in lines), room/(1.22*len(lines)))
-    if size < 11:
-        raise ValueError(f"{n['id']}: enlarge box or split its label")
+    lines, size = fit_lines(n["lines"],usable,room,n["id"])
     baseline = cy + (5 if kind=="vessel" else 0) + size*.34 - (len(lines)-1)*size*.61
     for i,line in enumerate(lines):
         text(group,cx+gutter/2,baseline+i*size*1.22,line,size,"middle",
