@@ -16,6 +16,8 @@ STYLES = {
     "binding": ("binding", "none", "#485970"),
     "association": ("association", "none", "#64748b"),
     "modification": ("modification", "diamond", "#76488b"),
+    "phosphorylation": ("phosphorylation", "diamond", "#76488b"),
+    "ubiquitination": ("ubiquitination", "diamond", "#83421f"),
     "transport": ("transport", "open", "#276b91"),
     "recruitment": ("recruitment", "open", "#79581f"),
     "conversion": ("conversion", "arrow", "#454d64"),
@@ -127,6 +129,18 @@ def port(c, dest, h):
     return (c[0] + dx / factor, c[1] + dy / factor)
 
 
+def transport_route(edge, nodes, lanes):
+    """Only evidenced physical lanes can imply a transport direction on the diagram."""
+    a, b = (nodes[edge[k]]["lane"] for k in ("from", "to"))
+    if edge.get("from_lane", a) != a or edge.get("to_lane", b) != b:
+        raise ValueError(f"{edge['id']}: declared transport direction conflicts with endpoint lanes")
+    if any(lanes[k].get("kind") not in {"compartment", "membrane"} for k in (a,b)):
+        return "transport location unresolved; use evidenced physical lanes for known endpoints"
+    if a == b and not edge.get("location_note", "").strip():
+        return "within-lane transport needs a location_note describing the observed movement"
+    return None
+
+
 def draw(model, sources):
     nodes, edges = unique(model["nodes"]), unique(model["edges"])
     lanes = unique(model["lanes"])
@@ -141,6 +155,11 @@ def draw(model, sources):
         evidence(item, sources)
     cells = defaultdict(list)
     heights, lines = {}, {}
+    warnings = []
+    for lane in lanes.values():
+        if lane.get("kind") in {"compartment", "membrane"}:
+            evidence(lane, sources)
+    occupied = defaultdict(set)
     for key, n in nodes.items():
         evidence(n, sources)
         if n["lane"] not in lanes or type(n["column"]) is not int or n["column"] < 0:
@@ -150,10 +169,23 @@ def draw(model, sources):
         if "measurement" in n and (not bins or "class" in n or "value" in n or
                 type(n["measurement"]) not in (int, float) or not isfinite(n["measurement"])):
             raise ValueError(f"{key}: measurement requires a finite value and its own numeric scale")
-        cells[n["lane"], n["column"]].append(key)
+        col = n["column"]
+        layer = lanes[n["lane"]]
+        placement = n.get("placement")
+        if placement is not None and (placement not in {"spanning", "upper-face", "lower-face"} or layer.get("kind") != "membrane"):
+            raise ValueError(f"{key}: membrane placement needs a membrane lane and a supported position")
+        if layer.get("kind") == "membrane":
+            if placement is None:
+                warnings.append(f"{key}: membrane association known; spanning or surface placement unresolved")
+            else:
+                evidence({"id":key, "evidence":n.get("placement_evidence")}, sources)
+            while col in occupied[n["lane"]]:
+                col += 1
+            occupied[n["lane"]].add(col)
+        cells[n["lane"], col].append(key)
         lines[key] = wrap(n["label"], 17)
         heights[key] = H + 22 * (len(lines[key]) - 1)
-    columns = max(n["column"] for n in nodes.values()) + 1
+    columns = max(col for lane, col in cells) + 1
     width = max(760, 140 + DX * columns)
     svg = ET.Element("svg", {"xmlns": "http://www.w3.org/2000/svg", "font-family": model.get("font", "sans-serif")})
     el(svg, "title").text = model["title"]
@@ -170,16 +202,35 @@ def draw(model, sources):
     for i, (key, lane) in enumerate(lanes.items()):
         columns_here = [(c, ids) for (k, c), ids in cells.items() if k == key]
         lane_height = 94 + max((sum(heights[n] + 40 for n in ids) for _, ids in columns_here), default=40)
+        is_membrane = lane.get("kind") == "membrane"
+        if is_membrane:
+            tallest = max((heights[n] for _, ids in columns_here for n in ids), default=H)
+            mid_y = y+54+tallest
+            lane_height = 80 + 2*tallest
         group = el(compartments, "g", id="lane-" + key)
         if "evidence" in lane:
             group.set("data-evidence", evidence(lane, sources))
         el(group, "rect", x=24, y=y, width=width-48, height=lane_height, rx=12,
            fill=["#eef4f8", "#f2f6f1"][i % 2], stroke="#cad6db")
         label(group, 40, y+26, lane["label"], 15, font_weight="bold")
+        if is_membrane:
+            for off in (-6, 6):
+                el(group, "line", x1=36, x2=width-36, y1=mid_y+off, y2=mid_y+off,
+                   stroke="#628480", stroke_width=2)
         for col, ids in columns_here:
             top = y + 70
             for n in ids:
-                centers[n] = (154 + DX*col, top + heights[n]/2)
+                node_y = top + heights[n]/2
+                if is_membrane:
+                    pos = nodes[n].get("placement")
+                    if pos == "spanning":
+                        node_y = mid_y
+                    elif pos == "lower-face":
+                        node_y = mid_y + 6 + heights[n]/2
+                    else:
+                        # A gap avoids asserting membrane contact if topology is unresolved.
+                        node_y = mid_y - (6 if pos == "upper-face" else 18) - heights[n]/2
+                centers[n] = (154 + DX*col, node_y)
                 top += heights[n] + 40
         y += lane_height + 12
     for key, n in nodes.items():
@@ -192,14 +243,17 @@ def draw(model, sources):
             fill = bins[bisect_right(scale["bounds"], n["measurement"])][0]
         color = ink_for(fill)
         g = el(entities, "g", id="node-" + key, data_evidence=evidence(n, sources), data_lane=n["lane"])
+        if n.get("placement"):
+            g.set("data-placement", n["placement"])
+            g.set("data-placement-evidence", " ".join(n["placement_evidence"]))
         el(g, "title").text = n["label"] + " | " + " ".join(n["evidence"])
         el(g, "rect", x=x-W/2, y=cy-h/2, width=W, height=h, rx=12, fill=fill, stroke=INK, stroke_width=1.6)
         label(g, x, cy-h/2+19, n["kind"], 12, text_anchor="middle", fill=color)
         for i, line in enumerate(lines[key]):
-            label(g, x, cy-h/2+45+22*i, line, 17, font_weight="bold", text_anchor="middle", fill=color)
+            style = {"font_style":"italic"} if n["kind"].lower() == "gene" else {}
+            label(g, x, cy-h/2+45+22*i, line, 17, font_weight="bold", text_anchor="middle", fill=color, **style)
         if value is not None:
             label(g, x, cy+h/2-8, value, 13, text_anchor="middle", fill=color)
-    warnings = []
     used = {}
     slots = parallel_slots(edges)
     label_obstacles = [(k, (x-W/2, cy-heights[k]/2, x+W/2, cy+heights[k]/2))
@@ -210,12 +264,19 @@ def draw(model, sources):
             raise ValueError(f"{key}: unknown endpoint or relation type")
         g = el(arcs, "g", id="edge-" + key, data_from=a, data_to=b, data_kind=kind,
                data_evidence=evidence(e, sources))
+        location_issue = transport_route(e, nodes, lanes) if kind == "transport" else None
+        if location_issue:
+            warnings.append(f"{key}: {location_issue}")
+            g.set("data-review", "location-unresolved")
+        shown_kind = "unknown" if location_issue else kind
         route, hits = route_edge(e, slots[key], centers, heights, W, (width, y), crosses, port)
-        edge_shape(g, route, kind, e.get("uncertain", False))
+        edge_shape(g, route, shown_kind, e.get("uncertain", False))
         warnings.extend(f"{key} crosses node {other}; adjust via or columns" for other in hits)
         tag = e.get("label", STYLES[kind][0])
+        if location_issue:
+            tag += " (?)"
         el(g, "title").text = tag
-        used[kind] = True
+        used[shown_kind] = True
         lx, ly, box, hits = place_label(e, route, max(8, units(tag)*7.1), label_obstacles, (width,y))
         label_obstacles.append(("label-" + key, box))
         if hits:

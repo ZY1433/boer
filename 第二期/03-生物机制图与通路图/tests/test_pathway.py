@@ -57,7 +57,8 @@ class PathwayTests(unittest.TestCase):
         self.assertEqual((rc, report["status"]), (1, "failed"))
 
     def test_semantics_layout_and_export(self):
-        self.model["lanes"].append({"id":"other", "label":"Second panel"})
+        self.model["lanes"][0].update(kind="compartment", evidence=["s1"])
+        self.model["lanes"].append({"id":"other", "kind":"compartment", "label":"Second compartment", "evidence":["s2"]})
         self.model["nodes"].append(dict(id="state", kind="signal", label="S (later)",
                                         lane="other", column=2, evidence=["s2"]))
         self.model["edges"].extend([
@@ -126,6 +127,40 @@ class PathwayTests(unittest.TestCase):
         self.model["sources"][1]["lines"] = [1,1]
         with self.assertRaises(ValueError):
             resolve_sources(self.model["sources"], self.root)
+
+    def test_transport_review_when_locations_unspecified_or_contradictory(self):
+        edge = self.model["edges"][0]
+        edge["kind"] = "transport"
+        rc, report = self.run_case("draw", self.model, "draft")
+        self.assertEqual((rc,report["status"]), (0,"review_required"))
+        svg = ET.parse(self.root/"draft/figure.svg")
+        g = svg.find(".//*[@id='edge-rb']")
+        self.assertEqual(g.get("data-review"), "location-unresolved")
+        self.assertIsNone(g.find("s:polyline", NS))  # no inferred arrowhead
+        edge["from_lane"] = "elsewhere"
+        rc, report = self.run_case("draw", self.model, "conflict")
+        self.assertEqual((rc,report["status"]), (1,"failed"))
+        self.assertIn("direction conflicts", report["error"])
+
+    def test_spanning_placement_matches_both_membrane_lines(self):
+        self.model["lanes"][0].update(kind="membrane", evidence=["s1"])
+        for n, pos in zip(self.model["nodes"], ("spanning", "upper-face", "lower-face")):
+            n.update(placement=pos, placement_evidence=["s1"])
+        self.model["edges"] = []
+        sources = resolve_sources(self.model["sources"], self.root)
+        raw, warnings = draw(self.model, sources)
+        self.assertEqual(warnings, [])
+        svg = ET.fromstring(raw)
+        ys = [float(line.get("y1")) for line in svg.findall(".//*[@id='lane-panel']/s:line", NS)]
+        rect = svg.find(".//*[@id='node-r']/s:rect", NS)
+        top = float(rect.get("y"))
+        self.assertLess(top, min(ys))
+        self.assertGreater(top + float(rect.get("height")), max(ys))
+        lower = svg.find(".//*[@id='node-s']/s:rect", NS)
+        self.assertEqual(float(lower.get("y")), max(ys))
+        self.model["nodes"][0].pop("placement_evidence")
+        with self.assertRaisesRegex(ValueError, "evidence"):
+            draw(self.model, sources)
 
 
 if __name__ == "__main__":

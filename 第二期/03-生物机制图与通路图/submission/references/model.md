@@ -6,7 +6,7 @@
 | --- | --- |
 | 根对象 | `case_id, title, sources, lanes, nodes, edges`。按需提供 `uncertainty, palette, scale, font, legend_title`。 |
 | sources | 每条含 `id, file, locator`。file 为 input-root 下实际相对路径。PDF 建议用从 1 开始的物理 `page` 并在 locator 写分图或表号。可增加 `quote` 校验指定页的提取文字。图像证据写清图示观察并保留定位。文本可以加 `lines:[首行,末行]` 和短引文检查定位。SHA-256 由脚本计算。 |
-| lanes | 按从上到下的顺序排列，每条含 `id,label`。真实区室加 `evidence`。纯排版分组使用中性名称。膜可以单列为一条窄区或用专用图元描出跨膜拓扑。 |
+| lanes | 每条含 `id,label`，由上到下排列。真实区室用 `kind:"compartment"`，膜用 `kind:"membrane"`，两者都须提供 `evidence`。省略 kind 表示排版分组。 |
 | nodes | `id,label,kind,lane,column,evidence`。column 从 0 开始，同格节点会纵向排列。kind 为实际类型，在图中显示。label 可含状态或修饰，不要用一个 ID 同时表示转运前后的两种定位。 |
 | edges | `id,from,to,kind,evidence`。可加 `label` 写具体动作，`uncertain:true` 改为虚线。结合线的 from/to 仅是绘图句柄。可用 `via:[[x,y],...]` 指定中间折点，`label_at:[x,y]` 移动标签，单位为源 SVG viewBox 坐标。 |
 | evidence | 各实体、连线、颜色类及真实区室引用一个或多个 sources.id。多个来源分别说明实验、上下文和解释，文件存在性与引文匹配不能代替科学证据评读。 |
@@ -17,12 +17,16 @@
 | --- | --- |
 | activation / inhibition | 实心箭头 / 终点横杠。对照原文的施动者、靶点和条件。 |
 | binding / association | 无箭头实线。用文字区分直接结合与更宽泛的关联。 |
-| modification | 菱形端点，在 label 中写磷酸化等具体修饰，条件允许时标出底物状态。 |
+| modification / phosphorylation / ubiquitination | 菱形端点加具体动作名。明确的磷酸化、泛素化各自生成图例，条件允许时标出底物状态。 |
 | transport / recruitment | 开口箭头，分别用蓝色 / 褐色和动作标签区分。转运两端都要核对位置。 |
 | conversion | 实心箭头加动作标签。多底物或复杂过程可单设 process 节点。 |
 | unknown | 无方向虚线，在 uncertainty 中记录哪个信息缺失。 |
 
 这是本包的机制图图例。若案例指定 SBGN Process Description，应采用相应过程节点与官方图符。例如催化边应连到过程；本包的简化箭头体系仅用于工单允许的通用机制图。[SBGN 模式定义](https://github.com/sbgn/libsbgn/blob/master/resources/SBGN.xsd)
+
+膜带绘制两条边界。原文明确跨膜时，节点填 `placement:"spanning"` 及 `placement_evidence:["源ID"]`。附着膜面可用 `upper-face` 或 `lower-face`，上下方位按工单确定。仅知与膜有关时省略 placement，图稿保留位置疑问。默认分线会为同一对节点错开端口并尝试绕开第三个节点，标签会避让节点和已放置的标签。强制 via 或 label_at 后仍需复核警告。
+
+转运边从两个节点的物理区室推导图面方向；可附 `from_lane,to_lane` 核对原文所指。若二者与节点区室矛盾，需修正模型。仅有排版分组时保留带问号的虚线并报告待复核。同一区室内已观察到的移动可填写 `location_note` 记录起止位置，证据通过该边的 evidence 绑定。
 
 ### 数据编码
 
