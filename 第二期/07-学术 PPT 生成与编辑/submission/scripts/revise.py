@@ -19,7 +19,8 @@ from sources import QUANTITY, check_claim, checked_evidence, digest, read, write
 
 def pages_in_order(deck):
     # Presentation.slides renumbers part names on first access; retain physical identity.
-    return [deck.part.related_slide(item.rId) for item in deck._element.sldIdLst]
+    ids = deck._element.sldIdLst
+    return [] if ids is None else [deck.part.related_slide(item.rId) for item in ids]
 
 
 def part_name(part):

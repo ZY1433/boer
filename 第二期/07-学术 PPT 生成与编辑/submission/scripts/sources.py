@@ -11,6 +11,7 @@ from xml.etree import ElementTree
 
 import fitz
 from pptx import Presentation
+from pptx.enum.shapes import MSO_SHAPE_TYPE
 from pptx.opc.constants import CONTENT_TYPE
 
 
@@ -56,6 +57,28 @@ def open_template(path):
     return Presentation(package)
 
 
+def slide_source(slide):
+    objects, lines = [], []
+    def collect(shapes):
+        for shape in shapes:
+            if shape.shape_type == MSO_SHAPE_TYPE.GROUP:
+                collect(shape.shapes)
+                continue
+            record = {"id":shape.shape_id, "name":shape.name, "text":shape.text if shape.has_text_frame else None}
+            if record["text"]:
+                lines.append(record["text"])
+            if shape.has_table:
+                record["table"] = [[cell.text for cell in row.cells] for row in shape.table.rows]
+                lines.extend(" | ".join(row) for row in record["table"])
+            objects.append(record)
+    collect(slide.shapes)
+    frame = slide.notes_slide.notes_text_frame if slide.has_notes_slide else None
+    notes = frame.text if frame is not None else ""
+    if notes:
+        lines.extend(["[Speaker notes]",notes])
+    return {"layout":slide.slide_layout.name,"shapes":objects,"notes":notes}, "\n".join(lines)
+
+
 def index(path, pdf_ranges=None):
     path = Path(path)
     result = {"path": str(path.resolve()), "sha256": digest(path)}
@@ -72,10 +95,9 @@ def index(path, pdf_ranges=None):
                 for p in layout.placeholders]}
             for m, master in enumerate(deck.slide_masters)
             for n, layout in enumerate(master.slide_layouts)]
-        result["existing_slides"] = [
-            {"layout": slide.slide_layout.name, "shapes": [
-                {"name": s.name, "text": s.text if s.has_text_frame else None} for s in slide.shapes]}
-            for slide in deck.slides]
+        pages = [slide_source(slide) for slide in deck.slides]
+        result.update(unit="slide", units=[text for _,text in pages],
+                      existing_slides=[page for page,_ in pages])
         return result
     if ext == ".pdf":
         with fitz.open(path) as doc:
@@ -132,7 +154,20 @@ def checked_evidence(plan, base):
             raise ValueError(f"{key}: invalid {item['unit']} range {start}..{end}")
         text = "\n".join(item["units"][start - 1:end])
         finding = "quote verified"
-        if "cell_box" in spec:
+        if "slide_cell" in spec:
+            location = spec["slide_cell"]
+            if (item["unit"]!="slide" or start!=end or not quote or not isinstance(location,list) or len(location)!=3
+                    or any(type(v) is not int or v<1 for v in location)):
+                raise ValueError(f"{key}: specify slide_cell as [shape_id, row, column] on one presentation page")
+            shape_id, row, column = location
+            tables = [s["table"] for s in item["existing_slides"][start-1]["shapes"]
+                      if s["id"]==shape_id and "table" in s]
+            if len(tables)!=1 or row>len(tables[0]) or column>len(tables[0][row-1]):
+                raise ValueError(f"{key}: no unique table cell at slide {start}, {location}")
+            if normalized(tables[0][row-1][column-1])!=normalized(quote):
+                raise ValueError(f"{key}: value differs at slide {start}, {location}")
+            finding = "presentation cell verified"
+        elif "cell_box" in spec:
             if item["unit"] != "PDF page" or start != end or not quote:
                 raise ValueError(f"{key}: a PDF table cell needs one page and a quoted value")
             x0, y0, x1, y1 = spec["cell_box"]

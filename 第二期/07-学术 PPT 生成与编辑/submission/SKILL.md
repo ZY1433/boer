@@ -12,7 +12,7 @@ S=/skills/weekly-skill
 python "$S/scripts/caseflow.py" start --source "$PAPER" --template "$TEMPLATE" --parent "$STARTING_DECK"
 ```
 
-新建整稿时省略 `--parent`。每份材料再加一次 `--source`。若约束写在自然语言任务里，用 `--audience`、`--slides`、`--seconds` 填本次采用的受众、页数和讲解时长。start 先保存部分结果，在 `/app/work/inventory.json` 写入实际材料内容、版式和原对象 ID，在 `/app/work/plan.json` 初始化材料哈希、案例约束、真实页和槽位。材料缺失时说明缺件，保留已读到的信息。
+新建整稿时省略 `--parent`。模板可以只有母版和版式，原件页数为零时直接从其槽位建稿。每份科研材料再加一次 `--source`；若研究简报本身是演示稿，也可用原页文字和原生表格作来源。固定页数、时长和听众从 case 顶层或 constraints 读取。若约束写在自然语言任务里，或给的是允许范围，用 `--audience`、`--slides`、`--seconds` 填本次采用的值。start 先保存部分结果，在 `/app/work/inventory.json` 写入实际材料内容、版式和原对象 ID，在 `/app/work/plan.json` 初始化材料哈希、案例约束、真实页和槽位。材料缺失时说明缺件，保留已读到的信息。
 
 ## 把材料变成可讲的页计划
 
@@ -31,6 +31,6 @@ python "$S/scripts/caseflow.py" finish --reviewed
 
 run 在 `/app/output/r1` 生成可编辑稿、实际 PDF/PNG、evidence.json、speaker-notes.md、changes.json 和可重放的 replay.json。导出前已保存可编辑稿。检查字体替换、溢出、图例、裁切和原稿固定对象，核对页数、顺序和讲解时长。render.json 记录每个保留页对应的原页和实际像素差异；新增页检查目标区域。审核 chart_points 中需目读的组名、指标和量纲。finish 复用本轮产物，检查页级证据与源文件哈希后按案例字段发布 `/app/output/result.json`。
 
-若返回 needs_fields，查看本版 delivery.json 和原始契约，将另外要求的字段或嵌套结构写入一个 JSON 对象，再运行 `finish --fields /app/work/fields.json --reviewed`。案例指定固定交付路径时将同版文件放在要求的位置并核对哈希，按实际位置填写。缺原件、事实无法判定和工具运行失败分别说明。渲染失败时仍有可编辑稿和真实错误记录。需要修稿时以新目录运行，例如 `--revision r2`；从上版 PPTX 继续编辑须重新绑定父稿哈希。回退可直接选前一版本的一整套文件。
+结果按原始契约填写。main_result 可以是实际 PPTX 路径或成品对象，evidence_map 可以是证据表路径、逐页数组或完整记录；sources 可按声明交付路径列表。若返回 needs_fields，查看本版 delivery.json 和原始契约，将另外要求的字段或嵌套结构写入一个 JSON 对象，再运行 `finish --fields /app/work/fields.json --reviewed`。案例指定固定交付路径时将同版文件放在要求的位置并核对哈希，按实际位置填写。缺原件、事实无法判定和工具运行失败分别说明。渲染失败时仍有可编辑稿和真实错误记录。需要修稿时以新目录运行，例如 `--revision r2`；从上版 PPTX 继续编辑须重新绑定父稿哈希。回退可直接选前一版本的一整套文件。
 
 仅需独立操作时，用 deck.py inspect/build 查看原件或按模板建稿，revise.py inspect/apply 对原稿定点修订，render.py 重新导出，result.py 校验手写结果。组合内的特殊对象、合并单元格或与删除页相关的跳转可用原生编辑器处理，记录仍需复核的页和对象。

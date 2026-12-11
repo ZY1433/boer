@@ -7,7 +7,7 @@ import shutil
 import sys
 import tempfile
 
-from result import field_names, install, read
+from result import descriptors, field_names, install, matches_type, output_schema, read, shape_for_schema
 
 
 def save(path, value):
@@ -18,9 +18,7 @@ def save(path, value):
 
 
 def fields(case):
-    contract = case["output_contract"]
-    if isinstance(contract, dict):
-        contract = contract.get("json_schema", contract.get("schema", contract))
+    contract = output_schema(case)
     if isinstance(contract, dict) and ("properties" in contract or "$schema" in contract):
         required = set(contract.get("required", []))
     else:
@@ -62,6 +60,30 @@ def template_signature(path):
         return {k:hashlib.sha256(archive.read(k)).hexdigest() for k in names}
 
 
+def case_constraints(case):
+    keys = ("slide_count","duration_seconds","audience","requires_starting_deck")
+    rules = {k:case[k] for k in keys if k in case}
+    nested = case.get("constraints",{})
+    if isinstance(nested,dict):
+        for key in keys:
+            if key in nested:
+                if key in rules and rules[key]!=nested[key]:
+                    raise ValueError(f"conflicting case requirement {key}")
+                rules[key] = nested[key]
+    return rules
+
+
+def check_rule(key, value, rule):
+    if rule is None or value is None:
+        return
+    if isinstance(rule,dict):
+        low, high = rule.get("min",rule.get("minimum")), rule.get("max",rule.get("maximum"))
+        if (type(low) in (int,float) and value<low) or (type(high) in (int,float) and value>high):
+            raise ValueError(f"{key}={value!r} falls outside case requirement {rule!r}")
+    elif value!=rule:
+        raise ValueError(f"{key} conflicts with case requirement {rule!r}")
+
+
 def start(args):
     case = read(args.case)
     initial(case, args.out)
@@ -80,18 +102,21 @@ def start(args):
         inventory[sid] = item
     def file(path):
         return {"path": str(path.resolve()), "sha256": digest(path)}
+    rules = case_constraints(case)
+    if rules.get("requires_starting_deck") is True and not args.parent:
+        raise ValueError("case requires the actual starting deck; supply --parent")
     deck_path = args.parent or args.template
     if not deck_path:
         raise ValueError("supply the actual --parent for editing or --template for generation")
     existing = open_template(deck_path)
     original_pages = pages_in_order(existing)
     plan = {"case_id": case["case_id"], "inputs": inputs, "sources": sources,
-            "slide_count": args.slides if args.slides is not None else case.get("slide_count"),
-            "duration_seconds": args.seconds if args.seconds is not None else case.get("duration_seconds"),
-            "audience": args.audience or case.get("audience"), "evidence": {}, "uncertainty": [], "changes": []}
-    for key in ("audience","slide_count","duration_seconds"):
-        if case.get(key) is not None and plan[key] != case[key]:
-            raise ValueError(f"{key} conflicts with the explicit case value {case[key]!r}")
+            "evidence": {}, "uncertainty": [], "changes": []}
+    inputs["case_constraints"] = rules
+    for key,option in (("audience",args.audience),("slide_count",args.slides),("duration_seconds",args.seconds)):
+        rule = rules.get(key)
+        plan[key] = option if option is not None else (None if isinstance(rule,dict) else rule)
+        check_rule(key,plan[key],rule)
     inputs["requirements"] = {k:plan[k] for k in ("audience","slide_count","duration_seconds") if plan[k] is not None}
     if args.template:
         plan["template"] = file(args.template)
@@ -158,7 +183,8 @@ def delivery(folder, out, report, render_report):
         notes.append("")
         diff.append({k: page[k] for k in ("slide","from_page","part","layout","changes") if k in page})
     (folder/"speaker-notes.md").write_text("\n".join(notes),encoding="utf8")
-    save(folder/"evidence-map.json",{"case_id":report["case_id"],"sources":report["sources"],"pages":evidence_map})
+    evidence_document = {"case_id":report["case_id"],"sources":report["sources"],"pages":evidence_map}
+    save(folder/"evidence-map.json",evidence_document)
     changes = {k: report[k] for k in ("parent","template","deck_sha256","page_order","omitted_pages","structure_reason",
                                         "changed_parts","added_parts","removed_parts","changes") if k in report}
     changes["pages"] = diff
@@ -173,12 +199,13 @@ def delivery(folder, out, report, render_report):
             artifacts["preview"] = rel(folder/"presentation.pdf")
         previews = [rel(folder/p["preview"]) for p in render_report.get("pages",[]) if (folder/p["preview"]).is_file()]
     return {"case_id": report["case_id"], "artifacts": artifacts, "previews": previews,
-            "page_count": len(pages), "pages": pages, "sources": report["sources"],
+            "page_count": len(pages), "pages": pages, "sources": report["sources"], "evidence_map": evidence_document,
             "uncertainty": report.get("uncertainty",[]), "render_status": (render_report or {}).get("status","pending")}
 
 
 def result_draft(case, facts, extra, reviewed):
     names, required = fields(case)
+    specs = descriptors(output_schema(case))
     art = facts["artifacts"]
     reasons = list(facts["uncertainty"])
     if facts["render_status"] != "render_checked":
@@ -188,10 +215,32 @@ def result_draft(case, facts, extra, reviewed):
     values = {**art, "editable_presentation": art["editable"], "evidence_map": art["evidence"],
               "main_result": art, "artifacts": art, "sources": list(facts["sources"].values()),
               "pages": facts["pages"], "page_count": facts["page_count"], "previews": facts["previews"],
-              "uncertainty": reasons, "change_record": art["change_record"], **extra, "case_id": case["case_id"]}
+              "uncertainty": reasons, "change_record": art["change_record"]}
+    main = specs.get("main_result", {})
+    if matches_type(main,"string") and not matches_type(main,"object"):
+        values["main_result"] = art["editable"]
+    elif matches_type(main,"object"):
+        named = {"pptx":art["editable"]}
+        if "preview" in art:
+            named["pdf"] = art["preview"]
+        values["main_result"] = {**art, **{k:v for k,v in named.items() if k in main.get("properties",{})}}
+    source_spec = specs.get("sources")
+    if matches_type(source_spec,"array") and matches_type(source_spec.get("items"),"string"):
+        values["sources"] = [source["path"] for source in facts["sources"].values()]
+    map_spec = specs.get("evidence_map")
+    if matches_type(map_spec,"array"):
+        values["evidence_map"] = facts["evidence_map"]["pages"]
+    elif matches_type(map_spec,"object"):
+        values["evidence_map"] = facts["evidence_map"]
+    values.update(extra)
+    values["case_id"] = case["case_id"]
     missing = sorted(required - values.keys() - {"status"})
-    values["status"] = "complete" if reviewed and facts["render_status"]=="render_checked" and not missing else "partial"
-    return {k: values[k] for k in sorted(names | set(extra)) if k in values}, missing
+    ready = reviewed and facts["render_status"]=="render_checked" and not missing
+    options = ("complete","completed","success","succeeded","render_checked") if ready else ("partial","incomplete")
+    status_spec = specs.get("status")
+    allowed = status_spec.get("enum",[]) if isinstance(status_spec,dict) else []
+    values["status"] = next((s for s in options if s in allowed), options[0])
+    return {k:shape_for_schema(values[k],specs.get(k)) for k in sorted(names | set(extra)) if k in values}, missing
 
 
 def run(args):
@@ -206,6 +255,12 @@ def run(args):
     for key,value in inputs.get("requirements",{}).items():
         if plan.get(key) != value:
             raise ValueError(f"final plan conflicts with the inspected case requirement {key}={value!r}")
+    for key,rule in case_constraints(case).items():
+        if key=="requires_starting_deck":
+            if rule is True and "parent" not in plan:
+                raise ValueError("case requires the actual starting deck")
+        else:
+            check_rule(key,plan.get(key),rule)
     if Path(args.revision).name != args.revision or args.revision in ("", ".", ".."):
         raise ValueError("revision must be one new directory name")
     for item in [*plan["sources"].values(), *(plan[k] for k in ("template","parent") if k in plan)]:
@@ -226,6 +281,7 @@ def run(args):
     def publish(render_report, reviewed):
         facts = delivery(folder, args.out, report, render_report)
         facts["inputs"] = inputs
+        facts["reviewed"] = reviewed and facts["render_status"]=="render_checked"
         if "template" in plan:
             facts["requested_template"] = plan["template"]
         save(folder/"delivery.json", facts)
@@ -233,7 +289,10 @@ def run(args):
         candidate = folder/"result-draft.json"
         save(candidate,draft)
         previous = read(args.out/"result.json")
-        accepted = previous.get("status") == "complete"
+        accepted = previous.get("status") in ("complete","completed","success","succeeded","render_checked")
+        if not accepted:
+            previous_hash = digest(args.out/"result.json")
+            accepted = any(read(p).get("result_sha256")==previous_hash for p in args.out.glob("*/review.json"))
         if missing and not accepted:
             partial = {**{k:None for k in sorted(missing)}, **draft}
             save(args.out/"result.json",partial)
@@ -245,7 +304,10 @@ def run(args):
             install(args.case,candidate,args.out,[*facts["artifacts"].values(),*facts["previews"]])
         except Exception as exc:
             return {"state": "needs_fields", "error": str(exc)[:900], "facts": str(folder/"delivery.json")}
-        return {"state": draft.get("status", "reviewed" if reviewed else "partial"),
+        if facts["reviewed"]:
+            save(folder/"review.json",{"case_id":case["case_id"], "result_sha256":digest(args.out/"result.json"),
+                                       "deck_sha256":report["deck_sha256"]})
+        return {"state": "complete" if facts["reviewed"] else "partial",
                 "result": str(args.out/"result.json"), "render_status": facts["render_status"]}
     if args.command == "run":
         publish(None,False)

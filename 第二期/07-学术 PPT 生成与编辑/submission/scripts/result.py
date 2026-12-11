@@ -11,6 +11,42 @@ def read(path):
     return json.loads(path.read_text(encoding="utf-8-sig"))
 
 
+def output_schema(case):
+    contract = case["output_contract"]
+    return contract.get("json_schema", contract.get("schema", contract)) if isinstance(contract, dict) else contract
+
+
+def descriptors(schema):
+    if not isinstance(schema, dict):
+        return {}
+    props = schema.get("properties", schema.get("fields", {}))
+    if isinstance(props, dict):
+        return props
+    return {f.get("name", f.get("field")): f for f in props if isinstance(f, dict)} if isinstance(props, list) else {}
+
+
+def matches_type(spec, kind):
+    if not isinstance(spec, dict):
+        return False
+    value = spec.get("type")
+    if isinstance(value, list):
+        return kind in value
+    return value == kind or (value is None and
+                             ((kind=="object" and "properties" in spec) or (kind=="array" and "items" in spec)))
+
+
+def shape_for_schema(value, spec):
+    if not isinstance(spec, dict):
+        return value
+    if isinstance(value, list):
+        return [shape_for_schema(v, spec.get("items")) for v in value]
+    if isinstance(value, dict):
+        properties = spec.get("properties", {})
+        closed = spec.get("additionalProperties") is False and not spec.get("patternProperties")
+        return {k:shape_for_schema(v,properties.get(k)) for k,v in value.items() if not closed or k in properties}
+    return value
+
+
 def field_names(contract):
     if isinstance(contract, list):
         names = [v.get("name", v.get("field")) if isinstance(v, dict) else v for v in contract]
@@ -31,9 +67,7 @@ def install(case_path, draft_path, out, files, fields=None):
     case, draft = read(case_path), read(draft_path)
     if not isinstance(draft, dict) or draft.get("case_id") != case["case_id"]:
         raise ValueError("case_id must match the input")
-    contract = case["output_contract"]
-    if isinstance(contract, dict):
-        contract = contract.get("json_schema", contract.get("schema", contract))
+    contract = output_schema(case)
     if isinstance(contract, dict) and any(k in contract for k in ("properties", "$schema", "oneOf", "allOf", "anyOf")):
         from jsonschema import validators
         from referencing import Registry
@@ -49,10 +83,7 @@ def install(case_path, draft_path, out, files, fields=None):
                 raise
             names = fields
         if isinstance(contract, dict) and "fields" in contract:
-            descriptors = contract["fields"]
-            if isinstance(descriptors, list):
-                descriptors = {f.get("name", f.get("field")): f for f in descriptors if isinstance(f, dict)}
-            for key, descriptor in descriptors.items():
+            for key, descriptor in descriptors(contract).items():
                 if key in draft and isinstance(descriptor, dict) and "type" in descriptor:
                     from jsonschema import validators
                     from referencing import Registry
