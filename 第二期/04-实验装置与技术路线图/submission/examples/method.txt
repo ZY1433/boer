@@ -1,0 +1,2 @@
+The apparatus contains one feed tank, one loop pump, one test filter and one collection cup.
+The loop pump delivers 12 mL/min. The line schedule specifies endpoint and flow direction.

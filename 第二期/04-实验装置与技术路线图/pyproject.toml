@@ -1,0 +1,5 @@
+[project]
+name = "apparatus-route"
+version = "0.1.0"
+requires-python = ">=3.10"
+dependencies = ["lxml>=4.9", "pillow>=9.1", "pymupdf>=1.23", "jsonschema>=4.18"]

@@ -1,0 +1,210 @@
+{
+  "case_id": "demo-water-loop",
+  "title": "Water filtration loop",
+  "width_mm": 180,
+  "font": "Helvetica",
+  "sources": {
+    "units": {
+      "file": "method.txt",
+      "lines": [
+        1,
+        1
+      ]
+    },
+    "pump": {
+      "file": "method.txt",
+      "lines": [
+        2,
+        2
+      ]
+    },
+    "F1": {
+      "file": "lines.tsv",
+      "select": [
+        "line",
+        "F1"
+      ]
+    },
+    "F2": {
+      "file": "lines.tsv",
+      "select": [
+        "line",
+        "F2"
+      ]
+    },
+    "R1": {
+      "file": "lines.tsv",
+      "select": [
+        "line",
+        "R1"
+      ]
+    },
+    "F3": {
+      "file": "lines.tsv",
+      "select": [
+        "line",
+        "F3"
+      ]
+    }
+  },
+  "nodes": [
+    {
+      "id": "tank",
+      "shape": "vessel",
+      "box": [
+        40,
+        90,
+        152,
+        76
+      ],
+      "lines": [
+        "Feed tank"
+      ],
+      "ports": {
+        "out": [
+          "E",
+          "out"
+        ],
+        "return": [
+          "N",
+          "in"
+        ]
+      },
+      "refs": [
+        "units"
+      ]
+    },
+    {
+      "id": "pump",
+      "shape": "pump",
+      "box": [
+        266,
+        90,
+        166,
+        76
+      ],
+      "lines": [
+        "Loop pump",
+        "12 mL/min"
+      ],
+      "ports": {
+        "in": [
+          "W",
+          "in"
+        ],
+        "out": [
+          "E",
+          "out"
+        ]
+      },
+      "refs": [
+        "pump"
+      ]
+    },
+    {
+      "id": "filter",
+      "shape": "filter",
+      "box": [
+        520,
+        90,
+        178,
+        76
+      ],
+      "lines": [
+        "Test filter"
+      ],
+      "ports": {
+        "feed": [
+          "W",
+          "in"
+        ],
+        "reject": [
+          "N",
+          "out"
+        ],
+        "filtrate": [
+          "S",
+          "out"
+        ]
+      },
+      "refs": [
+        "units"
+      ]
+    },
+    {
+      "id": "cup",
+      "shape": "vessel",
+      "box": [
+        534,
+        245,
+        150,
+        68
+      ],
+      "lines": [
+        "Collection cup"
+      ],
+      "ports": {
+        "in": [
+          "N",
+          "in"
+        ]
+      },
+      "refs": [
+        "units"
+      ]
+    }
+  ],
+  "edges": [
+    {
+      "id": "F1",
+      "from": "tank.out",
+      "to": "pump.in",
+      "kind": "liquid",
+      "label": "Feed water",
+      "refs": [
+        "F1"
+      ]
+    },
+    {
+      "id": "F2",
+      "from": "pump.out",
+      "to": "filter.feed",
+      "kind": "liquid",
+      "label": "Pressurized feed",
+      "refs": [
+        "F2"
+      ]
+    },
+    {
+      "id": "R1",
+      "from": "filter.reject",
+      "to": "tank.return",
+      "kind": "return",
+      "label": "Retentate to tank",
+      "refs": [
+        "R1"
+      ]
+    },
+    {
+      "id": "F3",
+      "from": "filter.filtrate",
+      "to": "cup.in",
+      "kind": "liquid",
+      "label": "Collected filtrate",
+      "refs": [
+        "F3"
+      ]
+    }
+  ],
+  "connection_table": {
+    "file": "lines.tsv",
+    "columns": {
+      "id": "line",
+      "from": "source_port",
+      "to": "target_port",
+      "kind": "kind",
+      "label": "stream"
+    }
+  },
+  "uncertainty": []
+}

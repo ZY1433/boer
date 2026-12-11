@@ -1,0 +1,127 @@
+"""Exercise recipe errors, source-preserving editing and the actual installed CLI."""
+import copy
+import json
+import os
+import subprocess
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+from lxml import etree as ET
+
+BASE = Path(__file__).resolve().parents[1]/"submission"
+EXAMPLE = BASE/"examples"
+sys.path.insert(0,str(BASE/"scripts"))
+from finish import finish
+from model import analyze
+from sources import read_json, resolve_sources
+from verify_topology import verify
+from compare_checks import variants
+
+
+def build(spec):
+    return analyze(spec,resolve_sources(spec,EXAMPLE),EXAMPLE)
+
+
+class SourceTests(unittest.TestCase):
+    def setUp(self):
+        self.spec = read_json(EXAMPLE/"loop.json")
+
+    def test_reversed_source_ports(self):
+        e = self.spec["edges"][0]
+        e["from"],e["to"] = e["to"],e["from"]
+        with self.assertRaisesRegex(ValueError,"connection table differs"):
+            build(self.spec)
+        del self.spec["connection_table"]
+        with self.assertRaisesRegex(ValueError,"port direction"):
+            build(self.spec)
+
+    def test_missing_source_row(self):
+        self.spec["edges"].pop()
+        with self.assertRaisesRegex(ValueError,"missing"):
+            build(self.spec)
+
+    def test_wrong_quantity_and_unit(self):
+        for value in ("21 mL/min","12 L/min"):
+            self.spec["nodes"][1]["lines"][-1] = value
+            with self.assertRaisesRegex(ValueError,"unsupported"):
+                build(self.spec)
+
+    def test_route_is_independent_of_step_order(self):
+        del self.spec["connection_table"]
+        # This fixture deliberately declares three both-way ports/steps.
+        for n in self.spec["nodes"]:
+            for p in n["ports"].values():
+                p[1] = "both"
+        for e in self.spec["edges"][:3]:
+            e["kind"] = "sequence"
+        with self.assertRaisesRegex(ValueError,"cyclic step precedence"):
+            build(self.spec)
+        self.spec["edges"][2]["kind"] = "return"
+        build(self.spec)
+
+    def test_overlap(self):
+        self.spec["nodes"][1]["box"] = self.spec["nodes"][0]["box"]
+        with self.assertRaisesRegex(ValueError,"overlapping units"):
+            build(self.spec)
+
+
+class DeliveryTests(unittest.TestCase):
+    def test_build_edit_and_finish(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            case = read_json(EXAMPLE/"case.json")
+            first = root/"first"
+            cmd = [sys.executable,"-B",str(BASE/"scripts/run.py"),str(EXAMPLE/"case.json")]
+            env = {**os.environ,"PYTHONIOENCODING":"utf-8"}
+            def run(*args):
+                return subprocess.run(cmd+list(map(str,args)),capture_output=True,encoding="utf-8",env=env)
+            built = run(EXAMPLE/"loop.json",EXAMPLE,first,"--dpi",144)
+            self.assertEqual(built.returncode,0,built.stderr)
+            spec = read_json(EXAMPLE/"loop.json")
+            xml = ET.parse(str(first/"figure.svg"))
+            for name,variant in variants(xml):
+                if name=="control":
+                    self.assertEqual(verify(spec,variant,EXAMPLE)["checked_edges"],4)
+                else:
+                    with self.subTest(name=name), self.assertRaises(ValueError):
+                        verify(spec,variant,EXAMPLE)
+            review = {"case_id":case["case_id"],"checks":["Synthetic check: four table rows and four rendered edges."],
+                      "fields":{"status":"partial","uncertainty":["Synthetic review; manual checks pending."]}}
+            finish(case,review,first)
+            baseline = read_json(first/"result.json")
+            bad_case = copy.deepcopy(case)
+            bad_case["output_contract"].append("extra_required")
+            with self.assertRaisesRegex(ValueError,"missing contract fields"):
+                finish(bad_case,review,first)
+            self.assertEqual(read_json(first/"result.json"),baseline)
+            (first/"request.txt").write_text("Rename Loop pump to Feed pump.",encoding="utf8")
+            edit = {"case_id":case["case_id"],"original":"figure.svg","sources":{"req":{"file":"request.txt","lines":[1,1]}},
+                    "changes":[{"id":"pump.text.1","field":"#text","before":"Loop pump","after":"Feed pump","refs":["req"]}]}
+            job = root/"edit.json"
+            job.write_text(json.dumps(edit),encoding="utf8")
+            edited = run(job,first,root/"second","--dpi",144)
+            self.assertEqual(edited.returncode,0,edited.stderr)
+            revised = ET.parse(str(root/"second/figure.svg"))
+            label = revised.xpath("//*[@id='pump.text.1']")[0]
+            self.assertEqual(label.text,"Feed pump")
+            label.text = "Loop pump"
+            self.assertEqual(ET.tostring(xml,method="c14n"),ET.tostring(revised,method="c14n"))
+            edit["changes"][0]["before"] = "other"
+            job.write_text(json.dumps(edit),encoding="utf8")
+            bad = run(job,first,root/"bad")
+            self.assertNotEqual(bad.returncode,0)
+            self.assertEqual(read_json(root/"bad/result.json")["status"],"partial")
+
+    def test_submission_package(self):
+        files = [p for p in BASE.rglob("*") if p.is_file()]
+        self.assertLessEqual(len(files),50)
+        self.assertLessEqual(sum(p.stat().st_size for p in files),2_000_000)
+        for p in files:
+            self.assertLessEqual(p.stat().st_size,500_000)
+            self.assertFalse(p.is_symlink())
+            p.read_text(encoding="utf-8")
+
+
+if __name__ == "__main__":
+    unittest.main()

@@ -1,0 +1,11 @@
+{
+  "case_id": "demo-water-loop",
+  "output_contract": [
+    "case_id",
+    "status",
+    "editable_source",
+    "exports",
+    "sources",
+    "uncertainty"
+  ]
+}

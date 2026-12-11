@@ -1,0 +1,176 @@
+"""Render equipment geometry and routed connections into an editable layered SVG."""
+import math
+import unicodedata
+from itertools import pairwise
+
+from lxml import etree as ET
+from model import STYLES
+
+SVG = "http://www.w3.org/2000/svg"
+INK = "http://www.inkscape.org/namespaces/inkscape"
+DARK = "#233c47"
+FILL = "#edf4f3"
+
+
+def mark(parent, tag, **attrs):
+    return ET.SubElement(parent, f"{{{SVG}}}{tag}", {
+        k.replace("_","-"): str(v) for k,v in attrs.items()
+    })
+
+
+def layer(root, name):
+    group = mark(root, "g", id="layer."+name)
+    group.set(f"{{{INK}}}groupmode","layer")
+    group.set(f"{{{INK}}}label",name)
+    return group
+
+
+def width(value, size):
+    return size * sum(1.05 if unicodedata.east_asian_width(c) in "WF" else
+                      0.92 if c in "MW@%Q" else 0.64 for c in value)
+
+
+def text(parent, x,y, value, size, anchor="start", **attrs):
+    node = mark(parent,"text",x=x,y=y,font_size=size,text_anchor=anchor,fill=DARK,
+                font_family=parent.getroottree().getroot().get("font-family"),**attrs)
+    node.text = value
+
+
+def shape(group, n):
+    x,y,w,h = n["box"]
+    cx,cy = x+w/2, y+h/2
+    kind = n["shape"]
+    outline = dict(stroke=DARK,stroke_width=1.7,fill=FILL)
+    gutter = 0
+    usable = w-16
+    if kind == "vessel":
+        cap = min(h/6,10)
+        mark(group,"path",d=f"M{x},{y+cap} A{w/2},{cap} 0 0 1 {x+w},{y+cap} V{y+h-cap} A{w/2},{cap} 0 0 1 {x},{y+h-cap} Z",**outline)
+        mark(group,"path",d=f"M{x},{y+cap} A{w/2},{cap} 0 0 0 {x+w},{y+cap}",fill="none",stroke=DARK)
+    elif kind == "decision":
+        mark(group,"polygon",points=f"{cx},{y} {x+w},{cy} {cx},{y+h} {x},{cy}",**outline)
+        usable = w*.60
+    else:
+        mark(group,"rect",x=x,y=y,width=w,height=h,rx=h/2 if kind=="milestone" else 5,**outline)
+        if kind in ("pump","sensor","filter"):
+            gutter = 35
+            ix = x+21
+            if kind == "filter":
+                mark(group,"rect",x=ix-9,y=cy-14,width=18,height=28,fill="#ffffff",stroke=DARK)
+                for d in (-8,0,8):
+                    mark(group,"path",d=f"M{ix-8},{cy+d+4} l16,-8",stroke=DARK,fill="none")
+            else:
+                mark(group,"circle",cx=ix,cy=cy,r=13,fill="#ffffff",stroke=DARK)
+                if kind == "pump":
+                    mark(group,"polygon",points=f"{ix-6},{cy-8} {ix+9},{cy} {ix-6},{cy+8}",fill="#337a73")
+                else:
+                    mark(group,"path",d=f"M{ix-7},{cy+6} l7,-9 l5,-3",stroke=DARK,fill="none")
+            usable -= gutter
+    lines = n["lines"]
+    room = h*(0.50 if kind=="decision" else 0.57 if kind=="vessel" else .82)
+    size = min(17, usable/max(width(v,1) for v in lines), room/(1.22*len(lines)))
+    if size < 11:
+        raise ValueError(f"{n['id']}: enlarge box or split its label")
+    baseline = cy + (5 if kind=="vessel" else 0) + size*.34 - (len(lines)-1)*size*.61
+    for i,line in enumerate(lines):
+        text(group,cx+gutter/2,baseline+i*size*1.22,line,size,"middle",
+             id=f"{n['id']}.text.{i+1}",font_weight="bold" if i==0 else "normal")
+
+
+def stroke(group, points, kind):
+    color, dash, _ = STYLES[kind]
+    mark(group,"polyline",points=" ".join(f"{x:g},{y:g}" for x,y in points),
+         fill="none",stroke="none" if dash else color,stroke_width=2.6,stroke_linejoin="round")
+    if dash:
+        # Some PDF backends silently render polyline dash arrays as a solid stroke.
+        # Draw the visible dashes as one editable path with explicit subpaths.
+        pattern = list(map(float,dash.split()))
+        index, left, commands = 0, pattern[0], []
+        for (a,b),(x,y) in pairwise(points):
+            length = math.hypot(x-a,y-b)
+            pos = 0
+            while pos < length:
+                end = min(length,pos+left)
+                if index % 2 == 0:
+                    commands.append(f"M{a+(x-a)*pos/length:g},{b+(y-b)*pos/length:g} L{a+(x-a)*end/length:g},{b+(y-b)*end/length:g}")
+                left -= end-pos
+                pos = end
+                if left < 1e-8:
+                    index = (index+1) % len(pattern)
+                    left = pattern[index]
+        mark(group,"path",d=" ".join(commands),fill="none",stroke=color,stroke_width=2.6)
+    if kind != "assembly":
+        (a,b),(x,y) = points[-2:]
+        dx,dy = (x>a)-(x<a), (y>b)-(y<b)
+        mark(group,"polygon",points=f"{x},{y} {x-10*dx+4*dy},{y-10*dy-4*dx} {x-10*dx-4*dy},{y-10*dy+4*dx}",fill=color)
+
+
+def render(spec,routes):
+    boxes = [n["box"] for n in spec["nodes"]]
+    coords = [(x,y) for x,y,_,_ in boxes] + [(x+w,y+h) for x,y,w,h in boxes]
+    coords.extend(p for path in routes.values() for p in path)
+    x0,y0 = min(x for x,y in coords)-24, min(y for x,y in coords)-78
+    right,bottom = max(x for x,y in coords)+24,max(y for x,y in coords)+26
+    kinds = list(dict.fromkeys(e["kind"] for e in spec["edges"]))
+    legend = [(kind,spec.get("legend",{}).get(kind, STYLES[kind][2])) for kind in kinds]
+    captions = [(e["id"],e["label"]) for e in spec["edges"] if e.get("label")]
+    legend_width = sum(width(v,13)+62 for _,v in legend)+24
+    w = max(right-x0, width(spec["title"],23)+48, legend_width,
+            max((width(f"{k}   {v}",14)+48 for k,v in captions),default=0))
+    h = bottom-y0 + 52 + 22*len(captions)
+    mm = spec.get("width_mm",180)
+    if not math.isfinite(mm) or mm <= 0:
+        raise ValueError("width_mm must be positive")
+    root = ET.Element(f"{{{SVG}}}svg", nsmap={None:SVG,"inkscape":INK},
+                      viewBox=f"{x0:g} {y0:g} {w:g} {h:g}",width=f"{mm}mm",height=f"{mm*h/w:.5f}mm")
+    root.set("font-family",spec.get("font","sans-serif"))
+    mark(root,"title").text = spec["title"]
+    mark(root,"rect",x=x0,y=y0,width=w,height=h,fill="#ffffff")
+    text(layer(root,"title"),x0+24,y0+36,spec["title"],23,font_weight="bold")
+    wires,units,labels,key = [layer(root,k) for k in ("connections","units","annotations","legend")]
+    for n in spec["nodes"]:
+        group = mark(units,"g",id=n["id"],data_sources=" ".join(n["refs"]),
+                     data_box=" ".join(map(str,n["box"])))
+        mark(group,"title").text = n["id"] + " | " + " · ".join(n["lines"])
+        shape(group,n)
+    occupied = list(boxes)
+    for e in spec["edges"]:
+        group = mark(wires,"g",id=e["id"],data_from=e["from"],data_to=e["to"],
+                     data_kind=e["kind"],data_sources=" ".join(e["refs"]))
+        points = routes[e["id"]]
+        stroke(group,points,e["kind"])
+        mark(group,"title").text = f"{e['from']} → {e['to']}   {e.get('label','')}"
+        if e.get("label"):
+            # A short reference sits beside a wire. Its full description stays in the key.
+            tag_w = width(e["id"],12)+4
+            segments = sorted(pairwise(points), key=lambda s: -math.dist(*s))
+            placed = False
+            for (a,b),(c,d) in segments:
+                for t in (.5,.3,.7):
+                    mx,my = a+(c-a)*t,b+(d-b)*t
+                    for tx,ty in ([(mx,my-5),(mx,my+16)] if b==d else
+                                  [(mx+6+tag_w/2,my+4),(mx-6-tag_w/2,my+4)]):
+                        l,r,top,bt = tx-tag_w/2,tx+tag_w/2,ty-12,ty+2
+                        if not (x0+2 <= l and r <= x0+w-2 and y0+40 <= top and bt <= bottom):
+                            continue
+                        if any(l<x+bw and x<r and top<y+bh and y<bt for x,y,bw,bh in occupied):
+                            continue
+                        occupied.append((l,top,r-l,bt-top))
+                        text(labels,tx,ty,e["id"],12,"middle")
+                        placed = True
+                        break
+                    if placed:
+                        break
+                if placed:
+                    break
+            if not placed:
+                raise ValueError(f"{e['id']}: widen spacing for the connection label")
+    mark(key,"line",x1=x0+20,x2=x0+w-20,y1=bottom,y2=bottom,stroke="#c3d2d4")
+    sx = x0+24
+    for kind,value in legend:
+        stroke(key,[(sx,bottom+21),(sx+28,bottom+21)],kind)
+        text(key,sx+35,bottom+25,value,13)
+        sx += width(value,13)+62
+    for i,(ref,caption) in enumerate(captions):
+        text(key,x0+24,bottom+49+i*22,f"{ref}   {caption}",14)
+    return ET.ElementTree(root)

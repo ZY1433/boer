@@ -1,0 +1,98 @@
+"""Validate source-linked equipment, ports and process dependencies before layout."""
+import csv
+import math
+import re
+from collections import Counter
+from graphlib import CycleError, TopologicalSorter
+from itertools import combinations, pairwise
+
+from quantities import audit_label
+from routing import SIDES, anchor, route
+from sources import digest, input_path, source_ids
+
+STYLES = {
+    "material": ("#12665f", "", "Material"),
+    "gas": ("#215988", "12 3", "Gas"),
+    "liquid": ("#146753", "", "Liquid"),
+    "solid": ("#69508b", "8 2 2 2", "Solid"),
+    "energy": ("#ad5019", "8 4", "Energy"),
+    "signal": ("#67438b", "2 4", "Signal"),
+    "sequence": ("#34495e", "", "Sequence"),
+    "return": ("#9d5426", "9 3 2 3", "Return"),
+    "assembly": ("#4a555d", "4 3", "Assembly"),
+}
+SHAPES = {"vessel", "filter", "pump", "sensor", "step", "decision", "unit", "milestone"}
+
+
+def table_check(spec, root):
+    """Compare with an independently supplied, optionally scoped, source table."""
+    if "connection_table" not in spec:
+        return {"status": "no independent table; inspect source direction visually"}
+    cfg = spec["connection_table"]
+    path = input_path(root, cfg["file"])
+    fields = cfg["columns"]
+    required = ("from", "to", "kind")
+    if not set(required) <= fields.keys() or set(fields) - {*required, "label", "id"}:
+        raise ValueError("columns must map from, to, kind; id and label are optional")
+    with path.open(encoding="utf-8-sig", newline="") as f:
+        reader = csv.DictReader(f, delimiter="\t" if path.suffix.lower() == ".tsv" else ",")
+        where = cfg.get("where", {})
+        if not set(fields.values()).union(where) <= set(reader.fieldnames or []):
+            raise ValueError("connection table is missing a mapped column")
+        expected = Counter(tuple(row[col] for col in fields.values()) for row in reader
+                           if all(row[k] == v for k,v in where.items()))
+    actual = Counter(tuple(edge[k] for k in fields) for edge in spec["edges"])
+    if expected != actual:
+        raise ValueError(f"connection table differs: missing={dict(expected-actual)} extra={dict(actual-expected)}")
+    return {"status": "matched", "rows": expected.total(), "sha256": digest(path), **cfg}
+
+
+def analyze(spec, evidence, root):
+    ids, nodes, ports, checks = set(), {}, {}, []
+    graph = TopologicalSorter()
+    for item in [*spec["nodes"], *spec["edges"]]:
+        name = item["id"]
+        if not re.fullmatch(r"[A-Za-z_][A-Za-z_0-9-]*", name) or name in ids:
+            raise ValueError(f"duplicate or invalid item id {name}")
+        ids.add(name)
+        refs = source_ids(item, evidence)
+        for line in item.get("lines", []) + [item.get("label", "")]:
+            audit_label(name, line, refs, evidence, checks)
+    if not spec["nodes"]:
+        raise ValueError("no supported entities")
+    for n in spec["nodes"]:
+        name = n["id"]
+        x,y,w,h = n["box"]
+        if not all(math.isfinite(v) for v in n["box"]) or min(w,h) <= 0:
+            raise ValueError(f"invalid size at {name}")
+        if n["shape"] not in SHAPES or not n.get("lines") or not all(n["lines"]):
+            raise ValueError(f"missing node shape or label at {name}")
+        nodes[name] = n["box"]
+        seen_sides = set()
+        for label, (side, role) in n.get("ports", {}).items():
+            if not label or side not in SIDES or role not in ("in","out","both") or side in seen_sides:
+                raise ValueError(f"invalid/overlapping port at {name}.{label}")
+            seen_sides.add(side)
+            ports[name+"."+label] = (anchor(n["box"],side), side, role, name)
+    for (a,(x,y,w,h)), (b,(xx,yy,ww,hh)) in combinations(nodes.items(),2):
+        if x < xx+ww and xx < x+w and y < yy+hh and yy < y+h:
+            raise ValueError(f"overlapping units {a} and {b}")
+    independent = table_check(spec, root)
+    routes, used = {}, []
+    for e in spec["edges"]:
+        key, kind = e["id"], e["kind"]
+        if kind not in STYLES or e["from"] not in ports or e["to"] not in ports or e["from"] == e["to"]:
+            raise ValueError(f"{key}: invalid flow type or endpoint")
+        a, sa, ra, na = ports[e["from"]]
+        b, sb, rb, nb = ports[e["to"]]
+        if kind != "assembly" and (ra == "in" or rb == "out"):
+            raise ValueError(f"{key}: port direction conflicts with {e['from']} -> {e['to']}")
+        if kind == "sequence":
+            graph.add(nb,na)
+        routes[key] = route(a,sa,b,sb,list(nodes.values()),used,e.get("via"))
+        used.extend(pairwise(routes[key]))
+    try:
+        tuple(graph.static_order())
+    except CycleError as exc:
+        raise ValueError("cyclic step precedence: check sequence vs explicit return") from exc
+    return routes, checks, independent

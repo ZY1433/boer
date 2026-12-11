@@ -1,0 +1,47 @@
+# 输入、字段与复跑
+
+规格与案例共用 case_id。输入文件相对 input 根目录定位。基于标准库、lxml、Pillow 和 PyMuPDF 的参考环境可通过题目目录的 pyproject.toml 和 uv run 搭建；安装好的评测环境直接运行 Python 脚本。导出后端按 Inkscape、CairoSVG、PyMuPDF 顺序尝试。只有输出合同为 JSON Schema 时，check_result.py 需要 jsonschema。
+
+## 新图
+
+| 字段 | 填法 |
+| --- | --- |
+| title、width_mm、font | 可见图名、物理宽度（缺省 180 mm）、已安装且覆盖所用字符的字体。画布按内容自动扩展并保持比例。提供了印刷高宽时按要求调整布局与 SVG 物理尺寸后重新导出。 |
+| sources | ID 对应 file 与定位。文本用 1 起始闭区间 lines 和可选 quote。CSV/TSV 用 select 的列名与原始键值。PDF 用 1 起始 page 与唯一的 quote。图上位置可用 locator，脚本记录文件哈希，位置和含义需看原图复核。 |
+| nodes | 每项含唯一 id、shape、box、lines、ports、refs。box 是左上角 x、y、宽、高。lines 各行独立可编辑。shape 可选 vessel、pump、filter、sensor、unit、step、decision、milestone。条件和数量写入相应节点的实际文字。 |
+| ports | 例如 `{"feed":["W","in"],"product":["E","out"]}`。方位为 N/S/E/W，角色为 in/out/both。每边提供一个中心锚点；图元间留出空间布线。使用材料里的端口名，原文未知时把几何方位当布局选择并记录。 |
+| edges | 每项包含 id、from、to、kind、refs，可用 label 写物料名、回流条件、数据或状态。from/to 都是 node.port。图上短编号对照下方流线说明。assembly 不绘箭头，material、gas、liquid、solid、energy、signal、sequence、return 绘制方向。主序列拒绝循环，显式回流可成环。 |
+| via、legend | 默认按节点边界绕障布线。边上可设 via，内容为端口外侧 14 个单位之后、对端外侧 14 个单位之前的正交中间折点。legend 可重命名各流型，按工单语言填写。 |
+| connection_table | 可选原始 CSV/TSV 路径 file 与 columns 映射。必填 from、to、kind，对应原表列；可加 id、label。比较范围默认为全表，可传 where 筛选同一面板或条件。值对齐原始表格；原材料格式不能直接映射时使用引用定位和语义核对。 |
+| uncertainty | 每项描述对象、原因、依据与影响。缺材料、连接冲突、视觉未确认、软件失败用不同的说明。human_confirmation 仅填写真实发生的确认。 |
+
+自动校验包括表中行重数、引用行存在性、数值与常见单位在本元素来源中是否出现、端口角色、节点重叠、线段是否穿过设备、成品 SVG 箭头尖端、PDF 标签盒和成品尺寸。科学限定条件、任意外部 SVG 的语义和未识别单位需要人工或执行 Agent 查原材料。数值匹配不验证同一句中的值归属。路径密集时可拆图、移动设备或手工给定折点，交叉处只在材料支持连接时画汇合点。
+
+## 局部编辑
+
+编辑规格仍需 case_id 和 sources，用 original 指向输入 SVG。示例如下，假设修订说明在 request.txt 第 1 行，且原图中对应叶文本确实存在。
+
+```json
+{
+  "case_id": "example-edit",
+  "original": "original.svg",
+  "sources": {"rev":{"file":"request.txt","lines":[1,1]}},
+  "changes": [{"id":"pump.text.1","field":"#text","before":"Loop pump","after":"Feed pump","refs":["rev"]}]
+}
+```
+
+直接编辑 SVG 标签时定位到具体 text/tspan，属性填实际 XML 属性名。脚本写原图 SHA-256 和逐项前后值。外链位图从输入目录读取并嵌入。原生绘图代码、外部样式或嵌套复杂资源需按原作者的依赖一起整理。要重新生成修改件，传入修改规格与原始输入；不要再用修订前的生成规格覆盖修改件。
+
+## 最小示例
+
+实图复核完成后，写一份本案的 review.json，含同一个 case_id、记录具体核验结论的 checks 数组与 fields 对象。fields 中写工单约定的 status 及需要补充或改成指定类型的字段。执行 `python -B scripts/finish.py /input/case.json /app/work/review.json /app/output`，它从实际成品校验三个文件的 SHA-256，合并审阅结果并校验合同，通过后原子替换 result.json。自定义原生格式、无法导出的部分结果可直接按原合同整理并说明限制。
+
+从提交包根路径运行。输出位置选择空目录。
+
+```sh
+python -B scripts/run.py examples/case.json examples/loop.json examples /tmp/water-loop --dpi 300
+python -B scripts/verify_topology.py examples/loop.json /tmp/water-loop/figure.svg examples
+python -B scripts/check_result.py examples/case.json /tmp/water-loop/result.json figure.svg exports/figure.pdf exports/figure.png provenance.json topology-check.json exports/export-check.json
+```
+
+示意输出中 figure.svg 含四个独立设备和四条流线，R1 从过滤器回到进料槽。topology-check.json 应有 checked_edges 等于 4、source_table.rows 等于 4。exports/export-check.json 记录真实字体和像素。示例工单按字段检查通过时，result 的状态仍可为 partial，实际评测需按 SKILL.md 第 5、6 步完成图面与科学复核。重复生成选空目录，复跑所需的源材料、recipe.json 和 Skill 代码版本应一并保留。
