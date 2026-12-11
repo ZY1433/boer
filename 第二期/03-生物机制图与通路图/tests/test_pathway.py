@@ -142,6 +142,22 @@ class PathwayTests(unittest.TestCase):
         self.assertEqual((rc,report["status"]), (1,"failed"))
         self.assertIn("direction conflicts", report["error"])
 
+    def test_diagonal_arrow_clears_its_text(self):
+        from draw import crosses, units
+        self.model["lanes"].append({"id":"second","label":"Second panel"})
+        self.model["nodes"][1]["lane"] = "second"
+        edge = self.model["edges"][0]
+        self.model["edges"] = [edge]
+        edge["label"] = "Nuclear accumulation"
+        svg, warnings = draw(self.model, resolve_sources(self.model["sources"], self.root))
+        self.assertEqual(warnings, [])
+        group = ET.fromstring(svg).find(".//*[@id='edge-rb']")
+        line = group.find("s:polyline", NS)
+        pts = [tuple(map(float, p.split(","))) for p in line.get("points").split()]
+        text = group.find("s:text", NS)
+        center = float(text.get("x")), float(text.get("y"))-5
+        self.assertFalse(any(crosses(a,b,center,7.1*units(edge["label"]),16) for a,b in zip(pts,pts[1:])))
+
     def test_spanning_placement_matches_both_membrane_lines(self):
         self.model["lanes"][0].update(kind="membrane", evidence=["s1"])
         for n, pos in zip(self.model["nodes"], ("spanning", "upper-face", "lower-face")):

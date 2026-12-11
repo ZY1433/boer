@@ -72,7 +72,7 @@ def route_edge(edge, slot, centers, heights, node_width, canvas, crosses, port):
     return best
 
 
-def place_label(edge, route, text_width, boxes, canvas):
+def place_label(edge, route, text_width, boxes, strokes, crosses, canvas):
     width, height = canvas
     candidates = []
     if "label_at" in edge:
@@ -80,16 +80,20 @@ def place_label(edge, route, text_width, boxes, canvas):
     else:
         segments = sorted(zip(route, route[1:]),
                           key=lambda pq: -hypot(pq[1][0]-pq[0][0], pq[1][1]-pq[0][1]))
-        for pad in (-7, 17, -24, 34):
+        for off, pad in ((0,-7), (0,17), (0,-24), (0,34),
+                         (text_width/2+8,-7), (-text_width/2-8,-7),
+                         (text_width/2+8,17), (-text_width/2-8,17)):
             for (x1,y1), (x2,y2) in segments:
                 for t in (.5, .33, .67):
-                    candidates.append((x1+(x2-x1)*t, y1+(y2-y1)*t+pad))
+                    candidates.append((x1+(x2-x1)*t+off, y1+(y2-y1)*t+pad))
         # The middle of a short fanned edge is often its bend, between two segments.
         candidates.extend((x, y-7) for x,y in route[1:-1])
     best = None
     for x, y in candidates:
         box = (x-text_width/2-2, y-13, x+text_width/2+2, y+3)
         hits = [key for key, (l,t,r,b) in boxes if box[0]<r and l<box[2] and box[1]<b and t<box[3]]
+        center = (x, (box[1]+box[3])/2)
+        hits.extend(key for key,p,q in strokes if crosses(p,q,center,box[2]-box[0],box[3]-box[1]))
         if box[0]<0 or box[1]<0 or box[2]>width or box[3]>height:
             hits.append("canvas boundary")
         if best is None or len(hits) < len(best[3]):

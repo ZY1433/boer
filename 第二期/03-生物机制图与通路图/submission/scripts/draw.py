@@ -258,6 +258,12 @@ def draw(model, sources):
     slots = parallel_slots(edges)
     label_obstacles = [(k, (x-W/2, cy-heights[k]/2, x+W/2, cy+heights[k]/2))
                        for k, (x, cy) in centers.items()]
+    for group in compartments:
+        heading = group.find("text")
+        x, cy = float(heading.get("x")), float(heading.get("y"))
+        label_obstacles.append((group.get("id"), (x, cy-15, x+units(heading.text or "")*8.5, cy+3)))
+    annotations = []
+    strokes = []
     for key, e in edges.items():
         a, b, kind = e["from"], e["to"], e["kind"]
         if kind not in STYLES or a not in centers or b not in centers:
@@ -277,7 +283,10 @@ def draw(model, sources):
             tag += " (?)"
         el(g, "title").text = tag
         used[shown_kind] = True
-        lx, ly, box, hits = place_label(e, route, max(8, units(tag)*7.1), label_obstacles, (width,y))
+        strokes.extend((key,p,q) for p,q in zip(route,route[1:]))
+        annotations.append((key,g,e,route,tag))
+    for key, g, e, route, tag in annotations:
+        lx, ly, box, hits = place_label(e, route, max(8, units(tag)*7.1), label_obstacles, strokes, crosses, (width,y))
         label_obstacles.append(("label-" + key, box))
         if hits:
             warnings.append(f"{key} label overlaps {', '.join(hits)}; adjust label_at")
