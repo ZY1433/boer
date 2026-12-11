@@ -1,6 +1,5 @@
 """Render a reviewed, source-bound mechanism model to editable SVG."""
 from collections import defaultdict
-from bisect import bisect_right
 from math import hypot, ceil, isfinite
 import re
 import unicodedata
@@ -8,6 +7,7 @@ import xml.etree.ElementTree as ET
 
 from evidence import unique, evidence
 from routing import parallel_slots, place_label, route_edge
+from table_evidence import measurement
 
 # Labels, end geometry and colour are shared by plot and legend.
 STYLES = {
@@ -24,6 +24,7 @@ STYLES = {
     "unknown": ("unresolved relation", "none", "#646971"),
 }
 INK = "#1e3448"
+UNBINNED = "#e5e7eb"
 W, H = 188, 76
 DX = 286
 
@@ -154,7 +155,7 @@ def draw(model, sources):
             raise ValueError(f"invalid RGB colour {item['fill']}")
         evidence(item, sources)
     cells = defaultdict(list)
-    heights, lines = {}, {}
+    heights, lines, measurements = {}, {}, {}
     warnings = []
     for lane in lanes.values():
         if lane.get("kind") in {"compartment", "membrane"}:
@@ -166,9 +167,11 @@ def draw(model, sources):
             raise ValueError(f"{key}: invalid lane or column")
         if "class" in n and n["class"] not in palette:
             raise ValueError(f"{key}: unknown palette class")
-        if "measurement" in n and (not bins or "class" in n or "value" in n or
-                type(n["measurement"]) not in (int, float) or not isfinite(n["measurement"])):
-            raise ValueError(f"{key}: measurement requires a finite value and its own numeric scale")
+        reading = measurement(n, sources, scale)
+        if reading:
+            measurements[key] = reading
+            if reading.review:
+                warnings.append(f"{key}: {reading.review}")
         col = n["column"]
         layer = lanes[n["lane"]]
         placement = n.get("placement")
@@ -238,11 +241,14 @@ def draw(model, sources):
         h = heights[key]
         fill = palette[n["class"]]["fill"] if "class" in n else "#ffffff"
         value = n.get("value")
-        if "measurement" in n:
-            value = f"{n['measurement']} {scale.get('unit', '')}".strip()
-            fill = bins[bisect_right(scale["bounds"], n["measurement"])][0]
+        reading = measurements.get(key)
+        if reading:
+            value = reading.text
+            fill = UNBINNED if reading.bin_index is None else bins[reading.bin_index][0]
         color = ink_for(fill)
         g = el(entities, "g", id="node-" + key, data_evidence=evidence(n, sources), data_lane=n["lane"])
+        if reading and reading.source:
+            g.set("data-measurement-source", reading.source)
         if n.get("placement"):
             g.set("data-placement", n["placement"])
             g.set("data-placement-evidence", " ".join(n["placement_evidence"]))
@@ -299,6 +305,8 @@ def draw(model, sources):
     items += [("fill", v["fill"], v["label"]) for v in palette.values()]
     if bins:
         items += [("fill", color, f"{scale['variable']} ({scale['unit']}) · {title}") for color, title in bins]
+        if any(m.bin_index is None for m in measurements.values()):
+            items.append(("fill", UNBINNED, "No bin assigned"))
     cols = max(1, int((width - 72) / max(180, max((70+9*units(s) for _, _, s in items), default=180))))
     for i, (typ, key, title) in enumerate(items):
         x = 36 + (i % cols) * ((width-72)/cols)

@@ -1,0 +1,5 @@
+entity	condition	signal	unit
+R	control	0.25	nM
+R	treated	2.50	nM
+B	control	1.00	nM
+S	control	ND	nM

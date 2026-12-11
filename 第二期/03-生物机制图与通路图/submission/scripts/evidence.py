@@ -4,6 +4,8 @@ import json
 from pathlib import Path
 import re
 
+from table_evidence import SourceTable
+
 
 def digest(path):
     return hashlib.sha256(path.read_bytes()).hexdigest()
@@ -31,12 +33,29 @@ def unique(rows, field="id"):
 
 def resolve_sources(rows, root):
     result = {}
+    tables = {}
     for key, row in unique(rows).items():
         source = (root / row["file"]).resolve()
         if not source.is_relative_to(root.resolve()) or not source.is_file():
             raise ValueError(f"{key}: missing or outside input root: {row['file']}")
         if not row.get("locator", "").strip():
             raise ValueError(f"{key}: need page/panel, lines, element ID or table row")
+        if "resolved_cell" in row:
+            raise ValueError(f"{key}: resolved_cell is generated from the source file")
+        if "cell" in row:
+            if source.suffix.lower() not in {".csv", ".tsv"} or "lines" in row:
+                raise ValueError(f"{key}: cell needs a CSV/TSV source and a record selector")
+            if source not in tables:
+                tables[source] = SourceTable(source)
+            table = tables[source]
+            try:
+                cell = table.cell(row["cell"])
+            except (KeyError, ValueError, TypeError) as exc:
+                raise ValueError(f"{key} in {row['file']}: {exc}") from exc
+            if row.get("quote") and row["quote"].strip() != cell["text"]:
+                raise ValueError(f"{key}: quote differs from the resolved cell")
+            result[key] = dict(row, sha256=table.sha256, resolved_cell=cell, verification="cell resolved from table")
+            continue
         proof = dict(row, sha256=digest(source), verification="locator recorded; review original")
         quote = row.get("quote")
         if quote and source.suffix.lower() in {".txt", ".md", ".csv", ".tsv", ".json"}:

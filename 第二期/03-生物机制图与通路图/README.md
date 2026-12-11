@@ -60,3 +60,13 @@ uv run --no-project python tests/acceptance.py --pdf source.pdf --out local-repl
 ```
 
 维护关系词表时同时检查主图和图例，修改布局时复测回路、分支和多区室。复杂膜拓扑和连续数据映射需要按工单复核。PDF 引文自动核验依赖文本层，扫描图需要查看源页。自动避让使用近似文字框，最终字号、字体替换和密集图仍需在导出件中查看。
+
+### 表格测量值验收
+
+同一张合成表中，R 对照组为 0.25 nM，处理组为 2.50 nM。调整前，将处理组数值和 uM 单位误用于对照组时也能成功导出。当前版本通过实体与条件列定位唯一记录，缺列、重复匹配、抄错值和单位矛盾都会在写图前报错。原表中的 ND 保留为待复核，图例单独标识。可对照 [原始数据](submission/examples/readings.tsv) 和 [绘图工单](submission/examples/quantified.json)。
+
+```bash
+uv run --no-project python submission/scripts/pathway.py draw submission/examples/quantified.json --input-root submission/examples --out quantified-demo --dpi 150
+```
+
+本次 14 项回归检查全部通过，其中 5 项新增检查覆盖记录定位、数值与单位冲突、缺测、带引号的 CSV 以及阈值处的十进制分箱。相同环境重跑了前述两份合成工单及 phyB-GFP 论文工单。

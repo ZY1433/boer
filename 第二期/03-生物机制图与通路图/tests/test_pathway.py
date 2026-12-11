@@ -142,6 +142,90 @@ class PathwayTests(unittest.TestCase):
         self.assertEqual((rc,report["status"]), (1,"failed"))
         self.assertIn("direction conflicts", report["error"])
 
+    def table_model(self):
+        shutil.copy(HERE/"examples/readings.tsv", self.root)
+        return json.loads((HERE/"examples/quantified.json").read_text(encoding="utf-8"))
+
+    def test_table_drives_export_and_missing_value_legend(self):
+        model = self.table_model()
+        rc, audit = self.run_case("draw", model, "measured")
+        self.assertEqual((rc, audit["status"]), (0, "review_required"), audit)
+        self.assertEqual(len(audit["warnings"]), 1)
+        self.assertIn("ND", audit["warnings"][0])
+        svg = ET.parse(self.root/"measured/figure.svg")
+        for node, source, label, fill in [("r","r0","0.25 nM","#d2ece6"),
+                                          ("b","b0","1.00 nM","#25615e"),("s","s0","ND","#e5e7eb")]:
+            group = svg.find(f".//*[@id='node-{node}']")
+            self.assertEqual(group.get("data-measurement-source"), source)
+            self.assertEqual(group.find("s:rect", NS).get("fill"), fill)
+            self.assertIn(label, [t.text for t in group.findall("s:text", NS)])
+        self.assertIn("No bin assigned", list(svg.find(".//*[@id='legend']").itertext()))
+        self.assertEqual(audit["sources"]["r0"]["resolved_cell"],
+                         dict(record=2, column="signal", match={"entity":"R","condition":"control"},
+                              text="0.25", unit="nM"))
+
+    def test_copy_errors_fail_before_export(self):
+        model = self.table_model()
+        model["nodes"][0]["measurement"] = 2.50
+        rc, audit = self.run_case("draw", model, "wrong-condition")
+        self.assertEqual(rc, 1)
+        self.assertIn("differs from source 0.25", audit["error"])
+        self.assertFalse((self.root/"wrong-condition/figure.svg").exists())
+        del model["nodes"][0]["measurement"]
+        model["scale"]["unit"] = "uM"
+        rc, audit = self.run_case("draw", model, "wrong-unit")
+        self.assertEqual(rc, 1)
+        self.assertIn("unit 'nM' differs", audit["error"])
+
+    def test_table_ref_rejects_ambiguous_and_absent_cells(self):
+        model = self.table_model()
+        source = model["sources"][1]
+        spec = source["cell"]
+        for selector, col, reason in [
+            ({"entity":"R"}, "signal", "multiple table records"),
+            ({"entity":"X"}, "signal", "no table record"),
+            ({"entity":"R","condition":"control"}, "nonexistent", "table column"),
+        ]:
+            with self.subTest(selector=selector,col=col), self.assertRaisesRegex(ValueError,reason):
+                spec.update(match=selector,column=col)
+                resolve_sources([source], self.root)
+        spec["column"] = "signal"
+        source["quote"] = "2.50"
+        with self.assertRaisesRegex(ValueError, "quote differs"):
+            resolve_sources([source], self.root)
+
+    def test_csv_quoted_record_header_units_and_decimal_boundary(self):
+        model = self.table_model()
+        path = self.root/"quoted.csv"
+        path.write_text('sample,signal [nM],comment\r\n"r,1",1e-1,"first\nsecond"\r\n', encoding="utf-8-sig")
+        source = model["sources"][1]
+        source.update(file=path.name,cell={"match":{"sample":"r,1"},"column":"signal [nM]","unit_in_header":True})
+        model["scale"]["bounds"] = [0.1]
+        sources = resolve_sources(model["sources"], self.root)
+        model["nodes"][0]["measurement"] = 0.1
+        raw, _ = draw(model, sources)
+        r = ET.fromstring(raw).find(".//*[@id='node-r']")
+        self.assertEqual(r.find("s:rect",NS).get("fill"), "#25615e")
+        self.assertIn("1e-1 nM", list(r.itertext()))
+        del source["cell"]["unit_in_header"]
+        raw, warnings = draw(model, resolve_sources(model["sources"], self.root))
+        self.assertTrue(any("source unit is unavailable" in w for w in warnings))
+        self.assertNotIn("1e-1 nM",list(ET.fromstring(raw).find(".//*[@id='node-r']").itertext()))
+
+    def test_duplicate_table_header_and_manual_table_review(self):
+        model = self.table_model()
+        source = model["sources"][1]
+        path = self.root/"readings.tsv"
+        path.write_text(path.read_text().replace("signal\tunit", "signal\tsignal", 1), encoding="utf-8")
+        with self.assertRaisesRegex(ValueError, "ambiguous table column"):
+            resolve_sources([source], self.root)
+        model = self.table_model()
+        del model["sources"][1]["cell"]
+        del model["nodes"][0]["measurement_source"]
+        model["nodes"][0]["measurement"] = .25
+        _, warnings = draw(model, resolve_sources(model["sources"], self.root))
+        self.assertTrue(any("tabular measurement lacks a resolved cell" in w for w in warnings))
+
     def test_diagonal_arrow_clears_its_text(self):
         from draw import crosses, units
         self.model["lanes"].append({"id":"second","label":"Second panel"})

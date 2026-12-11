@@ -30,11 +30,21 @@
 
 ### 数据编码
 
-节点 `value` 可显示原值与单位。`palette` 中每个分类项含 `id,label,fill,evidence`，节点以 `class` 引用。量化分箱可用下列片段，数字、单位与阈值均为接口示例。绘图时每个有测量值的节点填写 `measurement` 和对应表格行证据。区间左闭右开，边界 1 进入最后一档。分箱表同时决定实际填充和图例；缺失数据可在实体标签注明。工单要求连续色标时按原域和单位实现连续映射并记录端点和刻度。
+节点 `value` 可显示带单位的文字。`palette` 中每个分类项含 `id,label,fill,evidence`，节点以 `class` 引用。下列分箱的数字、单位与阈值均为接口示例。区间左闭右开，边界 1 进入最后一档。填充与图例使用同一组阈值。工单要求连续色标时按原域和单位实现连续映射并记录端点和刻度。
 
 ```json
 {"scale":{"variable":"signal","unit":"a.u.","bounds":[0,1],"colors":["#d7e6ee","#fcf8ec","#a25438"],"evidence":["table1"]}}
 ```
+
+CSV/TSV 使用第一条记录作为表头。在来源的 `cell.match` 中按原字符串填写列名和条件值，组合须唯一；同一实体跨时间点或重复测量时把相应条件列也放进 match。`column` 是测量值列，`unit_column` 是同一条记录的单位列。若单位写在数值列表头的末尾，如 `signal [nM]` 或 `signal (nM)`，填 `unit_in_header:true`。单位按原文核对，换算须先在模型中说明并单独核验。
+
+```json
+{"id":"r0","file":"readings.tsv","locator":"R 对照组，signal 列","cell":{"match":{"entity":"R","condition":"control"},"column":"signal","unit_column":"unit"}}
+```
+
+把 `r0` 加入节点 evidence，并设 `measurement_source:"r0"`。脚本从选中的单元格取值，保留有效数字和科学计数法。可另给 `measurement` 作为预期值，数字或单位矛盾会终止本次绘图。审计的 `resolved_cell.record` 从表头计为 1，一条带换行的引号记录仍只计一次。图元以 `data-measurement-source` 指回审计来源。行键和列名由 Agent 根据论文选定，审阅时仍要核对物种、实体和实验条件。
+
+缺测码如 ND、空值以及有量纲但缺少单位证据的读数，使用灰色和 “No bin assigned” 图例，状态为 `review_required`。普通 PDF、图片的测量值仍可按来源定位手工填 `measurement`。仅给 CSV/TSV 的笼统引文且手工填数时，审计会提示复核行列。完整示例可并排核对 [TSV 原表](../examples/readings.tsv) 和 [带测量值的模型](../examples/quantified.json)。
 
 ### 保留原图的修订
 

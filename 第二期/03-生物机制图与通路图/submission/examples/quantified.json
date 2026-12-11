@@ -1,0 +1,22 @@
+{
+  "case_id":"illustrative-table-only",
+  "title":"Control measurements for R, B and S",
+  "sources":[
+    {"id":"notes","file":"notes.txt","locator":"lines 1–2, fictional entities and relationships"},
+    {"id":"r0","file":"readings.tsv","locator":"R control, signal","cell":{"match":{"entity":"R","condition":"control"},"column":"signal","unit_column":"unit"}},
+    {"id":"b0","file":"readings.tsv","locator":"B control, signal","cell":{"match":{"entity":"B","condition":"control"},"column":"signal","unit_column":"unit"}},
+    {"id":"s0","file":"readings.tsv","locator":"S control, signal","cell":{"match":{"entity":"S","condition":"control"},"column":"signal","unit_column":"unit"}}
+  ],
+  "lanes":[{"id":"panel","label":"Illustrative data · control condition"}],
+  "scale":{"variable":"signal","unit":"nM","bounds":[1],"colors":["#d2ece6","#25615e"],"evidence":["r0","b0"],"note":"1 nM is an illustrative display threshold."},
+  "nodes":[
+    {"id":"r","kind":"protein","label":"R","lane":"panel","column":0,"measurement_source":"r0","evidence":["notes","r0"]},
+    {"id":"b","kind":"protein","label":"B","lane":"panel","column":1,"measurement_source":"b0","evidence":["notes","b0"]},
+    {"id":"s","kind":"signal","label":"S","lane":"panel","column":2,"measurement_source":"s0","evidence":["notes","s0"]}
+  ],
+  "edges":[
+    {"id":"rb","from":"r","to":"b","kind":"binding","evidence":["notes"]},
+    {"id":"bs","from":"b","to":"s","kind":"inhibition","uncertain":true,"evidence":["notes"]}
+  ],
+  "uncertainty":["ND is the table's original code. No numeric value is available for S."]
+}
