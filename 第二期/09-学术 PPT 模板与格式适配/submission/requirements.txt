@@ -1,0 +1,6 @@
+python-pptx>=1.0.2,<2
+PyMuPDF>=1.24,<2
+jsonschema>=4.22,<5
+referencing>=0.35,<1
+lxml>=4.9,<7
+Pillow>=10,<13
