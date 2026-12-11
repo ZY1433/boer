@@ -1,5 +1,0 @@
-line	source_port	target_port	kind	stream
-F1	tank.out	pump.in	liquid	Feed water
-F2	pump.out	filter.feed	liquid	Pressurized feed
-R1	filter.reject	tank.return	return	Retentate to tank
-F3	filter.filtrate	cup.in	liquid	Collected filtrate

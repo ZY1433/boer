@@ -19,28 +19,28 @@
       ]
     },
     "F1": {
-      "file": "lines.tsv",
+      "file": "lines.csv",
       "select": [
         "line",
         "F1"
       ]
     },
     "F2": {
-      "file": "lines.tsv",
+      "file": "lines.csv",
       "select": [
         "line",
         "F2"
       ]
     },
     "R1": {
-      "file": "lines.tsv",
+      "file": "lines.csv",
       "select": [
         "line",
         "R1"
       ]
     },
     "F3": {
-      "file": "lines.tsv",
+      "file": "lines.csv",
       "select": [
         "line",
         "F3"
@@ -197,7 +197,7 @@
     }
   ],
   "connection_table": {
-    "file": "lines.tsv",
+    "file": "lines.csv",
     "columns": {
       "id": "line",
       "from": "source_port",
