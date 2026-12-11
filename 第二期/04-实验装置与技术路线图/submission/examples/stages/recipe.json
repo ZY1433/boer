@@ -1,0 +1,155 @@
+{
+  "case_id": "demo-parallel-calibration",
+  "layout": "stages",
+  "title": "Calibration record release",
+  "font": "Helvetica",
+  "width_mm": 180,
+  "sources": {
+    "acquire": {
+      "file": "method.txt",
+      "lines": [
+        1,
+        1
+      ]
+    },
+    "parallel": {
+      "file": "method.txt",
+      "lines": [
+        2,
+        2
+      ]
+    },
+    "release": {
+      "file": "method.txt",
+      "lines": [
+        3,
+        3
+      ]
+    }
+  },
+  "nodes": [
+    {
+      "id": "capture",
+      "shape": "step",
+      "lines": [
+        "Stage 1",
+        "Capture a reference image"
+      ],
+      "ports": {
+        "a": [
+          "N",
+          "out"
+        ],
+        "b": [
+          "S",
+          "out"
+        ]
+      },
+      "refs": [
+        "acquire"
+      ]
+    },
+    {
+      "id": "correct",
+      "shape": "step",
+      "lines": [
+        "Run flat-field correction"
+      ],
+      "ports": {
+        "input": [
+          "W",
+          "in"
+        ],
+        "output": [
+          "E",
+          "out"
+        ]
+      },
+      "refs": [
+        "parallel"
+      ]
+    },
+    {
+      "id": "extract",
+      "shape": "step",
+      "lines": [
+        "Extract the exposure log"
+      ],
+      "ports": {
+        "input": [
+          "W",
+          "in"
+        ],
+        "output": [
+          "E",
+          "out"
+        ]
+      },
+      "refs": [
+        "parallel"
+      ]
+    },
+    {
+      "id": "release",
+      "shape": "milestone",
+      "lines": [
+        "Release calibration record",
+        "when both outputs are available"
+      ],
+      "ports": {
+        "image": [
+          "N",
+          "in"
+        ],
+        "log": [
+          "S",
+          "in"
+        ]
+      },
+      "refs": [
+        "release"
+      ]
+    }
+  ],
+  "edges": [
+    {
+      "id": "A",
+      "from": "capture.a",
+      "to": "correct.input",
+      "kind": "sequence",
+      "refs": [
+        "parallel"
+      ]
+    },
+    {
+      "id": "B",
+      "from": "capture.b",
+      "to": "extract.input",
+      "kind": "sequence",
+      "refs": [
+        "parallel"
+      ]
+    },
+    {
+      "id": "C",
+      "from": "correct.output",
+      "to": "release.image",
+      "kind": "sequence",
+      "refs": [
+        "release"
+      ]
+    },
+    {
+      "id": "D",
+      "from": "extract.output",
+      "to": "release.log",
+      "kind": "sequence",
+      "refs": [
+        "release"
+      ]
+    }
+  ],
+  "legend": {
+    "sequence": "Required dependency"
+  }
+}

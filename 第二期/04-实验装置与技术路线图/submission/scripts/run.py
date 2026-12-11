@@ -10,6 +10,7 @@ from draw import render
 from model import analyze
 from sources import digest, read_json, resolve_sources, write_json
 from svg_edit import edit
+from stage_layout import place_stages
 from verify_topology import verify, verify_references
 
 
@@ -34,13 +35,17 @@ def run(args):
             xml, record = edit(spec,sources,args.input,checks)
             mode = "edit"
         else:
+            spec = place_stages(spec)
             routes, checks, table = analyze(spec,sources,args.input)
             xml = render(spec,routes)
             record = {"elements":spec["nodes"],"connections":spec["edges"],"paths":routes,"source_table":table}
             mode = "build"
         svg = out/"figure.svg"
         xml.write(str(svg),encoding="utf-8",xml_declaration=True)
-        shutil.copyfile(args.spec,out/"recipe.json")
+        if mode == "build" and spec.get("layout") == "stages":
+            write_json(out/"recipe.json",spec)
+        else:
+            shutil.copyfile(args.spec,out/"recipe.json")
         write_json(out/"provenance.json",{"case_id":case["case_id"],"mode":mode,"sources":sources,
                    "record":record,"quantity_checks":checks,"figure_sha256":digest(svg),
                    "human_confirmation":spec.get("human_confirmation"),"uncertainty":draft["uncertainty"]})

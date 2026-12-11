@@ -17,6 +17,7 @@ from draw import fit_lines, render
 from model import analyze
 from routing import node_ports
 from sources import read_json, resolve_sources
+from stage_layout import place_stages
 from verify_topology import verify
 from compare_checks import variants
 
@@ -131,6 +132,36 @@ class SourceTests(unittest.TestCase):
 
 
 class DeliveryTests(unittest.TestCase):
+    def test_stage_layout_replays_parallel_dependencies(self):
+        folder = EXAMPLE/"stages"
+        recipe = read_json(folder/"recipe.json")
+        with tempfile.TemporaryDirectory() as tmp:
+            out = Path(tmp)
+            cmd = [sys.executable,"-B",str(BASE/"scripts/run.py"),str(folder/"case.json"),
+                   str(folder/"recipe.json"),str(folder),str(out),"--dpi","144"]
+            subprocess.run(cmd,check=True,capture_output=True)
+            saved = read_json(out/"recipe.json")
+            self.assertEqual(saved,place_stages(recipe))
+            boxes = {n["id"]:n["box"] for n in saved["nodes"]}
+            self.assertEqual(boxes["correct"][0],boxes["extract"][0])
+            self.assertLess(boxes["correct"][1],boxes["extract"][1])
+            self.assertLess(boxes["capture"][0],boxes["correct"][0])
+            self.assertLess(boxes["correct"][0],boxes["release"][0])
+            self.assertEqual(saved["edges"],recipe["edges"])
+            svg = ET.parse(str(out/"figure.svg"))
+            self.assertEqual(verify(recipe,svg,folder)["checked_edges"],4)
+            self.assertEqual(read_json(out/"exports/export-check.json")["status"],"rendered")
+
+    def test_stage_layout_keeps_pinned_box_and_refuses_precedence_cycle(self):
+        recipe = read_json(EXAMPLE/"stages/recipe.json")
+        recipe["nodes"][2]["box"] = [320,0,216,82]
+        resolved = place_stages(recipe)
+        self.assertEqual(resolved["nodes"][2]["box"],[320,0,216,82])
+        self.assertGreaterEqual(resolved["nodes"][1]["box"][1],82)
+        recipe["edges"].append({"from":"release.image","to":"capture.a","kind":"sequence","id":"X"})
+        with self.assertRaisesRegex(ValueError,"cyclic step precedence"):
+            place_stages(recipe)
+
     def test_build_edit_and_finish(self):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)

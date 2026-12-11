@@ -7,6 +7,7 @@
 | 字段 | 填法 |
 | --- | --- |
 | title、width_mm、font | 可见图名、物理宽度（缺省 180 mm）、已安装且覆盖所用字符的字体。画布按内容自动扩展并保持比例。提供了印刷高宽时按要求调整布局与 SVG 物理尺寸后重新导出。 |
+| layout | 材料只规定步骤依赖时可用 `"layout":"stages"`。此时 nodes 可省略 box，用可选 size 指定宽高。按 sequence 边从左向右分列，同层按节点原顺序分行，回流不参与定层。个别已有 box 的节点保留其坐标。输出 recipe.json 保存最终框位置。 |
 | sources | ID 对应 file 与定位。文本用 1 起始闭区间 lines 和可选 quote。CSV/TSV 用 select 的列名与原始键值。PDF 用 1 起始 page 与唯一的 quote。图上位置可用 locator，脚本记录文件哈希，位置和含义需看原图复核。 |
 | nodes | 每项含唯一 id、shape、box、lines、ports、refs。box 是左上角 x、y、宽、高。lines 各行独立可编辑。shape 可选 vessel、pump、filter、sensor、unit、step、decision、milestone。条件和数量写入相应节点的实际文字。 |
 | ports | 简写 `["W","in"]` 使用该侧中点。可写 `{"reject":["E","out",0.25],"filtrate":["E","out",0.75]}` 表示同一右侧的两个出口。N/S 的位置从左向右计，W/E 从上向下计，范围为 0 到 1 的开区间。角色为 in/out/both。同侧端口间至少留 9 个图面单位以容纳箭头。原文有几何约束时按原图定位，仅为示意而选的位置记为布局选择。 |
@@ -37,6 +38,8 @@
 直接编辑 SVG 标签时定位到具体 text/tspan，属性填实际 XML 属性名。脚本写原图 SHA-256 和逐项前后值。外链位图从输入目录读取并嵌入。原生绘图代码、外部样式或嵌套复杂资源需按原作者的依赖一起整理。要重新生成修改件，传入修改规格与原始输入；不要再用修订前的生成规格覆盖修改件。
 
 ## 最小示例
+
+仅给出方法原文与依赖的技术路线示例在 examples/stages。用 `python -B scripts/run.py examples/stages/case.json examples/stages/recipe.json examples/stages /tmp/calibration-route` 重绘。检查中间两步是否并行，以及最终记录是否收到了两个分支的结果。
 
 实图复核完成后，写一份本案的 review.json，含同一个 case_id、记录具体核验结论的 checks 数组与 fields 对象。fields 中写工单约定的 status 及需要补充或改成指定类型的字段。执行 `python -B scripts/finish.py /input/case.json /app/work/review.json /app/output`，它从实际成品校验三个文件的 SHA-256，合并审阅结果并校验合同，通过后原子替换 result.json。自定义原生格式、无法导出的部分结果可直接按原合同整理并说明限制。
 

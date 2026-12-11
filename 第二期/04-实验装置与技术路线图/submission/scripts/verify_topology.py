@@ -10,6 +10,7 @@ from lxml import etree as ET
 from model import table_check
 from routing import SIDES, clear, node_ports
 from sources import read_json
+from stage_layout import place_stages
 
 NS = {"s":"http://www.w3.org/2000/svg"}
 
@@ -47,6 +48,7 @@ def near(a,b):
 
 
 def verify(spec, xml, root):
+    spec = place_stages(spec)
     verify_references(xml)
     table = table_check(spec,root)
     units = {g.get("id"):g for g in xml.xpath("//s:g[@id='layer.units']/s:g",namespaces=NS)}
