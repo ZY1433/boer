@@ -1,0 +1,55 @@
+# 图稿模型与编辑接口 v1.0
+
+完整的最小模型见 [model.json](../examples/model.json)。输入为 UTF-8 JSON。稳定 ID 以英文字母开头，可含数字、下划线、点和短横线；显示名称可用 Unicode。脚本复制模型至运行产物，额外的物种、别名、证据类型和判断说明字段可保留供复核。
+
+| 对象 | 字段与约定 |
+| --- | --- |
+| 根对象 | `case_id, title, sources, lanes, nodes, edges`。按需提供 `uncertainty, palette, scale, font, legend_title`。 |
+| sources | 每条含 `id, file, locator`。file 为 input-root 下实际相对路径。PDF 建议用从 1 开始的物理 `page` 并在 locator 写分图或表号。可增加 `quote` 校验指定页的提取文字。图像证据写清图示观察并保留定位。文本可以加 `lines:[首行,末行]` 和短引文检查定位。SHA-256 由脚本计算。 |
+| lanes | 按从上到下的顺序排列，每条含 `id,label`。真实区室加 `evidence`。纯排版分组使用中性名称。膜可以单列为一条窄区或用专用图元描出跨膜拓扑。 |
+| nodes | `id,label,kind,lane,column,evidence`。column 从 0 开始，同格节点会纵向排列。kind 为实际类型，在图中显示。label 可含状态或修饰，不要用一个 ID 同时表示转运前后的两种定位。 |
+| edges | `id,from,to,kind,evidence`。可加 `label` 写具体动作，`uncertain:true` 改为虚线。结合线的 from/to 仅是绘图句柄。可用 `via:[[x,y],...]` 指定中间折点，`label_at:[x,y]` 移动标签，单位为源 SVG viewBox 坐标。 |
+| evidence | 各实体、连线、颜色类及真实区室引用一个或多个 sources.id。多个来源分别说明实验、上下文和解释，文件存在性与引文匹配不能代替科学证据评读。 |
+
+### 关系与方向
+
+| kind | 画法与判断 |
+| --- | --- |
+| activation / inhibition | 实心箭头 / 终点横杠。对照原文的施动者、靶点和条件。 |
+| binding / association | 无箭头实线。用文字区分直接结合与更宽泛的关联。 |
+| modification | 菱形端点，在 label 中写磷酸化等具体修饰，条件允许时标出底物状态。 |
+| transport / recruitment | 开口箭头，分别用蓝色 / 褐色和动作标签区分。转运两端都要核对位置。 |
+| conversion | 实心箭头加动作标签。多底物或复杂过程可单设 process 节点。 |
+| unknown | 无方向虚线，在 uncertainty 中记录哪个信息缺失。 |
+
+这是本包的机制图图例。若案例指定 SBGN Process Description，应采用相应过程节点与官方图符。例如催化边应连到过程；本包的简化箭头体系仅用于工单允许的通用机制图。[SBGN 模式定义](https://github.com/sbgn/libsbgn/blob/master/resources/SBGN.xsd)
+
+### 数据编码
+
+节点 `value` 可显示原值与单位。`palette` 中每个分类项含 `id,label,fill,evidence`，节点以 `class` 引用。量化分箱可用下列片段，数字、单位与阈值均为接口示例。绘图时每个有测量值的节点填写 `measurement` 和对应表格行证据。区间左闭右开，边界 1 进入最后一档。分箱表同时决定实际填充和图例；缺失数据可在实体标签注明。工单要求连续色标时按原域和单位实现连续映射并记录端点和刻度。
+
+```json
+{"scale":{"variable":"signal","unit":"a.u.","bounds":[0,1],"colors":["#d7e6ee","#fcf8ec","#a25438"],"evidence":["table1"]}}
+```
+
+### 保留原图的修订
+
+改图计划含 `case_id,sources,changes,uncertainty`。changes 按顺序执行，引用材料中的请求和科学依据。每个目标通过原有 ID 唯一定位。文字需定位到叶子 text 或 tspan，属性优先检查样式是否被 CSS 或 style 覆盖。下列对象仅示意请求格式。
+
+```json
+{"op":"text","id":"label-7","old":"S","new":"S (active)","evidence":["caption"]}
+```
+
+`attribute` 使用 `name,old,new`，新增属性时 old 为 null。`append` 在目标组中加入 new 中的 SVG 元素片段，新元素必须有独立 ID。改边时同时核对方向、端点、标签和图例。无 ID 的对象可在工作副本中根据唯一的层级路径增加 ID 并记录原稿哈希和定位。复杂图可直接在 DOM 上做有依据的局部修改，保留源格式、定义、层次和文本。按需使用已安装工具处理外部字体、剪裁、滤镜；检查实际预览中的效果。
+
+自定义 SVG 可从最终文件导出。下面从 submission 根目录运行，DPI 为示例。
+
+```bash
+PYTHONPATH=scripts python -c "from pathlib import Path; from render import export; print(export(Path('/app/output/figure.svg'), 300))"
+```
+
+### 审计与恢复
+
+`audit.json` 记录模型输入哈希、来源文件和定位、警告、修改操作、导出后端、PDF 点数、PNG 像素、有效 DPI、实际耗时与产物哈希。模型描述每个要素；SVG 的 node-*、edge-*、lane-* 可与模型 ID 对照。编辑模式保留原稿 ID。rendered 表示导出成功，review_required 表示存在布局警告，partial 表示可交付源文件但导出遇阻，failed 表示当前工序未形成可用主图。Agent 另行判定科学任务的完成状态。
+
+新建不同的修订目录可以重复试画。若 PDF 文本层有连字或扫描图，渲染指定物理页复核，使用可辨认的图号、面板和位置作为视觉证据。若渲染器缺少字形，选环境中有目标字符的字体并重导出。图件多且密时优先按工单划分面板，保留跨面板指向并核对最终版面。
