@@ -1,0 +1,39 @@
+# 合成台架汇报示例
+
+在 Skill 根目录下运行。生成器写出一篇两页的合成实验说明、一份有样例页和真实版式的 PPTX 模板、案例契约、选材简报和页计划。它们仅用于说明接口。可将下面的根目录替换为任一可写的新目录。
+
+```sh
+S="$PWD"
+W=/app/work/example-review/input
+O=/app/work/example-review/output
+python "$S/examples/make_example.py" "$W" --audience reviewers
+python "$S/scripts/deck.py" inspect "$W/timing-note.pdf" "$W/lab-template.pptx" --out "$W/inventory.json"
+python "$S/scripts/selection.py" "$W/brief.json" --out "$W/selection.json"
+python "$S/scripts/deck.py" build "$W/plan.json" --brief "$W/brief.json" --out "$O/v1"
+python "$S/scripts/render.py" "$O/v1"
+```
+
+示意输出：90 秒时段预留 5 秒，主讲三页依次问台架对齐能否降低误差、展示前后中位数、讨论只有一枚传感器的外推边界。第二页的追问可在原文第 2 页的 Scope 定位。打开三张 PNG、演示备注、evidence.json 和 rehearsal.md 对照。跑工程师版时，将 W、O 都改成新的目录，并将 reviewers 改为 engineers；同一研究的主讲页会改成问题、配对设计、结果，外推边界保留在问答里。
+
+预览和证据均核对后，按此合成契约将以下**示意结果**存为 "$W/final.json"。导出失败时须据实调整附件和状态。
+
+```json
+{
+  "case_id": "synthetic-timing",
+  "status": "complete",
+  "main_result": {
+    "slides": "v1/presentation.pptx", "preview": "v1/presentation.pdf",
+    "speaker_guide": "v1/rehearsal.md", "render": "v1/render.json"
+  },
+  "sources": ["v1/evidence.json"],
+  "uncertainty": ["Only one sensor was studied."]
+}
+```
+
+```sh
+python "$S/scripts/result.py" "$W/final.json" --case "$W/case.json" --out "$O" \
+  --artifact v1/presentation.pptx --artifact v1/presentation.pdf --artifact v1/rehearsal.md \
+  --artifact v1/evidence.json --artifact v1/render.json
+```
+
+故障复核可将 plan.evidence.result.at 从 2 改为 1，或把问答的 about 从 result 改为仅在其他页出现的 scope。改用新版本目录重建，应分别得到引文不在原页、问答未锚定该页的诊断。
