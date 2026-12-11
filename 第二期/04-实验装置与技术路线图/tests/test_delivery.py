@@ -213,6 +213,7 @@ class DeliveryTests(unittest.TestCase):
         self.assertLessEqual(len(files),50)
         self.assertLessEqual(sum(p.stat().st_size for p in files),2_000_000)
         for p in files:
+            self.assertNotEqual(p.suffix.lower(), ".tsv", f"玻尔不接受 TSV 类型的 Skill 资源：{p}")
             self.assertLessEqual(p.stat().st_size,500_000)
             self.assertFalse(p.is_symlink())
             p.read_text(encoding="utf-8")
