@@ -21,12 +21,12 @@ def write(path, data):
 
 
 def baseline_scripts(work):
-    prefix = subprocess.check_output(["git", "rev-parse", "--show-prefix"], cwd=ROOT).decode().strip()
-    tree = f"{BASELINE}:{prefix}submission/scripts"
+    # Identical script tree in both the development and the published Git history.
+    tree = "b2ab5dadc71b042664748c4fb7e6e79d232a7c03"
     names = subprocess.check_output(["git", "ls-tree", "--full-tree", "--name-only", tree], cwd=ROOT).decode().splitlines()
     work.mkdir()
     for name in names:
-        (work/name).write_bytes(subprocess.check_output(["git","show",f"{tree}/{name}"], cwd=ROOT))
+        (work/name).write_bytes(subprocess.check_output(["git","show",f"{tree}:{name}"], cwd=ROOT))
     return work
 
 
