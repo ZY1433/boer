@@ -1,0 +1,736 @@
+{
+  "date": "2026-12-11",
+  "old_commit": "99b0b64",
+  "feature_commit": "4a53632",
+  "final_implementation": "c532d16",
+  "input_plan": "shared, preauthored, three Chinese slides / 90 seconds",
+  "official_reference": {
+    "highest": 83,
+    "attempts": [
+      73247,
+      74078
+    ],
+    "local_champion_replay": false,
+    "peer_attempts": {
+      "jiang": 138549,
+      "small": 147695
+    }
+  },
+  "quality_gate": "All eight checks must pass on one delivered deck.",
+  "timing": {
+    "old_s": [
+      1.1344,
+      1.0676,
+      1.0748,
+      1.046,
+      1.0501,
+      1.5115,
+      1.2591,
+      1.1718
+    ],
+    "new_s": [
+      0.1538,
+      0.1609,
+      0.1537,
+      0.153,
+      0.1883,
+      0.2489,
+      0.2084,
+      0.2155
+    ],
+    "entry_count": 10,
+    "median_s": [
+      1.1046,
+      0.17459999999999998
+    ],
+    "same_verified_entries": true
+  },
+  "rounds": [
+    {
+      "paper": "Transformer",
+      "inputs": {
+        "paper": "bdfaa68d8984f0dc02beaca527b76f207d99b666d31d1da728ee0728182df697",
+        "jiang": "56319206e5a98add93e5b1841bacfdf9662728f5bdab07ed6bc131e47a9f8b09",
+        "small": "484ee84d1b718dd8bc3b845b76f038050351ad0d66f2246f1d4e86194d903065",
+        "pptx": "2be8667f6663cbc513e8b12c6f9da52ac31677e29d402b4578fd45b77b73759a",
+        "potx": "33e8acfb68fb1edf148129b1c344db98f59f171059f79abf992858db9e4c2abe",
+        "figure": "996cceb12138d58f74fa428827a85035b7602f559cc1fbfcfd55842b9b58b19c"
+      },
+      "results": [
+        {
+          "case": "paper",
+          "builder": "own",
+          "run": "post-optimization replay",
+          "passed": true,
+          "build_exit": 0,
+          "seconds": 5.15,
+          "checks": {
+            "pages_and_layout": true,
+            "editable_titles": true,
+            "notes_and_locators": true,
+            "figure": true,
+            "master_and_theme": true,
+            "native_data": true,
+            "rendered_claims": true,
+            "rendered_visual": true
+          }
+        },
+        {
+          "case": "paper",
+          "builder": "jiang",
+          "run": "balanced",
+          "passed": true,
+          "build_exit": 0,
+          "seconds": 2.94,
+          "checks": {
+            "pages_and_layout": true,
+            "editable_titles": true,
+            "notes_and_locators": true,
+            "figure": true,
+            "master_and_theme": true,
+            "native_data": true,
+            "rendered_claims": true,
+            "rendered_visual": true
+          }
+        },
+        {
+          "case": "paper",
+          "builder": "small",
+          "run": "balanced",
+          "passed": true,
+          "build_exit": 0,
+          "seconds": 2.97,
+          "checks": {
+            "pages_and_layout": true,
+            "editable_titles": true,
+            "notes_and_locators": true,
+            "figure": true,
+            "master_and_theme": true,
+            "native_data": true,
+            "rendered_claims": true,
+            "rendered_visual": true
+          }
+        },
+        {
+          "case": "template",
+          "builder": "own",
+          "run": "post-optimization replay",
+          "passed": true,
+          "build_exit": 0,
+          "seconds": 4.0,
+          "checks": {
+            "pages_and_layout": true,
+            "editable_titles": true,
+            "notes_and_locators": true,
+            "figure": true,
+            "master_and_theme": true,
+            "native_data": true,
+            "rendered_claims": true,
+            "rendered_visual": true
+          }
+        },
+        {
+          "case": "template",
+          "builder": "jiang",
+          "run": "balanced",
+          "passed": true,
+          "build_exit": 0,
+          "seconds": 2.98,
+          "checks": {
+            "pages_and_layout": true,
+            "editable_titles": true,
+            "notes_and_locators": true,
+            "figure": true,
+            "master_and_theme": true,
+            "native_data": true,
+            "rendered_claims": true,
+            "rendered_visual": true
+          }
+        },
+        {
+          "case": "template",
+          "builder": "small",
+          "run": "balanced",
+          "passed": false,
+          "build_exit": 1,
+          "seconds": 0.61,
+          "error": "ValueError: file '<work>\\before\\lab.potx' is not a PowerPoint file, content type is 'application/vnd.openxmlformats-officedocument.presentationml.template.main+xml'"
+        },
+        {
+          "case": "native-chart",
+          "builder": "own",
+          "run": "post-optimization replay",
+          "passed": true,
+          "build_exit": 0,
+          "seconds": 4.89,
+          "checks": {
+            "pages_and_layout": true,
+            "editable_titles": true,
+            "notes_and_locators": true,
+            "figure": true,
+            "master_and_theme": true,
+            "native_data": true,
+            "rendered_claims": true,
+            "rendered_visual": true
+          }
+        },
+        {
+          "case": "native-chart",
+          "builder": "jiang",
+          "run": "balanced",
+          "passed": false,
+          "build_exit": 0,
+          "seconds": 3.19,
+          "checks": {
+            "pages_and_layout": true,
+            "editable_titles": true,
+            "notes_and_locators": true,
+            "figure": true,
+            "master_and_theme": true,
+            "native_data": false,
+            "rendered_claims": true,
+            "rendered_visual": true
+          }
+        },
+        {
+          "case": "native-chart",
+          "builder": "small",
+          "run": "balanced",
+          "passed": true,
+          "build_exit": 0,
+          "seconds": 3.21,
+          "checks": {
+            "pages_and_layout": true,
+            "editable_titles": true,
+            "notes_and_locators": true,
+            "figure": true,
+            "master_and_theme": true,
+            "native_data": true,
+            "rendered_claims": true,
+            "rendered_visual": true
+          }
+        }
+      ]
+    },
+    {
+      "paper": "Transformer",
+      "inputs": {
+        "paper": "bdfaa68d8984f0dc02beaca527b76f207d99b666d31d1da728ee0728182df697",
+        "jiang": "56319206e5a98add93e5b1841bacfdf9662728f5bdab07ed6bc131e47a9f8b09",
+        "small": "484ee84d1b718dd8bc3b845b76f038050351ad0d66f2246f1d4e86194d903065",
+        "pptx": "2be8667f6663cbc513e8b12c6f9da52ac31677e29d402b4578fd45b77b73759a",
+        "potx": "33e8acfb68fb1edf148129b1c344db98f59f171059f79abf992858db9e4c2abe",
+        "figure": "996cceb12138d58f74fa428827a85035b7602f559cc1fbfcfd55842b9b58b19c"
+      },
+      "results": [
+        {
+          "case": "paper",
+          "builder": "jiang",
+          "run": "balanced",
+          "passed": true,
+          "build_exit": 0,
+          "seconds": 2.93,
+          "checks": {
+            "pages_and_layout": true,
+            "editable_titles": true,
+            "notes_and_locators": true,
+            "figure": true,
+            "master_and_theme": true,
+            "native_data": true,
+            "rendered_claims": true,
+            "rendered_visual": true
+          }
+        },
+        {
+          "case": "paper",
+          "builder": "small",
+          "run": "balanced",
+          "passed": true,
+          "build_exit": 0,
+          "seconds": 2.83,
+          "checks": {
+            "pages_and_layout": true,
+            "editable_titles": true,
+            "notes_and_locators": true,
+            "figure": true,
+            "master_and_theme": true,
+            "native_data": true,
+            "rendered_claims": true,
+            "rendered_visual": true
+          }
+        },
+        {
+          "case": "paper",
+          "builder": "own",
+          "run": "post-optimization replay",
+          "passed": true,
+          "build_exit": 0,
+          "seconds": 6.86,
+          "checks": {
+            "pages_and_layout": true,
+            "editable_titles": true,
+            "notes_and_locators": true,
+            "figure": true,
+            "master_and_theme": true,
+            "native_data": true,
+            "rendered_claims": true,
+            "rendered_visual": true
+          }
+        },
+        {
+          "case": "template",
+          "builder": "jiang",
+          "run": "balanced",
+          "passed": true,
+          "build_exit": 0,
+          "seconds": 3.13,
+          "checks": {
+            "pages_and_layout": true,
+            "editable_titles": true,
+            "notes_and_locators": true,
+            "figure": true,
+            "master_and_theme": true,
+            "native_data": true,
+            "rendered_claims": true,
+            "rendered_visual": true
+          }
+        },
+        {
+          "case": "template",
+          "builder": "small",
+          "run": "balanced",
+          "passed": false,
+          "build_exit": 1,
+          "seconds": 0.64,
+          "error": "ValueError: file '<work>\\before\\lab.potx' is not a PowerPoint file, content type is 'application/vnd.openxmlformats-officedocument.presentationml.template.main+xml'"
+        },
+        {
+          "case": "template",
+          "builder": "own",
+          "run": "post-optimization replay",
+          "passed": true,
+          "build_exit": 0,
+          "seconds": 4.83,
+          "checks": {
+            "pages_and_layout": true,
+            "editable_titles": true,
+            "notes_and_locators": true,
+            "figure": true,
+            "master_and_theme": true,
+            "native_data": true,
+            "rendered_claims": true,
+            "rendered_visual": true
+          }
+        },
+        {
+          "case": "native-chart",
+          "builder": "jiang",
+          "run": "balanced",
+          "passed": false,
+          "build_exit": 0,
+          "seconds": 3.51,
+          "checks": {
+            "pages_and_layout": true,
+            "editable_titles": true,
+            "notes_and_locators": true,
+            "figure": true,
+            "master_and_theme": true,
+            "native_data": false,
+            "rendered_claims": true,
+            "rendered_visual": true
+          }
+        },
+        {
+          "case": "native-chart",
+          "builder": "small",
+          "run": "balanced",
+          "passed": true,
+          "build_exit": 0,
+          "seconds": 3.86,
+          "checks": {
+            "pages_and_layout": true,
+            "editable_titles": true,
+            "notes_and_locators": true,
+            "figure": true,
+            "master_and_theme": true,
+            "native_data": true,
+            "rendered_claims": true,
+            "rendered_visual": true
+          }
+        },
+        {
+          "case": "native-chart",
+          "builder": "own",
+          "run": "post-optimization replay",
+          "passed": true,
+          "build_exit": 0,
+          "seconds": 7.07,
+          "checks": {
+            "pages_and_layout": true,
+            "editable_titles": true,
+            "notes_and_locators": true,
+            "figure": true,
+            "master_and_theme": true,
+            "native_data": true,
+            "rendered_claims": true,
+            "rendered_visual": true
+          }
+        }
+      ]
+    },
+    {
+      "paper": "Transformer",
+      "inputs": {
+        "paper": "bdfaa68d8984f0dc02beaca527b76f207d99b666d31d1da728ee0728182df697",
+        "jiang": "56319206e5a98add93e5b1841bacfdf9662728f5bdab07ed6bc131e47a9f8b09",
+        "small": "484ee84d1b718dd8bc3b845b76f038050351ad0d66f2246f1d4e86194d903065",
+        "pptx": "2be8667f6663cbc513e8b12c6f9da52ac31677e29d402b4578fd45b77b73759a",
+        "potx": "33e8acfb68fb1edf148129b1c344db98f59f171059f79abf992858db9e4c2abe",
+        "figure": "996cceb12138d58f74fa428827a85035b7602f559cc1fbfcfd55842b9b58b19c"
+      },
+      "results": [
+        {
+          "case": "paper",
+          "builder": "small",
+          "run": "balanced",
+          "passed": true,
+          "build_exit": 0,
+          "seconds": 4.75,
+          "checks": {
+            "pages_and_layout": true,
+            "editable_titles": true,
+            "notes_and_locators": true,
+            "figure": true,
+            "master_and_theme": true,
+            "native_data": true,
+            "rendered_claims": true,
+            "rendered_visual": true
+          }
+        },
+        {
+          "case": "paper",
+          "builder": "own",
+          "run": "post-optimization replay",
+          "passed": true,
+          "build_exit": 0,
+          "seconds": 4.08,
+          "checks": {
+            "pages_and_layout": true,
+            "editable_titles": true,
+            "notes_and_locators": true,
+            "figure": true,
+            "master_and_theme": true,
+            "native_data": true,
+            "rendered_claims": true,
+            "rendered_visual": true
+          }
+        },
+        {
+          "case": "paper",
+          "builder": "jiang",
+          "run": "balanced",
+          "passed": true,
+          "build_exit": 0,
+          "seconds": 4.46,
+          "checks": {
+            "pages_and_layout": true,
+            "editable_titles": true,
+            "notes_and_locators": true,
+            "figure": true,
+            "master_and_theme": true,
+            "native_data": true,
+            "rendered_claims": true,
+            "rendered_visual": true
+          }
+        },
+        {
+          "case": "template",
+          "builder": "small",
+          "run": "balanced",
+          "passed": false,
+          "build_exit": 1,
+          "seconds": 1.14,
+          "error": "ValueError: file '<work>\\before\\lab.potx' is not a PowerPoint file, content type is 'application/vnd.openxmlformats-officedocument.presentationml.template.main+xml'"
+        },
+        {
+          "case": "template",
+          "builder": "own",
+          "run": "post-optimization replay",
+          "passed": true,
+          "build_exit": 0,
+          "seconds": 4.05,
+          "checks": {
+            "pages_and_layout": true,
+            "editable_titles": true,
+            "notes_and_locators": true,
+            "figure": true,
+            "master_and_theme": true,
+            "native_data": true,
+            "rendered_claims": true,
+            "rendered_visual": true
+          }
+        },
+        {
+          "case": "template",
+          "builder": "jiang",
+          "run": "balanced",
+          "passed": true,
+          "build_exit": 0,
+          "seconds": 3.36,
+          "checks": {
+            "pages_and_layout": true,
+            "editable_titles": true,
+            "notes_and_locators": true,
+            "figure": true,
+            "master_and_theme": true,
+            "native_data": true,
+            "rendered_claims": true,
+            "rendered_visual": true
+          }
+        },
+        {
+          "case": "native-chart",
+          "builder": "small",
+          "run": "balanced",
+          "passed": true,
+          "build_exit": 0,
+          "seconds": 3.39,
+          "checks": {
+            "pages_and_layout": true,
+            "editable_titles": true,
+            "notes_and_locators": true,
+            "figure": true,
+            "master_and_theme": true,
+            "native_data": true,
+            "rendered_claims": true,
+            "rendered_visual": true
+          }
+        },
+        {
+          "case": "native-chart",
+          "builder": "own",
+          "run": "post-optimization replay",
+          "passed": true,
+          "build_exit": 0,
+          "seconds": 3.49,
+          "checks": {
+            "pages_and_layout": true,
+            "editable_titles": true,
+            "notes_and_locators": true,
+            "figure": true,
+            "master_and_theme": true,
+            "native_data": true,
+            "rendered_claims": true,
+            "rendered_visual": true
+          }
+        },
+        {
+          "case": "native-chart",
+          "builder": "jiang",
+          "run": "balanced",
+          "passed": false,
+          "build_exit": 0,
+          "seconds": 4.06,
+          "checks": {
+            "pages_and_layout": true,
+            "editable_titles": true,
+            "notes_and_locators": true,
+            "figure": true,
+            "master_and_theme": true,
+            "native_data": false,
+            "rendered_claims": true,
+            "rendered_visual": true
+          }
+        }
+      ]
+    },
+    {
+      "paper": "ResNet",
+      "inputs": {
+        "paper": "1e0651b6810ecba34a3dbc5b5b0209226f889004607c1f203540a48d64e5a93a",
+        "jiang": "56319206e5a98add93e5b1841bacfdf9662728f5bdab07ed6bc131e47a9f8b09",
+        "small": "484ee84d1b718dd8bc3b845b76f038050351ad0d66f2246f1d4e86194d903065",
+        "pptx": "2be8667f6663cbc513e8b12c6f9da52ac31677e29d402b4578fd45b77b73759a",
+        "potx": "33e8acfb68fb1edf148129b1c344db98f59f171059f79abf992858db9e4c2abe",
+        "figure": "c9929ef7a8ac7174250f1624f54443be1a997d8fd3e04a3b8091996bf9657942"
+      },
+      "results": [
+        {
+          "case": "paper",
+          "builder": "small",
+          "run": "balanced",
+          "passed": true,
+          "build_exit": 0,
+          "seconds": 3.36,
+          "checks": {
+            "pages_and_layout": true,
+            "editable_titles": true,
+            "notes_and_locators": true,
+            "figure": true,
+            "master_and_theme": true,
+            "native_data": true,
+            "rendered_claims": true,
+            "rendered_visual": true
+          }
+        },
+        {
+          "case": "paper",
+          "builder": "jiang",
+          "run": "balanced",
+          "passed": true,
+          "build_exit": 0,
+          "seconds": 2.89,
+          "checks": {
+            "pages_and_layout": true,
+            "editable_titles": true,
+            "notes_and_locators": true,
+            "figure": true,
+            "master_and_theme": true,
+            "native_data": true,
+            "rendered_claims": true,
+            "rendered_visual": true
+          }
+        },
+        {
+          "case": "paper",
+          "builder": "own",
+          "run": "post-optimization replay",
+          "passed": true,
+          "build_exit": 0,
+          "seconds": 3.66,
+          "checks": {
+            "pages_and_layout": true,
+            "editable_titles": true,
+            "notes_and_locators": true,
+            "figure": true,
+            "master_and_theme": true,
+            "native_data": true,
+            "rendered_claims": true,
+            "rendered_visual": true
+          }
+        },
+        {
+          "case": "template",
+          "builder": "small",
+          "run": "balanced",
+          "passed": false,
+          "build_exit": 1,
+          "seconds": 0.52,
+          "error": "ValueError: file '<work>\\before\\lab.potx' is not a PowerPoint file, content type is 'application/vnd.openxmlformats-officedocument.presentationml.template.main+xml'"
+        },
+        {
+          "case": "template",
+          "builder": "jiang",
+          "run": "balanced",
+          "passed": true,
+          "build_exit": 0,
+          "seconds": 3.08,
+          "checks": {
+            "pages_and_layout": true,
+            "editable_titles": true,
+            "notes_and_locators": true,
+            "figure": true,
+            "master_and_theme": true,
+            "native_data": true,
+            "rendered_claims": true,
+            "rendered_visual": true
+          }
+        },
+        {
+          "case": "template",
+          "builder": "own",
+          "run": "post-optimization replay",
+          "passed": true,
+          "build_exit": 0,
+          "seconds": 4.82,
+          "checks": {
+            "pages_and_layout": true,
+            "editable_titles": true,
+            "notes_and_locators": true,
+            "figure": true,
+            "master_and_theme": true,
+            "native_data": true,
+            "rendered_claims": true,
+            "rendered_visual": true
+          }
+        },
+        {
+          "case": "native-chart",
+          "builder": "small",
+          "run": "balanced",
+          "passed": true,
+          "build_exit": 0,
+          "seconds": 3.37,
+          "checks": {
+            "pages_and_layout": true,
+            "editable_titles": true,
+            "notes_and_locators": true,
+            "figure": true,
+            "master_and_theme": true,
+            "native_data": true,
+            "rendered_claims": true,
+            "rendered_visual": true
+          }
+        },
+        {
+          "case": "native-chart",
+          "builder": "jiang",
+          "run": "balanced",
+          "passed": false,
+          "build_exit": 0,
+          "seconds": 3.72,
+          "checks": {
+            "pages_and_layout": true,
+            "editable_titles": true,
+            "notes_and_locators": true,
+            "figure": true,
+            "master_and_theme": true,
+            "native_data": false,
+            "rendered_claims": true,
+            "rendered_visual": true
+          }
+        },
+        {
+          "case": "native-chart",
+          "builder": "own",
+          "run": "post-optimization replay",
+          "passed": true,
+          "build_exit": 0,
+          "seconds": 5.25,
+          "checks": {
+            "pages_and_layout": true,
+            "editable_titles": true,
+            "notes_and_locators": true,
+            "figure": true,
+            "master_and_theme": true,
+            "native_data": true,
+            "rendered_claims": true,
+            "rendered_visual": true
+          }
+        }
+      ]
+    }
+  ],
+  "initial_own": [
+    {
+      "case": "paper",
+      "build_exit": 0,
+      "passed": true
+    },
+    {
+      "case": "template",
+      "build_exit": 1,
+      "passed": false
+    },
+    {
+      "case": "native-chart",
+      "build_exit": 1,
+      "passed": false
+    }
+  ],
+  "full_task_passes": {
+    "own": 12,
+    "jiang": 8,
+    "small": 8
+  }
+}
