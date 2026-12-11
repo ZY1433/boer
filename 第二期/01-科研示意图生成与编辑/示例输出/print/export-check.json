@@ -1,0 +1,49 @@
+{
+  "svg_sha256": "8987363ada233f9cdde9cd6a55dcf8338a0f704d08157fa0ce48ec5d0805a672",
+  "dpi": 300,
+  "attempts": [
+    {
+      "backend": "inkscape",
+      "error": "[WinError 2] 系统找不到指定的文件。"
+    },
+    {
+      "backend": "cairosvg",
+      "error": "No module named 'cairosvg'"
+    }
+  ],
+  "status": "rendered",
+  "layout": {
+    "status": "checked",
+    "reader": "PyMuPDF",
+    "pdf_text_runs": 9,
+    "node_frames": 3,
+    "polyline_routes": 2,
+    "issues": []
+  },
+  "backend": "pymupdf",
+  "page_pt": [
+    481.8897705078125,
+    152.36221313476562
+  ],
+  "fonts": [
+    {
+      "name": "Helvetica",
+      "type": "Type0",
+      "embedded": true
+    }
+  ],
+  "png_px": [
+    2008,
+    635
+  ],
+  "png_mode": "RGB",
+  "expected_svg_page_pt": [
+    481.8897637795276,
+    152.36220472440945
+  ],
+  "svg_font_requests": [
+    "Helvetica"
+  ],
+  "pdf_sha256": "1c07333456b595204b1722ac2e8978c59e23a14fec256094439b5499b60458e3",
+  "png_sha256": "2074a08fdc361edacddff7215dfe3ee0525e0df80c91fd93a68373728531a19a"
+}

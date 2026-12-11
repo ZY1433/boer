@@ -1,0 +1,6 @@
+{
+  "case_id": "demo-edit",
+  "original": "v1/figure.svg",
+  "sources": {"request": {"file": "edit-request.txt", "lines": [1, 1]}},
+  "changes": [{"id": "sample", "field": "opacity", "before": null, "after": "0.75", "refs": ["request"]}]
+}

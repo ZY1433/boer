@@ -1,0 +1,23 @@
+{
+  "case_id": "demo-optical-bench",
+  "title": "Optical path through a sample",
+  "canvas": [680, 215], "width_mm": 170, "font": "Helvetica",
+  "sources": {
+    "path": {"file": "plan.txt", "lines": [1, 1]},
+    "enclosure": {"file": "plan.txt", "lines": [2, 2]},
+    "L": {"file": "components.csv", "select": ["key", "L"]},
+    "S": {"file": "components.csv", "select": ["key", "S"]},
+    "D": {"file": "components.csv", "select": ["key", "D"]}
+  },
+  "groups": [{"id": "housing", "label": "Housing", "box": [220, 18, 431, 122], "refs": ["enclosure"]}],
+  "nodes": [
+    {"id": "lamp", "box": [18, 65, 120, 52], "lines": [{"source":"L","column":"label"}], "category": {"source":"L","column":"role"}, "refs":["L"]},
+    {"id": "sample", "box": [231, 65, 140, 52], "group": "housing", "lines": [{"source":"S","column":"label"}], "category": {"source":"S","column":"role"}, "refs":["S","enclosure"]},
+    {"id": "detector", "box": [487, 65, 140, 52], "group": "housing", "lines": [{"source":"D","column":"label"}], "category": {"source":"D","column":"role"}, "refs":["D","enclosure"]}
+  ],
+  "edges": [
+    {"id":"beam","from":"lamp","to":"sample","kind":"flow","label":"illuminates","label_xy":[180,80],"refs":["path"]},
+    {"id":"readout","from":"sample","to":"detector","kind":"flow","label":"transmission","label_xy":[429,80],"refs":["path"]}
+  ],
+  "palette": {"Source":"#ffdfa3","Specimen":"#c2e5df","Readout":"#cbd9f2"}, "legend_xy": [20, 158]
+}

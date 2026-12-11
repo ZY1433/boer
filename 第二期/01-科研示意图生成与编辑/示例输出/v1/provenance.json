@@ -1,0 +1,199 @@
+{
+  "case_id": "demo-optical-bench",
+  "mode": "build",
+  "sources": {
+    "path": {
+      "file": "plan.txt",
+      "lines": [
+        1,
+        1
+      ],
+      "sha256": "02f0d04d046d0a67babe49df418fc2249547176e3ee811920a78851d112e8cbc",
+      "excerpt": "Illustrative optical bench. The lamp illuminates the sample. The detector records the transmitted light.",
+      "check": "lines located"
+    },
+    "enclosure": {
+      "file": "plan.txt",
+      "lines": [
+        2,
+        2
+      ],
+      "sha256": "02f0d04d046d0a67babe49df418fc2249547176e3ee811920a78851d112e8cbc",
+      "excerpt": "The housing contains the sample and the detector.",
+      "check": "lines located"
+    },
+    "L": {
+      "file": "components.csv",
+      "select": [
+        "key",
+        "L"
+      ],
+      "sha256": "6518be4c1f8f52a8de1e3b8c4f14717113411510c5221c0426f0cebace2f20d5",
+      "line_end": 2,
+      "row": {
+        "key": "L",
+        "label": "Lamp",
+        "role": "Source"
+      },
+      "check": "row matched"
+    },
+    "S": {
+      "file": "components.csv",
+      "select": [
+        "key",
+        "S"
+      ],
+      "sha256": "6518be4c1f8f52a8de1e3b8c4f14717113411510c5221c0426f0cebace2f20d5",
+      "line_end": 3,
+      "row": {
+        "key": "S",
+        "label": "Sample",
+        "role": "Specimen"
+      },
+      "check": "row matched"
+    },
+    "D": {
+      "file": "components.csv",
+      "select": [
+        "key",
+        "D"
+      ],
+      "sha256": "6518be4c1f8f52a8de1e3b8c4f14717113411510c5221c0426f0cebace2f20d5",
+      "line_end": 4,
+      "row": {
+        "key": "D",
+        "label": "Detector",
+        "role": "Readout"
+      },
+      "check": "row matched"
+    }
+  },
+  "record": {
+    "housing": {
+      "id": "housing",
+      "label": "Housing",
+      "box": [
+        220,
+        18,
+        431,
+        122
+      ],
+      "refs": [
+        "enclosure"
+      ]
+    },
+    "lamp": {
+      "id": "lamp",
+      "box": [
+        18,
+        65,
+        120,
+        52
+      ],
+      "lines": [
+        {
+          "source": "L",
+          "column": "label"
+        }
+      ],
+      "category": {
+        "source": "L",
+        "column": "role"
+      },
+      "refs": [
+        "L"
+      ],
+      "resolved_category": "Source",
+      "resolved_lines": [
+        "Lamp"
+      ]
+    },
+    "sample": {
+      "id": "sample",
+      "box": [
+        231,
+        65,
+        140,
+        52
+      ],
+      "group": "housing",
+      "lines": [
+        {
+          "source": "S",
+          "column": "label"
+        }
+      ],
+      "category": {
+        "source": "S",
+        "column": "role"
+      },
+      "refs": [
+        "S",
+        "enclosure"
+      ],
+      "resolved_category": "Specimen",
+      "resolved_lines": [
+        "Sample"
+      ]
+    },
+    "detector": {
+      "id": "detector",
+      "box": [
+        487,
+        65,
+        140,
+        52
+      ],
+      "group": "housing",
+      "lines": [
+        {
+          "source": "D",
+          "column": "label"
+        }
+      ],
+      "category": {
+        "source": "D",
+        "column": "role"
+      },
+      "refs": [
+        "D",
+        "enclosure"
+      ],
+      "resolved_category": "Readout",
+      "resolved_lines": [
+        "Detector"
+      ]
+    },
+    "beam": {
+      "id": "beam",
+      "from": "lamp",
+      "to": "sample",
+      "kind": "flow",
+      "label": "illuminates",
+      "label_xy": [
+        180,
+        80
+      ],
+      "refs": [
+        "path"
+      ]
+    },
+    "readout": {
+      "id": "readout",
+      "from": "sample",
+      "to": "detector",
+      "kind": "flow",
+      "label": "transmission",
+      "label_xy": [
+        429,
+        80
+      ],
+      "refs": [
+        "path"
+      ]
+    }
+  },
+  "svg_sha256": "8987363ada233f9cdde9cd6a55dcf8338a0f704d08157fa0ce48ec5d0805a672",
+  "quantity_checks": [],
+  "uncertainty": []
+}

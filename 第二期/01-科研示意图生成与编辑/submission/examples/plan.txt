@@ -1,0 +1,2 @@
+Illustrative optical bench. The lamp illuminates the sample. The detector records the transmitted light.
+The housing contains the sample and the detector.

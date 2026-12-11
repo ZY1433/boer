@@ -1,0 +1,212 @@
+"""Public, illustrative cases only. Exercises the same commands used by Harbor."""
+import hashlib
+import json
+import os
+from pathlib import Path
+import shutil
+import subprocess
+import sys
+import tempfile
+import unittest
+
+from lxml import etree as ET
+from PIL import Image
+
+SKILL = Path(__file__).resolve().parents[1] / "submission"
+
+
+class Workflow(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+        self.root = Path(self.tmp.name)
+        shutil.copytree(SKILL/"examples", self.root, dirs_exist_ok=True)
+
+    def run_command(self, script, *args, success=True):
+        call = subprocess.run([sys.executable, str(SKILL/"scripts"/script), *map(str, args)],
+                              cwd=self.root, capture_output=True, text=True,
+                              env=dict(os.environ, PYTHONDONTWRITEBYTECODE="1"))
+        self.assertEqual(call.returncode == 0, success, call.stderr)
+
+    def recipe(self, file):
+        return json.loads((self.root/file).read_text(encoding="utf-8"))
+
+    def save(self, file, data):
+        (self.root/file).write_text(json.dumps(data), encoding="utf-8")
+
+    def build(self, version="v1", **kwargs):
+        self.run_command("figure.py", "build", "bench.json", ".", version, **kwargs)
+
+    def test_rebuild_follows_csv_and_legend(self):
+        self.build()
+        data = self.root/"components.csv"
+        data.write_text(data.read_text().replace("Sample,Specimen", "Blank,Readout"))
+        self.build("v2")
+        doc = ET.parse(str(self.root/"v2/figure.svg"))
+        self.assertEqual(doc.xpath("string(//*[@id='sample.text.1'])"), "Blank")
+        self.assertEqual(doc.xpath("//*[@id='sample']/*[1]/@fill"), ["#cbd9f2"])
+        self.assertEqual(doc.xpath("//*[@id='layer-legend']//*[local-name()='text']/text()"), ["Source","Readout"])
+        self.assertEqual(self.recipe("v2/provenance.json")["sources"]["S"]["sha256"],
+                         hashlib.sha256(data.read_bytes()).hexdigest())
+
+    def test_ambiguous_or_missing_evidence(self):
+        data = self.root/"components.csv"
+        data.write_text(data.read_text() + "\nS,Other,Readout\n")
+        self.build(success=False)
+        self.assertFalse((self.root/"v1").exists())
+        data.unlink()
+        self.build(success=False)
+
+    def test_edit_preserves_other_elements(self):
+        self.build()
+        self.run_command("figure.py", "edit", "revision.json", ".", "v2")
+        first, second = [ET.parse(str(self.root/v/"figure.svg")) for v in ("v1", "v2")]
+        target = second.xpath("//*[@id='sample']")[0]
+        self.assertEqual(target.attrib.pop("opacity"), "0.75")
+        self.assertEqual(ET.tostring(first, method="c14n"), ET.tostring(second, method="c14n"))
+        edit = self.recipe("revision.json")
+        edit["changes"][0]["before"] = "invalid"
+        self.save("wrong.json", edit)
+        self.run_command("figure.py", "edit", "wrong.json", ".", "v3", success=False)
+        self.assertFalse((self.root/"v3").exists())
+
+    def test_exports_and_result(self):
+        self.build()
+        self.run_command("export.py", "v1/figure.svg", "print")
+        check = self.recipe("print/export-check.json")
+        self.assertEqual(check["status"], "rendered")
+        self.assertAlmostEqual(check["page_pt"][0]*25.4/72, 170, places=1)
+        self.assertTrue((self.root/"print/figure.pdf").read_bytes().startswith(b"%PDF-"))
+        with Image.open(self.root/"print/figure.png") as image:
+            self.assertLessEqual(abs(image.width - 170*300/25.4), 1)
+            self.assertAlmostEqual(image.info["dpi"][0], 300, delta=.1)
+        self.save("case.json", {"case_id": "demo-optical-bench", "output_contract": ["source", "status"]})
+        self.save("result.json", {"case_id": "demo-optical-bench","status":"example","source":"v1/figure.svg"})
+        self.run_command("check_result.py", "case.json", "result.json", "v1/figure.svg", "print/figure.pdf")
+        self.run_command("check_result.py", "case.json", "result.json", "print/missing.pdf", success=False)
+        self.save("result.json", {"case_id":"demo-optical-bench", "status":"example"})
+        self.run_command("check_result.py", "case.json", "result.json", "v1/figure.svg", success=False)
+
+    def test_three_relation_endings(self):
+        spec = self.recipe("bench.json")
+        for kind in ("flow", "inhibit", "associate"):
+            spec["edges"][0]["kind"] = kind
+            self.save("bench.json", spec)
+            self.build(kind)
+            edge = ET.parse(str(self.root/kind/"figure.svg")).xpath("//*[@id='beam']")[0]
+            names = [ET.QName(child).localname for child in edge]
+            self.assertEqual("polygon" in names, kind == "flow")
+            self.assertEqual("line" in names, kind == "inhibit")
+
+    def test_quantity_matches_only_cited_condition_and_unit(self):
+        (self.root/"values.txt").write_text("Lamp A: 520 nm\nLamp B: 999 nm\n", encoding="utf-8")
+        spec = self.recipe("bench.json")
+        spec["sources"]["A"] = {"file":"values.txt", "lines":[1,1]}
+        spec["sources"]["B"] = {"file":"values.txt", "lines":[2,2]}
+        lamp = spec["nodes"][0]
+        lamp["refs"].append("A")
+        for label, ok, version in [("520 nm", True, "valid"), ("999 nm", False, "wrong-row"),
+                                   ("520 µm", False, "wrong-unit"), ("−520 nm", False, "wrong-sign")]:
+            lamp["lines"] = [label]
+            self.save("bench.json", spec)
+            self.build(version, success=ok)
+        checks = self.recipe("valid/provenance.json")["quantity_checks"]
+        self.assertEqual(checks[0]["refs"], ["A"])
+        self.assertEqual(checks[0]["status"], "matched")
+
+    def test_table_header_and_edited_text(self):
+        (self.root/"values.csv").write_text("key,value (nm)\nA,520\n", encoding="utf-8")
+        self.build()
+        edit = self.recipe("revision.json")
+        edit["sources"]["reading"] = {"file":"values.csv", "select":["key","A"]}
+        edit["changes"] = [{"id":"lamp.text.1","field":"#text","before":"Lamp","after":"Lamp 520 nm",
+                            "refs":["reading"]}]
+        self.save("edit.json", edit)
+        self.run_command("figure.py", "edit", "edit.json", ".", "good")
+        edit["changes"][0]["after"] = "Lamp 520 ms"
+        self.save("edit.json", edit)
+        self.run_command("figure.py", "edit", "edit.json", ".", "bad", success=False)
+
+    def test_equivalent_units_and_compound_dimensions(self):
+        spec = self.recipe("bench.json")
+        (self.root/"measure.txt").write_text("520 nm; 2 × 10⁻³ mg mL⁻¹; 1,200 Hz", encoding="utf-8")
+        spec["sources"]["reading"] = {"file":"measure.txt","lines":[1,1]}
+        lamp = spec["nodes"][0]
+        lamp["refs"].append("reading")
+        for i,(label, ok) in enumerate([("0.52 µm", True), ("0.002 mg mL⁻¹", True),
+                                        ("0.002 mg s⁻¹", False), ("200 Hz", False)]):
+            lamp["lines"] = [label]
+            self.save("bench.json", spec)
+            self.build(f"reading-{i}", success=ok)
+        record = self.recipe("reading-0/provenance.json")["quantity_checks"][0]
+        self.assertEqual((record["status"], record["cited"]), ("equivalent", "520 nm"))
+
+    def test_pdf_quote_is_located_on_named_page(self):
+        self.build()
+        self.run_command("export.py", "v1/figure.svg", "print")
+        spec = self.recipe("bench.json")
+        source = {"file":"print/figure.pdf","page":1,"quote":"illuminates"}
+        spec["sources"]["paper"] = source
+        spec["edges"][0]["refs"] = ["paper"]
+        self.save("bench.json", spec)
+        self.build("pdf-pass")
+        source["page"] = 2
+        self.save("bench.json", spec)
+        self.build("pdf-fail", success=False)
+
+    def test_fitted_lines_remain_editable_and_pass_render_audit(self):
+        spec = self.recipe("bench.json")
+        text = "Broad spectrum reference illumination lamp"
+        spec["nodes"][0]["lines"] = [text]
+        self.save("bench.json", spec)
+        self.build()
+        xml = ET.parse(str(self.root/"v1/figure.svg"))
+        lines = xml.xpath("//*[@id='lamp']/*[local-name()='text']")
+        self.assertGreater(len(lines), 1)
+        self.assertEqual(" ".join(el.text for el in lines), text)
+        self.run_command("export.py", "v1/figure.svg", "print")
+        check = self.recipe("print/export-check.json")["layout"]
+        self.assertEqual(check["issues"], [])
+        self.assertGreaterEqual(check["node_frames"], 3)
+
+    def test_render_flags_existing_svg_without_changing_it(self):
+        self.build()
+        svg = self.root/"v1/figure.svg"
+        doc = ET.parse(str(svg))
+        doc.xpath("//*[@id='lamp.text.1']")[0].text = "Broad spectrum reference illumination lamp"
+        doc.write(str(svg), encoding="utf-8")
+        self.run_command("export.py", svg, "broken", success=False)
+        report = self.recipe("broken/export-check.json")
+        self.assertEqual(report["status"], "needs_layout_fix")
+        issues = {i["kind"] for i in report["layout"]["issues"] if i["target"] == "lamp.text.1"}
+        self.assertIn("node_text_overflow", issues)
+        self.assertIn("edge_through_text", issues)
+        self.assertTrue((self.root/"broken/figure.png").is_file())
+
+    def test_overlapping_labels_on_generic_svg(self):
+        svg = '<svg xmlns="http://www.w3.org/2000/svg" width="100mm" height="50mm" viewBox="0 0 200 100">'
+        svg += '<text id="a" x="30" y="50">Source</text><text id="b" x="32" y="51">Readout</text></svg>'
+        (self.root/"arbitrary.svg").write_text(svg)
+        self.run_command("export.py", "arbitrary.svg", "overlap", success=False)
+        issues = self.recipe("overlap/export-check.json")["layout"]["issues"]
+        self.assertTrue(any(i["kind"] == "text_overlap" and {i["target"], i["other"]} == {"a","b"}
+                            for i in issues))
+
+    def test_external_schematic_evidence_coverage(self):
+        (self.root/"s.svg").write_text('<svg xmlns="http://www.w3.org/2000/svg"><g id="lamp">'
+                                        '<text>520 <tspan>nm</tspan></text></g></svg>')
+        (self.root/"value.txt").write_text("520 nm")
+        spec = dict(case_id="external", original="s.svg",sources={"s":{"file":"value.txt","lines":[1,1]}})
+        self.save("map.json", spec)
+        self.run_command("audit_svg.py","map.json",".","unchecked.json",success=False)
+        self.assertEqual(self.recipe("unchecked.json")["status"],"review")
+        spec["elements"] = {"lamp":["s"]}
+        self.save("map.json", spec)
+        self.run_command("audit_svg.py","map.json",".","pass.json")
+        (self.root/"value.txt").write_text("540 nm")
+        self.run_command("audit_svg.py","map.json",".","fail.json",success=False)
+        self.assertEqual(self.recipe("fail.json")["issues"][0]["target"],"lamp")
+
+
+if __name__ == "__main__":
+    unittest.main()

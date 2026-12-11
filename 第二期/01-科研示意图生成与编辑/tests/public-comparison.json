@@ -1,0 +1,237 @@
+{
+  "scope": "Local scripted checks on synthetic optical-bench data",
+  "compact": {
+    "headroom": 0,
+    "public_blobs": {
+      "fig_check.py": "8407fa9eb57b724d002a7a2b3a2f2212b286a137",
+      "fig_eye.py": "9b4bcc51203da3a7d0b0e041f7221e97ad5c99da",
+      "schematic_tool.py": "709cee5a9140fd4583399103331689aa08e91091"
+    },
+    "cases": [
+      {
+        "case": "clean",
+        "local_build": 0,
+        "local_message": "",
+        "local_export": "rendered",
+        "layout": {
+          "status": "checked",
+          "reader": "PyMuPDF",
+          "pdf_text_runs": 9,
+          "node_frames": 3,
+          "polyline_routes": 2,
+          "issues": []
+        },
+        "local_export_code": 0,
+        "xiasts_issues": [],
+        "alita_status": "pass",
+        "alita_issues": [],
+        "jiang_validate_ir_code": 0,
+        "jiang_output": "IR valid: 4 entities, 0 attributes, 3 relations",
+        "jiang_strict_render_code": 2,
+        "jiang_render_message": "ERROR: one or more exports/audits failed; see export_audit.json"
+      },
+      {
+        "case": "wrong_number",
+        "local_build": 1,
+        "local_message": "figure: lamp: '999 nm' unsupported by cited evidence ['L', 'measurement']",
+        "alita_status": "fail",
+        "alita_issues": [
+          {
+            "level": "fail",
+            "check": "number_not_in_materials",
+            "id": "lamp",
+            "number": "999",
+            "hint": "copy the exact value from the source, or set derived:{formula,inputs}"
+          }
+        ],
+        "jiang_validate_ir_code": 0,
+        "jiang_output": "IR valid: 4 entities, 0 attributes, 3 relations",
+        "jiang_strict_render_code": 2,
+        "jiang_render_message": "ERROR: one or more exports/audits failed; see export_audit.json"
+      },
+      {
+        "case": "wrong_unit",
+        "local_build": 1,
+        "local_message": "figure: lamp: '520 µm' unsupported by cited evidence ['L', 'measurement']",
+        "alita_status": "pass",
+        "alita_issues": [],
+        "jiang_validate_ir_code": 0,
+        "jiang_output": "IR valid: 4 entities, 0 attributes, 3 relations",
+        "jiang_strict_render_code": 2,
+        "jiang_render_message": "ERROR: one or more exports/audits failed; see export_audit.json"
+      },
+      {
+        "case": "wrong_condition",
+        "local_build": 1,
+        "local_message": "figure: lamp: '999 nm' unsupported by cited evidence ['L', 'measurement']",
+        "alita_status": "pass",
+        "alita_issues": [],
+        "jiang_validate_ir_code": 0,
+        "jiang_output": "IR valid: 4 entities, 0 attributes, 3 relations",
+        "jiang_strict_render_code": 2,
+        "jiang_render_message": "ERROR: one or more exports/audits failed; see export_audit.json"
+      },
+      {
+        "case": "valid_second_condition",
+        "local_build": 0,
+        "local_message": "",
+        "local_export": "rendered",
+        "layout": {
+          "status": "checked",
+          "reader": "PyMuPDF",
+          "pdf_text_runs": 9,
+          "node_frames": 3,
+          "polyline_routes": 2,
+          "issues": []
+        },
+        "local_export_code": 0,
+        "xiasts_issues": [],
+        "alita_status": "pass",
+        "alita_issues": [],
+        "jiang_validate_ir_code": 0,
+        "jiang_output": "IR valid: 4 entities, 0 attributes, 3 relations",
+        "jiang_strict_render_code": 2,
+        "jiang_render_message": "ERROR: one or more exports/audits failed; see export_audit.json"
+      },
+      {
+        "case": "long_label",
+        "local_build": 0,
+        "local_message": "",
+        "local_export": "rendered",
+        "layout": {
+          "status": "checked",
+          "reader": "PyMuPDF",
+          "pdf_text_runs": 11,
+          "node_frames": 3,
+          "polyline_routes": 2,
+          "issues": []
+        },
+        "local_export_code": 0,
+        "xiasts_issues": [],
+        "alita_status": "pass",
+        "alita_issues": [],
+        "jiang_validate_ir_code": 0,
+        "jiang_output": "IR valid: 4 entities, 0 attributes, 3 relations",
+        "jiang_strict_render_code": 2,
+        "jiang_render_message": "ERROR: one or more exports/audits failed; see export_audit.json"
+      }
+    ]
+  },
+  "extra_headroom": {
+    "headroom": 80,
+    "public_blobs": {
+      "fig_check.py": "8407fa9eb57b724d002a7a2b3a2f2212b286a137",
+      "fig_eye.py": "9b4bcc51203da3a7d0b0e041f7221e97ad5c99da",
+      "schematic_tool.py": "709cee5a9140fd4583399103331689aa08e91091"
+    },
+    "cases": [
+      {
+        "case": "clean",
+        "local_build": 0,
+        "local_message": "",
+        "local_export": "rendered",
+        "layout": {
+          "status": "checked",
+          "reader": "PyMuPDF",
+          "pdf_text_runs": 9,
+          "node_frames": 3,
+          "polyline_routes": 2,
+          "issues": []
+        },
+        "local_export_code": 0,
+        "xiasts_issues": [],
+        "alita_status": "pass",
+        "alita_issues": [],
+        "jiang_validate_ir_code": 0,
+        "jiang_output": "IR valid: 4 entities, 0 attributes, 3 relations",
+        "jiang_strict_render_code": 0,
+        "jiang_render_message": ""
+      },
+      {
+        "case": "wrong_number",
+        "local_build": 1,
+        "local_message": "figure: lamp: '999 nm' unsupported by cited evidence ['L', 'measurement']",
+        "alita_status": "fail",
+        "alita_issues": [
+          {
+            "level": "fail",
+            "check": "number_not_in_materials",
+            "id": "lamp",
+            "number": "999",
+            "hint": "copy the exact value from the source, or set derived:{formula,inputs}"
+          }
+        ],
+        "jiang_validate_ir_code": 0,
+        "jiang_output": "IR valid: 4 entities, 0 attributes, 3 relations",
+        "jiang_strict_render_code": 0,
+        "jiang_render_message": ""
+      },
+      {
+        "case": "wrong_unit",
+        "local_build": 1,
+        "local_message": "figure: lamp: '520 µm' unsupported by cited evidence ['L', 'measurement']",
+        "alita_status": "pass",
+        "alita_issues": [],
+        "jiang_validate_ir_code": 0,
+        "jiang_output": "IR valid: 4 entities, 0 attributes, 3 relations",
+        "jiang_strict_render_code": 0,
+        "jiang_render_message": ""
+      },
+      {
+        "case": "wrong_condition",
+        "local_build": 1,
+        "local_message": "figure: lamp: '999 nm' unsupported by cited evidence ['L', 'measurement']",
+        "alita_status": "pass",
+        "alita_issues": [],
+        "jiang_validate_ir_code": 0,
+        "jiang_output": "IR valid: 4 entities, 0 attributes, 3 relations",
+        "jiang_strict_render_code": 0,
+        "jiang_render_message": ""
+      },
+      {
+        "case": "valid_second_condition",
+        "local_build": 0,
+        "local_message": "",
+        "local_export": "rendered",
+        "layout": {
+          "status": "checked",
+          "reader": "PyMuPDF",
+          "pdf_text_runs": 9,
+          "node_frames": 3,
+          "polyline_routes": 2,
+          "issues": []
+        },
+        "local_export_code": 0,
+        "xiasts_issues": [],
+        "alita_status": "pass",
+        "alita_issues": [],
+        "jiang_validate_ir_code": 0,
+        "jiang_output": "IR valid: 4 entities, 0 attributes, 3 relations",
+        "jiang_strict_render_code": 0,
+        "jiang_render_message": ""
+      },
+      {
+        "case": "long_label",
+        "local_build": 0,
+        "local_message": "",
+        "local_export": "rendered",
+        "layout": {
+          "status": "checked",
+          "reader": "PyMuPDF",
+          "pdf_text_runs": 11,
+          "node_frames": 3,
+          "polyline_routes": 2,
+          "issues": []
+        },
+        "local_export_code": 0,
+        "xiasts_issues": [],
+        "alita_status": "pass",
+        "alita_issues": [],
+        "jiang_validate_ir_code": 0,
+        "jiang_output": "IR valid: 4 entities, 0 attributes, 3 relations",
+        "jiang_strict_render_code": 2,
+        "jiang_render_message": "ERROR: one or more exports/audits failed; see export_audit.json"
+      }
+    ]
+  }
+}
