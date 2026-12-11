@@ -1,0 +1,20 @@
+{
+  "case_id": "public-phyb-figure-8",
+  "title": "PhyB-GFP redistribution under continuous red light",
+  "sources": [
+    {"id":"dark","file":"source.pdf","page":6,"locator":"Yamaguchi et al. (1999), p. 442, Figs. 7i and 8a-b and Results. Arabidopsis PBG-5 seedlings.","quote":"nuclear fluorescence was not clear at time 0"},
+    {"id":"light","file":"source.pdf","page":6,"locator":"p. 442, Fig. 8c-f and Results, hypocotyl cells, 2 h vs 4 h.","quote":"After 4 h in red light, many small speckles were observed"}
+  ],
+  "lanes":[
+    {"id":"cyto","label":"Cytoplasm","kind":"compartment","evidence":["dark"]},
+    {"id":"nuc","label":"Nucleus","kind":"compartment","evidence":["light"]}
+  ],
+  "nodes":[
+    {"id":"p0","label":"phyB-GFP","kind":"fusion protein","lane":"cyto","column":0,"value":"Dark-grown seedlings","evidence":["dark"]},
+    {"id":"p4","label":"phyB-GFP","kind":"fusion protein","lane":"nuc","column":1,"value":"4 h · nuclear speckles","evidence":["light"]}
+  ],
+  "edges":[
+    {"id":"import","from":"p0","to":"p4","kind":"transport","from_lane":"cyto","to_lane":"nuc","label":"Nuclear accumulation","evidence":["dark","light"]}
+  ],
+  "uncertainty":["Measurements are fluorescence observations in PBG-5 hypocotyl cells. The import machinery and absolute molecular abundance were not measured by this figure."]
+}
