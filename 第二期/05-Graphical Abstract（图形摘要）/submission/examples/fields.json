@@ -1,0 +1,12 @@
+{
+  "status": "@run.status",
+  "main_result": "@run.svg",
+  "exports": {
+    "pdf": "@run.pdf",
+    "png": "@run.png",
+    "checks": "@run.export_check"
+  },
+  "sources": "@run.provenance",
+  "uncertainty": "@run.uncertainty",
+  "issues": "@run.errors"
+}

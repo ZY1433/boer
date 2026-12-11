@@ -1,0 +1,14 @@
+{
+  "status": "completed",
+  "main_result": "v1/master/figure.svg",
+  "exports": {
+    "pdf": "v1/print/figure.pdf",
+    "png": "v1/print/figure.png",
+    "checks": "v1/print/export-check.json"
+  },
+  "sources": "v1/master/provenance.json",
+  "uncertainty": [],
+  "issues": [],
+  "case_id": "demo-optics",
+  "review": "Synthetic demonstration. Checked both counts against inspection.csv, the scope against notes.txt, and the four roles, labels and comparative lengths on the rendered page. Single-page PDF uses embedded Helvetica; PNG is 2126 × 1182 at 300 DPI."
+}

@@ -1,0 +1,22 @@
+{
+  "case_id": "demo-optics",
+  "status": "partial",
+  "svg": "v1/master/figure.svg",
+  "pdf": "v1/print/figure.pdf",
+  "png": "v1/print/figure.png",
+  "provenance": "v1/master/provenance.json",
+  "export_check": "v1/print/export-check.json",
+  "recipe": "v1/master/recipe.json",
+  "artifacts": [
+    "v1/master/figure.svg",
+    "v1/master/provenance.json",
+    "v1/master/recipe.json",
+    "v1/print/figure.pdf",
+    "v1/print/figure.png",
+    "v1/print/export-check.json"
+  ],
+  "errors": [],
+  "uncertainty": [
+    "Scientific interpretation and final appearance require review against the work order."
+  ]
+}

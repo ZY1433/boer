@@ -1,0 +1,45 @@
+{
+  "svg_sha256": "ef40c7d1a9eb4fb313b75f3dfc09db9f94caf21df2d2ac512c448caa28d5975d",
+  "dpi": 300,
+  "attempts": [],
+  "status": "rendered",
+  "layout": {
+    "status": "checked",
+    "reader": "PyMuPDF",
+    "pdf_text_runs": 20,
+    "node_frames": 0,
+    "polyline_routes": 0,
+    "issues": []
+  },
+  "backend": "pymupdf",
+  "page_pt": [
+    510.2362365722656,
+    283.4645690917969
+  ],
+  "fonts": [
+    {
+      "name": "Helvetica-Bold",
+      "type": "Type0",
+      "embedded": true
+    },
+    {
+      "name": "Helvetica",
+      "type": "Type0",
+      "embedded": true
+    }
+  ],
+  "png_px": [
+    2126,
+    1182
+  ],
+  "png_mode": "RGB",
+  "expected_svg_page_pt": [
+    510.236220472441,
+    283.46456692913387
+  ],
+  "svg_font_requests": [
+    "Helvetica"
+  ],
+  "pdf_sha256": "efc3a40e052b0658beb95e0d41deecbcb9709309c8735304e7f3dfa4118b1118",
+  "png_sha256": "922fe09a4daac127d7482b76679bbd5cfe1211051588f4cca3e24b6d6ce03910"
+}

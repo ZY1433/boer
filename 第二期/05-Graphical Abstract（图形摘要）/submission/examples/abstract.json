@@ -1,0 +1,110 @@
+{
+  "case_id": "demo-optics",
+  "size_mm": [
+    180,
+    100
+  ],
+  "language": "en",
+  "font": "Helvetica",
+  "sources": {
+    "question": {
+      "file": "notes.txt",
+      "lines": [
+        1,
+        1
+      ]
+    },
+    "rule": {
+      "file": "notes.txt",
+      "lines": [
+        2,
+        2
+      ]
+    },
+    "blind": {
+      "file": "notes.txt",
+      "lines": [
+        5,
+        5
+      ]
+    },
+    "count": {
+      "file": "notes.txt",
+      "lines": [
+        3,
+        3
+      ]
+    },
+    "scope": {
+      "file": "notes.txt",
+      "lines": [
+        4,
+        4
+      ]
+    },
+    "gloss": {
+      "file": "inspection.csv",
+      "select": [
+        "group",
+        "Gloss"
+      ]
+    },
+    "matte": {
+      "file": "inspection.csv",
+      "select": [
+        "group",
+        "Matte"
+      ]
+    }
+  },
+  "question": {
+    "text": "Which coating finish had the higher inspection pass rate?",
+    "refs": [
+      "question"
+    ]
+  },
+  "method": [
+    {
+      "text": "Inspect panels under fixed illumination.",
+      "refs": [
+        "rule"
+      ]
+    },
+    {
+      "text": "Keep the coating label hidden from the observer.",
+      "refs": [
+        "blind"
+      ]
+    },
+    {
+      "text": "Count passes and inspected panels by finish.",
+      "refs": [
+        "count"
+      ]
+    }
+  ],
+  "result": {
+    "chart": {
+      "kind": "fraction",
+      "rows": [
+        "gloss",
+        "matte"
+      ],
+      "columns": {
+        "label": "group",
+        "numerator": "passed",
+        "denominator": "inspected",
+        "measure": "measure",
+        "condition": "condition"
+      }
+    }
+  },
+  "conclusion": {
+    "compare": "two_groups",
+    "scope": {
+      "text": "This comparison applies to the inspected batch under fixed illumination.",
+      "refs": ["scope"]
+    }
+  },
+  "uncertainty": []
+}

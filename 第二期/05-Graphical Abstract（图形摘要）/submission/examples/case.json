@@ -1,0 +1,11 @@
+{
+  "case_id": "demo-optics",
+  "output_contract": [
+    "status",
+    "main_result",
+    "exports",
+    "sources",
+    "uncertainty",
+    "issues"
+  ]
+}

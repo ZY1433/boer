@@ -1,0 +1,45 @@
+{
+  "public_sha256": "5efaf238d01d059d52378cf5696a39dda18c1ac65b6bc5bd2723c0300af318c0",
+  "scenarios": [
+    {
+      "scenario": "original",
+      "matte_source_counts": [
+        24,
+        30
+      ],
+      "public_pdf_text": "Coating finish and inspection pass rate Research question Which finish had the higher pass rate? Approach Inspect under fixed illumination with the finish label hidden. Key result Compare the share passing inspection. Inspection pass rate (%) Gloss (18/30) 60.0 Matte (24/30) 80.0 Interpretation This comparison applies to the inspected batch.",
+      "local_pdf_text": "RESEARCH QUESTION Which coating finish had the higher inspection pass rate? APPROACH Inspect panels under fixed illumination. Keep the coating label hidden from the observer. Count passes and inspected panels by finish. KEY RESULT Inspection pass rate · Fixed illumination Gloss 60.0% (18/30) Matte 80.0% (24/30) INTERPRETATION Inspection pass rate was higher for Matte than for Gloss. This comparison applies to the inspected batch under fixed illumination.",
+      "local_error": null
+    },
+    {
+      "scenario": "source-revised",
+      "matte_source_counts": [
+        24,
+        60
+      ],
+      "public_pdf_text": "Coating finish and inspection pass rate Research question Which finish had the higher pass rate? Approach Inspect under fixed illumination with the finish label hidden. Key result Compare the share passing inspection. Inspection pass rate (%) Gloss (18/30) 60.0 Matte (24/30) 80.0 Interpretation This comparison applies to the inspected batch.",
+      "local_pdf_text": "RESEARCH QUESTION Which coating finish had the higher inspection pass rate? APPROACH Inspect panels under fixed illumination. Keep the coating label hidden from the observer. Count passes and inspected panels by finish. KEY RESULT Inspection pass rate · Fixed illumination Gloss 60.0% (18/30) Matte 40.0% (24/60) INTERPRETATION Inspection pass rate was higher for Gloss than for Matte. This comparison applies to the inspected batch under fixed illumination.",
+      "local_error": null
+    },
+    {
+      "scenario": "manually-resynced",
+      "matte_source_counts": [
+        24,
+        60
+      ],
+      "public_pdf_text": "Coating finish and inspection pass rate Research question Which finish had the higher pass rate? Approach Inspect under fixed illumination with the finish label hidden. Key result Compare the share passing inspection. Inspection pass rate (%) Gloss (18/30) 60.0 Matte (24/60) 40.0 Interpretation This comparison applies to the inspected batch.",
+      "local_pdf_text": "RESEARCH QUESTION Which coating finish had the higher inspection pass rate? APPROACH Inspect panels under fixed illumination. Keep the coating label hidden from the observer. Count passes and inspected panels by finish. KEY RESULT Inspection pass rate · Fixed illumination Gloss 60.0% (18/30) Matte 40.0% (24/60) INTERPRETATION Inspection pass rate was higher for Gloss than for Matte. This comparison applies to the inspected batch under fixed illumination.",
+      "local_error": null
+    },
+    {
+      "scenario": "invalid-denominator",
+      "matte_source_counts": [
+        24,
+        0
+      ],
+      "public_pdf_text": "Coating finish and inspection pass rate Research question Which finish had the higher pass rate? Approach Inspect under fixed illumination with the finish label hidden. Key result Compare the share passing inspection. Inspection pass rate (%) Gloss (18/30) 60.0 Matte (24/30) 80.0 Interpretation This comparison applies to the inspected batch.",
+      "local_pdf_text": null,
+      "local_error": "delivery: graphical abstract: matte: count fraction requires integer 0 <= numerator <= positive denominator"
+    }
+  ]
+}

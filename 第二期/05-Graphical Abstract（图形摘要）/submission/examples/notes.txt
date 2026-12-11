@@ -1,0 +1,7 @@
+Synthetic optical inspection demonstration. Do coatings differ in the share of panels passing visual inspection?
+Under fixed illumination, inspect each coated panel against the same acceptance rule.
+Record pass and inspected counts separately for each coating.
+The comparison applies to this inspection batch and lighting condition only.
+An observer scored each panel without seeing the coating label.
+The two surface finishes were associated with different pass rates in this batch.
+Use teal instead of the original dark green for the first bar.

@@ -1,0 +1,206 @@
+{
+  "case_id": "demo-optics",
+  "sources": {
+    "question": {
+      "file": "notes.txt",
+      "lines": [
+        1,
+        1
+      ],
+      "sha256": "31949c1674688331be04dc9f4af0cac383d2c7d0fcd30028f85bf19ea394c191",
+      "excerpt": "Synthetic optical inspection demonstration. Do coatings differ in the share of panels passing visual inspection?",
+      "check": "lines located"
+    },
+    "rule": {
+      "file": "notes.txt",
+      "lines": [
+        2,
+        2
+      ],
+      "sha256": "31949c1674688331be04dc9f4af0cac383d2c7d0fcd30028f85bf19ea394c191",
+      "excerpt": "Under fixed illumination, inspect each coated panel against the same acceptance rule.",
+      "check": "lines located"
+    },
+    "blind": {
+      "file": "notes.txt",
+      "lines": [
+        5,
+        5
+      ],
+      "sha256": "31949c1674688331be04dc9f4af0cac383d2c7d0fcd30028f85bf19ea394c191",
+      "excerpt": "An observer scored each panel without seeing the coating label.",
+      "check": "lines located"
+    },
+    "count": {
+      "file": "notes.txt",
+      "lines": [
+        3,
+        3
+      ],
+      "sha256": "31949c1674688331be04dc9f4af0cac383d2c7d0fcd30028f85bf19ea394c191",
+      "excerpt": "Record pass and inspected counts separately for each coating.",
+      "check": "lines located"
+    },
+    "scope": {
+      "file": "notes.txt",
+      "lines": [
+        4,
+        4
+      ],
+      "sha256": "31949c1674688331be04dc9f4af0cac383d2c7d0fcd30028f85bf19ea394c191",
+      "excerpt": "The comparison applies to this inspection batch and lighting condition only.",
+      "check": "lines located"
+    },
+    "gloss": {
+      "file": "inspection.csv",
+      "select": [
+        "group",
+        "Gloss"
+      ],
+      "sha256": "30553353293555f1e215dfca1ad1e8dbfe7307e7af5cd433ce7dacfcb7dcb52b",
+      "line_end": 2,
+      "row": {
+        "group": "Gloss",
+        "passed": "18",
+        "inspected": "30",
+        "measure": "Inspection pass rate",
+        "condition": "Fixed illumination"
+      },
+      "check": "row matched"
+    },
+    "matte": {
+      "file": "inspection.csv",
+      "select": [
+        "group",
+        "Matte"
+      ],
+      "sha256": "30553353293555f1e215dfca1ad1e8dbfe7307e7af5cd433ce7dacfcb7dcb52b",
+      "line_end": 3,
+      "row": {
+        "group": "Matte",
+        "passed": "24",
+        "inspected": "30",
+        "measure": "Inspection pass rate",
+        "condition": "Fixed illumination"
+      },
+      "check": "row matched"
+    }
+  },
+  "elements": {
+    "question": {
+      "refs": [
+        "question"
+      ],
+      "text": "Which coating finish had the higher inspection pass rate?"
+    },
+    "conclusion": {
+      "refs": [
+        "gloss",
+        "matte",
+        "scope"
+      ],
+      "text": "Inspection pass rate was higher for Matte than for Gloss. This comparison applies to the inspected batch under fixed illumination."
+    },
+    "method-1": {
+      "refs": [
+        "rule"
+      ],
+      "text": "Inspect panels under fixed illumination."
+    },
+    "method-2": {
+      "refs": [
+        "blind"
+      ],
+      "text": "Keep the coating label hidden from the observer."
+    },
+    "method-3": {
+      "refs": [
+        "count"
+      ],
+      "text": "Count passes and inspected panels by finish."
+    },
+    "comparison-context": {
+      "refs": [
+        "gloss",
+        "matte"
+      ],
+      "columns": {
+        "label": "group",
+        "numerator": "passed",
+        "denominator": "inspected",
+        "measure": "measure",
+        "condition": "condition"
+      }
+    },
+    "result-row-1": {
+      "refs": [
+        "gloss"
+      ],
+      "cells": {
+        "denominator": "30",
+        "numerator": "18",
+        "label": "Gloss",
+        "measure": "Inspection pass rate",
+        "condition": "Fixed illumination",
+        "unit": "%"
+      },
+      "columns": {
+        "label": "group",
+        "numerator": "passed",
+        "denominator": "inspected",
+        "measure": "measure",
+        "condition": "condition"
+      },
+      "numeric_value": "60",
+      "displayed": "60.0% (18/30)",
+      "zero_x": 445.0,
+      "end_x": 639.928
+    },
+    "result-row-2": {
+      "refs": [
+        "matte"
+      ],
+      "cells": {
+        "denominator": "30",
+        "numerator": "24",
+        "label": "Matte",
+        "measure": "Inspection pass rate",
+        "condition": "Fixed illumination",
+        "unit": "%"
+      },
+      "columns": {
+        "label": "group",
+        "numerator": "passed",
+        "denominator": "inspected",
+        "measure": "measure",
+        "condition": "condition"
+      },
+      "numeric_value": "80",
+      "displayed": "80.0% (24/30)",
+      "zero_x": 445.0,
+      "end_x": 704.904
+    }
+  },
+  "scale": {
+    "domain": [
+      "0",
+      "100"
+    ],
+    "range_svg": [
+      445,
+      769.88
+    ],
+    "zero_x": 445.0,
+    "unit": "%",
+    "formula": "100 * numerator / denominator"
+  },
+  "svg_sha256": "ef40c7d1a9eb4fb313b75f3dfc09db9f94caf21df2d2ac512c448caa28d5975d",
+  "quantity_checks": [],
+  "uncertainty": [],
+  "reading_order": [
+    "question",
+    "method",
+    "result",
+    "conclusion"
+  ]
+}

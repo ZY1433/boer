@@ -1,0 +1,120 @@
+{
+  "public_release": "e4fc71bbfcdc9ce83a5121186a0edfa8cbed75a2",
+  "restored_release": "01ca26c91c289fb1e71281f651a8791816778b89",
+  "local_after_viewport_fix": "d9a6532",
+  "local_final": "5efab33",
+  "restored_and_v8_identical_decisions": true,
+  "cases": {
+    "control": {
+      "local_before_accept": true,
+      "should_accept": true,
+      "public_accept": true,
+      "local_accept": true,
+      "public_message": "PASS: layered one-page SVG structure and supplied preview containers; visual/scientific review still required",
+      "local_audit_code": 0,
+      "export_status": "rendered",
+      "render_issues": []
+    },
+    "restyle": {
+      "local_before_accept": true,
+      "should_accept": true,
+      "public_accept": true,
+      "local_accept": true,
+      "public_message": "PASS: layered one-page SVG structure and supplied preview containers; visual/scientific review still required",
+      "local_audit_code": 0,
+      "export_status": "rendered",
+      "render_issues": []
+    },
+    "half-signal": {
+      "local_before_accept": true,
+      "should_accept": true,
+      "public_accept": true,
+      "local_accept": true,
+      "public_message": "PASS: layered one-page SVG structure and supplied preview containers; visual/scientific review still required",
+      "local_audit_code": 0,
+      "export_status": "rendered",
+      "render_issues": []
+    },
+    "original": {
+      "local_before_accept": false,
+      "should_accept": false,
+      "public_accept": true,
+      "local_accept": false,
+      "public_message": "PASS: layered one-page SVG structure and supplied preview containers; visual/scientific review still required",
+      "local_audit_code": 0,
+      "export_status": "needs_layout_fix",
+      "render_issues": [
+        {
+          "kind": "page_overflow",
+          "target": "layer-legend",
+          "bbox_pt": [
+            633.0,
+            436.53,
+            902.61,
+            447.03
+          ]
+        }
+      ]
+    },
+    "duplicate-id": {
+      "local_before_accept": true,
+      "should_accept": false,
+      "public_accept": false,
+      "local_accept": false,
+      "public_message": "ERROR: duplicate SVG IDs: syn-desc\nFAIL: 1 export/source error(s)",
+      "local_audit_code": 1,
+      "export_status": "failed",
+      "render_issues": []
+    },
+    "missing-arrowhead": {
+      "local_before_accept": true,
+      "should_accept": false,
+      "public_accept": true,
+      "local_accept": false,
+      "public_message": "PASS: layered one-page SVG structure and supplied preview containers; visual/scientific review still required",
+      "local_audit_code": 1,
+      "export_status": "failed",
+      "render_issues": []
+    },
+    "missing-result": {
+      "local_before_accept": false,
+      "should_accept": false,
+      "public_accept": false,
+      "local_accept": false,
+      "public_message": "ERROR: IR element lacks SVG group: visual-V_RESULT\nFAIL: 1 export/source error(s)",
+      "local_audit_code": 1,
+      "export_status": "rendered",
+      "render_issues": []
+    },
+    "incorrect-number": {
+      "local_before_accept": false,
+      "should_accept": false,
+      "public_accept": true,
+      "local_accept": false,
+      "public_message": "PASS: layered one-page SVG structure and supplied preview containers; visual/scientific review still required",
+      "local_audit_code": 1,
+      "export_status": "rendered",
+      "render_issues": []
+    },
+    "incorrect-bar-length": {
+      "local_before_accept": true,
+      "should_accept": false,
+      "public_accept": true,
+      "local_accept": false,
+      "public_message": "PASS: layered one-page SVG structure and supplied preview containers; visual/scientific review still required",
+      "local_audit_code": 1,
+      "export_status": "rendered",
+      "render_issues": []
+    },
+    "bar-off-origin": {
+      "local_before_accept": true,
+      "should_accept": false,
+      "public_accept": true,
+      "local_accept": false,
+      "public_message": "PASS: layered one-page SVG structure and supplied preview containers; visual/scientific review still required",
+      "local_audit_code": 1,
+      "export_status": "rendered",
+      "render_issues": []
+    }
+  }
+}
