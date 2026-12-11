@@ -2,6 +2,7 @@
 import csv
 import hashlib
 import json
+import re
 import shutil
 import subprocess
 from pathlib import Path
@@ -37,6 +38,24 @@ def resolve_sources(spec, root):
             hashes[path] = digest(path)
         entry = {k: item[k] for k in ("file", "lines", "select", "locator", "page", "quote") if k in item}
         entry["sha256"] = hashes[path]
+        if "page" in item and path.suffix.lower() == ".pdf":
+            page = item["page"]
+            if type(page) is not int or page < 1:
+                raise ValueError(f"{key}: PDF page numbers start at 1")
+            try:
+                import fitz
+            except ImportError:
+                info = subprocess.check_output(["pdfinfo", str(path)], timeout=40)
+                match = re.search(rb"^Pages:\s+(\d+)", info, re.M)
+                if not match:
+                    raise ValueError(f"{key}: cannot determine PDF page count")
+                count = int(match[1])
+            else:
+                with fitz.open(path) as pdf:
+                    count = len(pdf)
+            if page > count:
+                raise ValueError(f"{key}: PDF page {page} outside 1..{count}")
+            entry["page_count"] = count
         if "select" in item:
             field, value = item["select"]
             with path.open(encoding="utf-8-sig", newline="") as stream:
@@ -80,7 +99,14 @@ def resolve_sources(spec, root):
         else:
             if not item.get("locator"):
                 raise ValueError(f"{key}: add a page/panel/region or a row selector")
-            entry["check"] = "file hashed; locator requires visual review"
+            review = item.get("visual_review")
+            if review is not None:
+                if (not isinstance(review, dict) or review.get("sha256") != entry["sha256"]
+                        or not isinstance(review.get("observation"), str) or not review["observation"].strip()):
+                    raise ValueError(f"{key}: visual review needs the current file hash and an observation")
+                entry.update(visual_review=review, check="visual observation recorded")
+            else:
+                entry.update(needs_visual_review=True, check="file hashed; locator requires visual review")
         evidence[key] = entry
     return evidence
 

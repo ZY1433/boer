@@ -1,0 +1,209 @@
+{
+  "case_id": "paper-cross-attention",
+  "mode": "build",
+  "sources": {
+    "overview": {
+      "file": "paper.pdf",
+      "locator": "Figure 1, decoder stack and encoder output",
+      "page": 3,
+      "sha256": "bdfaa68d8984f0dc02beaca527b76f207d99b666d31d1da728ee0728182df697",
+      "check": "file hashed; locator requires visual review"
+    },
+    "q": {
+      "file": "paper.pdf",
+      "page": 5,
+      "quote": "the queries come from the previous decoder layer",
+      "sha256": "bdfaa68d8984f0dc02beaca527b76f207d99b666d31d1da728ee0728182df697",
+      "excerpt": "the queries come from the previous decoder layer",
+      "check": "PDF page quotation matched"
+    },
+    "kv": {
+      "file": "paper.pdf",
+      "page": 5,
+      "quote": "memory keys and values come from the output of the encoder",
+      "sha256": "bdfaa68d8984f0dc02beaca527b76f207d99b666d31d1da728ee0728182df697",
+      "excerpt": "memory keys and values come from the output of the encoder",
+      "check": "PDF page quotation matched"
+    }
+  },
+  "record": {
+    "figure-caption": {
+      "text": "Only the two input streams to decoder cross-attention are shown.",
+      "refs": [
+        "overview",
+        "q",
+        "kv"
+      ],
+      "id": "figure-caption"
+    },
+    "dec": {
+      "id": "dec",
+      "lines": [
+        "Decoder state"
+      ],
+      "refs": [
+        "q"
+      ],
+      "box": [
+        24,
+        64.0,
+        172,
+        68
+      ],
+      "resolved_lines": [
+        "Decoder state"
+      ]
+    },
+    "enc": {
+      "id": "enc",
+      "lines": [
+        "Encoder output"
+      ],
+      "refs": [
+        "kv"
+      ],
+      "box": [
+        24,
+        196.0,
+        172,
+        68
+      ],
+      "resolved_lines": [
+        "Encoder output"
+      ]
+    },
+    "cross": {
+      "id": "cross",
+      "lines": [
+        "Cross-attention"
+      ],
+      "refs": [
+        "overview",
+        "q",
+        "kv"
+      ],
+      "box": [
+        346,
+        130.0,
+        172,
+        68
+      ],
+      "resolved_lines": [
+        "Cross-attention"
+      ]
+    },
+    "query": {
+      "id": "query",
+      "from": "dec",
+      "to": "cross",
+      "kind": "flow",
+      "label": "queries (Q)",
+      "refs": [
+        "q"
+      ],
+      "evidence_terms": {
+        "ref": "q",
+        "from": [
+          "decoder"
+        ],
+        "label": [
+          "queries"
+        ]
+      },
+      "ports": [
+        [
+          196,
+          98.0
+        ],
+        [
+          346,
+          152.66666666666666
+        ]
+      ],
+      "via": [
+        [
+          212,
+          98.0
+        ],
+        [
+          330,
+          152.66666666666666
+        ]
+      ],
+      "label_xy": [
+        271.0,
+        95.92994350282486
+      ],
+      "term_check": {
+        "ref": "q",
+        "matched_fields": {
+          "from": [
+            "decoder"
+          ],
+          "label": [
+            "queries"
+          ]
+        }
+      }
+    },
+    "memory": {
+      "id": "memory",
+      "from": "enc",
+      "to": "cross",
+      "kind": "flow",
+      "label": "keys / values (K, V)",
+      "refs": [
+        "kv"
+      ],
+      "evidence_terms": {
+        "ref": "kv",
+        "from": [
+          "encoder"
+        ],
+        "label": [
+          "keys",
+          "values"
+        ]
+      },
+      "ports": [
+        [
+          196,
+          230.0
+        ],
+        [
+          346,
+          175.33333333333334
+        ]
+      ],
+      "via": [
+        [
+          212,
+          230.0
+        ],
+        [
+          330,
+          175.33333333333334
+        ]
+      ],
+      "label_xy": [
+        271.0,
+        262.5819209039548
+      ],
+      "term_check": {
+        "ref": "kv",
+        "matched_fields": {
+          "from": [
+            "encoder"
+          ],
+          "label": [
+            "keys",
+            "values"
+          ]
+        }
+      }
+    }
+  },
+  "svg_sha256": "a71e32b9be6a2d2699698445a737f95ba6f98eba24197f0ad632d3d7bd00b8e5",
+  "quantity_checks": [],
+  "uncertainty": []
+}

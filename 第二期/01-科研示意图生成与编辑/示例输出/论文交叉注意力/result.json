@@ -1,0 +1,11 @@
+{
+  "figure": {
+    "svg": "figure.svg",
+    "pdf": "figure.pdf",
+    "png": "figure.png",
+    "provenance": "provenance.json"
+  },
+  "explanation": "The decoder supplies queries. The encoder output supplies the memory keys and values.",
+  "status": "complete",
+  "case_id": "paper-cross-attention"
+}

@@ -5,6 +5,8 @@ description: 从论文、数据表、草图或已有矢量图生成和局部编�
 
 ## 先确定这次要画什么
 
+从实际工单开始。运行 `python scripts/read_case.py /input/case.json --find "Figure 1"` 列出材料、命中页、原 SVG 的 ID 和表头。换用工单里的关键词。加 `--preview paper.pdf 3 /app/work/page3.png` 可打开所选页的原图；扫描页也可这样查看。对每条有方向的关系写清源、目标以及箭头承载的具体含义。例如“向下游提供测量值”比“与下游相关”更可核查。
+
 读取 /input/case.json、工单 task.md、实际附件和 environment/resources.yaml（如提供）。找到题目指定的图、子图、实验条件、原始可编辑文件及导出目标。逐字保留 case_id 和 output_contract 的字段名、类型、单位和目录要求。给每个必做动作配一个产物或核对位置。脚本以本 SKILL.md 所在目录为根，在 Harbor 通常是 /skills/weekly-skill。材料只读，草稿放 /app/work，正式结果逐步写入 /app/output。
 
 先为本次工单写一句图注草稿，交代读者要看懂的对象、比较条件和主关系。以材料限定范围。对于原论文，先看图注和原图，再看指向该图的结果段与方法；按页、面板和具体句子记录证据。同一实体跨面板出现时核对时间、层级、条件是否相同。箭头表示运输、激活、先后还是测量要从原文判断。对照组、负结果和推测关系要保留限定词。在图中添加没有来源支持的边会改变结论。
@@ -15,6 +17,12 @@ description: 从论文、数据表、草图或已有矢量图生成和局部编�
 
 ## 生成与编辑
 
+对容易画反的边，先从原文独立记下“谁提供什么、流向谁”，再对照绘图方案。若图中文字和已定位的原文使用同一术语，可为边填写 `"evidence_terms":{"ref":"对应引句","from":["源节点术语"],"label":["关系术语"]}`；工具核对术语同时出现在原文和对应的可见图元。若原表直接给出两端及角色，使用 evidence_row（见调用参考）。跨语言、代词指代、否定句和仅由图形表达的关系仍要回原页核对上下文。
+
+关系图可用 `"layout":"topology"`，提供 width_mm、title、sources、nodes、edges。引擎按关系安排位置，把反馈边沿画布外侧绕回原目标。同一对实体同时出现激活和抑制时，分别填写有来源支持的 condition；这些条件会显示在图上。推断关系加 `"certainty":"inferred"`，label 写出“可能”等限定词，图中显示虚线。空间隔室或具有固定位置的装置使用显式坐标。
+
+复合工单先列清面板。关系图配一个 CSV/TSV 单系列柱图时，在方案中添加 panels。导出会核对面板数量、标签、柱高及行值。误差棒、多系列、非柱图或固定拼版使用专用绘图代码，并逐面板验收。移动本工具生成的 SVG 节点后，检查 provenance.json 中的 reconnected_edges；导出时会验证变换后的节点边界、线段端点和箭头形状。原生第三方 SVG 缺少关系标识时，需按原图复核连线。[接口与示例](references/interface.md)
+
 简单关系图用 scripts/figure.py build，编写本案的 recipe.json。显式指定坐标便于匹配原图参照系，脚本负责边界端点、线型、图层和图例。示例格式及命令见 [调用参考](references/interface.md)。多面板、比例结构或不规则装置可按原图编写专用 SVG/原生绘图代码，保留文本、独立路径、稳定 ID 和分组。用路径或形状表达实际结构，避免用同形方框代替需要辨识的几何部件。
 
 原 SVG 优先用 scripts/figure.py edit 按真实 ID 或唯一 XPath 定点修改。每个操作带旧值与证据。图形重排、增加路径等超出该接口时，直接在原文档树副本上就地修改，记录受影响的 ID；复核所有未要求改变的对象和关联引用。嵌套 SVG、CSS 外链、特殊字体或渐变需在目标后端复查。自定义作者脚本和重绘所需的 recipe 随产物保存。
@@ -24,6 +32,8 @@ description: 从论文、数据表、草图或已有矢量图生成和局部编�
 数值标注尽可能引用当前实验条件的单行、单条记录或单页上的短引句。build 和 edit 会核对可见标注中的数值和常用单位；查看 provenance.json 的 quantity_checks，复核所有 review 项。对自绘 SVG 或复杂编辑的最终版本运行 scripts/audit_svg.py，补齐归属到文字或父组的证据。扫描页、不可提取的公式或同一句里多组条件由 Agent 看原页核对，并在 result.json 写明位置与判断。
 
 ## 检查交付物
+
+使用内置生成或编辑器时，优先运行 `python scripts/deliver.py build /input/case.json /app/work/recipe.json /app/work/delivery.json /app/output`（原图编辑改用 edit）。由它串起来源核对、SVG、印刷导出和 result.json。delivery.json 的写法见 [调用参考](references/interface.md)。脚本会先写入本案的阶段性结果，全部文件可读取且通过导出时才发布完整结果。第一次可用已有空输出目录，返工先在新的工作目录验收。对自绘面板仍可单独使用 export 和 check_result。
 
 1. 按工单尺寸设置 SVG 物理宽高和 viewBox。运行 scripts/export.py，从同一 SVG 生成物理尺寸 PDF，再按目标 DPI 渲染 PNG。正式字体要求用 --require-font 和 --require-embedded-fonts 核对。若需 EPS、TIFF、CMYK 或指定 ICC，使用现场相应转换器并检查成品的模式、配置、印刷尺寸；将检查结果存档。
 2. 打开最终预览，按印刷尺寸核对全文字、图例、正负号、希腊字母、上下标及端点。检查越界、遮挡、跨框误连、缩小后不可读、字体替换。有关联方向时，逐条从起点沿线走到终点，与原图同面板对照。检查数据值与颜色映射。修复后重新生成导出件和校验记录。

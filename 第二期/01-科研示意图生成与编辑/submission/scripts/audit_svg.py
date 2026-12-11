@@ -5,6 +5,8 @@ import sys
 
 from lxml import etree as ET
 from quantities import audit_label
+from connections import verify
+from panels import expected_edges, verify_panels
 from sources import digest, input_path, read_json, resolve_sources, source_ids, write_json
 
 SVG = "{http://www.w3.org/2000/svg}"
@@ -22,6 +24,15 @@ def inspect(spec, root):
             raise ValueError(f"ambiguous or missing SVG id: {key}")
         source_ids({"refs":refs}, sources)
     checks, errors = [], []
+    try:
+        expected = None
+        if "panels" in spec or "edges" in spec:
+            expected = expected_edges(spec)
+        if "panels" in spec:
+            verify_panels(xml, spec, root, sources)
+        verify(xml, expected)
+    except (ValueError, TypeError) as exc:
+        errors.append({"issue":str(exc), "kind":"connection"})
     for label in xml.iter(SVG+"text"):
         chain = [label, *label.iterancestors()]
         if any(el.tag in (SVG+"defs", SVG+"clipPath", SVG+"mask") or el.get("display") == "none"

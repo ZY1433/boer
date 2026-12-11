@@ -1,0 +1,49 @@
+{
+  "result_path": {
+    "control_resolves": true,
+    "stale_result_status": "complete",
+    "stale_svg_exists": false
+  },
+  "unchecked_visual_source": {
+    "actual_pages": 1,
+    "cited_page": 99,
+    "source_check": "file hashed; locator requires visual review",
+    "final_status": "complete"
+  },
+  "native_edit": {
+    "final_status": "complete",
+    "endpoint_gap_svg_units": 20.0,
+    "layout_issues": []
+  },
+  "reversed_arrow": {
+    "local_export": "rendered",
+    "local_quantity_audit": "checked",
+    "peer_control_ok": true,
+    "peer_errors": [
+      "marker_geometry_reversed",
+      "edge_endpoint_detached"
+    ]
+  },
+  "opposite_signs": {
+    "local_unlabelled_status": "complete",
+    "peer_missing_conditions": [
+      "conflicting_relationship_polarity"
+    ],
+    "peer_distinct_conditions": [],
+    "peer_same_condition": []
+  },
+  "feedback": {
+    "local_auto": "requires explicit geometry",
+    "peer_boxes": 2,
+    "peer_edges": 2,
+    "peer_back_edges": [
+      1
+    ]
+  },
+  "mixed_panels": {
+    "peer_has_chart_and_schematic": true,
+    "local_extra_panel_is_documented": false,
+    "local_unrecognized_panel_status": "complete",
+    "local_contains_chart_axis": false
+  }
+}

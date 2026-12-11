@@ -4,6 +4,7 @@ import math
 import subprocess
 
 from lxml import etree as ET
+from connections import apply, transform
 
 SVG = "{http://www.w3.org/2000/svg}"
 
@@ -117,19 +118,23 @@ def audit_layout(svg, pdf, page):
             labels[string].append(el)
     for el in svg.iter(SVG+"rect"):
         parent = el.getparent()
-        if (project and view_is_simple(el) and parent is not None
-                and parent.getparent() is not None and parent.getparent().get("id") == "layer-entities"):
+        if (project and parent is not None and parent.getparent() is not None
+                and (parent.getparent().get("data-native-layer") == "entities"
+                     or parent.getparent().get("id") == "layer-entities" and view_is_simple(el))):
             try:
                 x, y, w, h = (float(el.get(k, "0")) for k in ("x", "y", "width", "height"))
             except ValueError:
                 continue
-            frames[parent] = (*project(x,y), *project(x+w,y+h))
+            m = transform(el)
+            corners = [project(*apply(m,p)) for p in ((x,y),(x+w,y),(x,y+h),(x+w,y+h))]
+            xs,ys = zip(*corners)
+            frames[parent] = (min(xs), min(ys), max(xs), max(ys))
     if project:
-        for edge in svg.xpath("//*[@id='layer-relations']//*[local-name()='polyline']"):
-            if view_is_simple(edge):
-                coords = list(map(float, edge.get("points", "").replace(",", " ").split()))
-                points = [project(x,y) for x,y in zip(coords[::2], coords[1::2])]
-                routes.append((owner(edge), list(zip(points, points[1:]))))
+        for edge in svg.xpath("//*[@id='layer-relations' or @data-native-layer='relations']//*[local-name()='polyline']"):
+            coords = list(map(float, edge.get("points", "").replace(",", " ").split()))
+            m = transform(edge)
+            points = [project(*apply(m,p)) for p in zip(coords[::2], coords[1::2])]
+            routes.append((owner(edge), list(zip(points, points[1:]))))
 
     issues, placed = [], []
     frame = (0, 0, *page)

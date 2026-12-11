@@ -1,0 +1,60 @@
+{
+  "result_path": {
+    "control_resolves": true,
+    "stale_result_status": "partial",
+    "stale_svg_exists": false
+  },
+  "unchecked_visual_source": {
+    "actual_pages": 1,
+    "invalid_page_rejected": 99,
+    "final_status": "partial",
+    "valid_page_pending_review": "partial"
+  },
+  "native_edit": {
+    "final_status": "complete",
+    "endpoint_gap_svg_units": 0.0,
+    "layout_issues": []
+  },
+  "reversed_arrow": {
+    "local_export": "failed",
+    "reason": "power: detached or reversed data-from endpoint",
+    "local_svg_audit": "issues",
+    "peer_control_ok": true,
+    "peer_errors": [
+      "marker_geometry_reversed",
+      "edge_endpoint_detached"
+    ]
+  },
+  "opposite_signs": {
+    "local_unlabelled_status": "partial",
+    "local_identical_status": "partial",
+    "local_distinct_visible": [
+      "low",
+      "high"
+    ],
+    "peer_missing_conditions": [
+      "conflicting_relationship_polarity"
+    ],
+    "peer_distinct_conditions": [],
+    "peer_same_condition": []
+  },
+  "feedback": {
+    "local_auto": "complete",
+    "local_checked_edges": 2,
+    "peer_boxes": 2,
+    "peer_edges": 2,
+    "peer_back_edges": [
+      1
+    ]
+  },
+  "mixed_panels": {
+    "peer_has_chart_and_schematic": true,
+    "local_panels_checked": 2,
+    "local_status": "complete",
+    "local_bar_values": [
+      "2",
+      "7"
+    ],
+    "local_contains_chart_axis": true
+  }
+}

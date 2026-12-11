@@ -1,0 +1,104 @@
+{
+  "case_id": "paper-cross-attention",
+  "title": "Input roles in decoder cross-attention",
+  "caption": {
+    "text": "Only the two input streams to decoder cross-attention are shown.",
+    "refs": [
+      "overview",
+      "q",
+      "kv"
+    ]
+  },
+  "width_mm": 170,
+  "layout": "topology",
+  "font": "Helvetica",
+  "nodes": [
+    {
+      "id": "dec",
+      "lines": [
+        "Decoder state"
+      ],
+      "refs": [
+        "q"
+      ]
+    },
+    {
+      "id": "enc",
+      "lines": [
+        "Encoder output"
+      ],
+      "refs": [
+        "kv"
+      ]
+    },
+    {
+      "id": "cross",
+      "lines": [
+        "Cross-attention"
+      ],
+      "refs": [
+        "overview",
+        "q",
+        "kv"
+      ]
+    }
+  ],
+  "edges": [
+    {
+      "id": "query",
+      "from": "dec",
+      "to": "cross",
+      "kind": "flow",
+      "label": "queries (Q)",
+      "refs": [
+        "q"
+      ],
+      "evidence_terms": {
+        "ref": "q",
+        "from": [
+          "decoder"
+        ],
+        "label": [
+          "queries"
+        ]
+      }
+    },
+    {
+      "id": "memory",
+      "from": "enc",
+      "to": "cross",
+      "kind": "flow",
+      "label": "keys / values (K, V)",
+      "refs": [
+        "kv"
+      ],
+      "evidence_terms": {
+        "ref": "kv",
+        "from": [
+          "encoder"
+        ],
+        "label": [
+          "keys",
+          "values"
+        ]
+      }
+    }
+  ],
+  "sources": {
+    "overview": {
+      "file": "paper.pdf",
+      "page": 3,
+      "locator": "Figure 1, decoder stack and encoder output"
+    },
+    "q": {
+      "file": "paper.pdf",
+      "page": 5,
+      "quote": "the queries come from the previous decoder layer"
+    },
+    "kv": {
+      "file": "paper.pdf",
+      "page": 5,
+      "quote": "memory keys and values come from the output of the encoder"
+    }
+  }
+}

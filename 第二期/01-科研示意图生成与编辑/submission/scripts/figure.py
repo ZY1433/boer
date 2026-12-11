@@ -10,6 +10,10 @@ from pathlib import Path
 from lxml import etree as ET
 from quantities import audit_label
 from label_layout import fit_label
+from topology import arrange
+from panels import compose
+from relations import check_terms, conditioned_edges
+from connections import cap_points, relative_frames, reconnect, verify
 from sources import digest, input_path, read_json, resolve_sources, resolve_value, source_ids, write_json
 
 SVG = "http://www.w3.org/2000/svg"
@@ -27,6 +31,7 @@ def layer(svg, name):
     node = tag(svg, "g", id="layer-" + name)
     node.set(f"{{{INK}}}groupmode", "layer")
     node.set(f"{{{INK}}}label", name)
+    node.set("data-native-layer", name)
     return node
 
 
@@ -41,21 +46,16 @@ def label(parent, x, y, value, size, anchor="start"):
 def terminal(parent, points, kind):
     if kind not in KINDS:
         raise ValueError(f"unsupported edge kind {kind}")
-    (ax, ay), (bx, by) = points[-2:]
-    length = math.hypot(bx - ax, by - ay)
-    if length < 1:
-        raise ValueError("degenerate edge terminal")
-    ux, uy = (bx - ax) / length, (by - ay) / length
+    cap = cap_points(points, kind)
     coords = " ".join(f"{x:.3f},{y:.3f}" for x, y in points)
     tag(parent, "polyline", points=coords, fill="none", stroke=LINE, stroke_width=2.2)
     if kind == "associate":
         return
     if kind == "inhibit":
-        tag(parent, "line", x1=bx-7*uy, y1=by+7*ux, x2=bx+7*uy, y2=by-7*ux, stroke=LINE, stroke_width=3)
+        (ax,ay),(bx,by) = cap
+        tag(parent, "line", x1=ax, y1=ay, x2=bx, y2=by, stroke=LINE, stroke_width=3)
     else:
-        left = (bx-10*ux-5*uy, by-10*uy+5*ux)
-        right = (bx-10*ux+5*uy, by-10*uy-5*ux)
-        tag(parent, "polygon", points=f"{bx},{by} {left[0]},{left[1]} {right[0]},{right[1]}", fill=LINE)
+        tag(parent, "polygon", points=" ".join(f"{x},{y}" for x,y in cap), fill=LINE)
 
 
 def port(box, toward):
@@ -80,6 +80,7 @@ def checked_value(value, item, sources):
 
 
 def build(spec, sources, checks):
+    spec = arrange(dict(spec, edges=conditioned_edges(spec.get("edges", []), sources)))
     width, height = spec["canvas"]
     mm = spec["width_mm"]
     if not all(math.isfinite(n) and n > 0 for n in (width, height, mm)):
@@ -105,6 +106,15 @@ def build(spec, sources, checks):
     boxes = {}
     frames = {}
     used = {}
+    if spec.get("layout") == "topology":
+        for i, row in enumerate(spec["heading_lines"]):
+            label(groups, 24, 28+i*26, row, 21).set("font-weight", "bold")
+        if spec["caption_lines"]:
+            caption = spec["caption"]
+            g = element(legend, dict(caption, id="figure-caption"))
+            audit_label("figure-caption", caption["text"], caption["refs"], sources, checks)
+            for i, row in enumerate(spec["caption_lines"]):
+                label(g, 24, spec["caption_y"]+i*21, row, 15)
     for item in [*spec.get("groups", []), *spec["nodes"]]:
         x, y, w, h = item["box"]
         if not (0 <= x < x+w <= width and 0 <= y < y+h <= height):
@@ -149,12 +159,57 @@ def build(spec, sources, checks):
     for item in spec.get("edges", []):
         a, b = boxes[item["from"]], boxes[item["to"]]
         via = item.get("via", [])
-        points = [port(a, via[0] if via else center(b)), *via, port(b, via[-1] if via else center(a))]
+        label_pos = item.get("label_xy")
+        if spec.get("layout") != "topology" and item.get("condition") and not via:
+            siblings = [e for e in spec["edges"] if (e["from"],e["to"])==(item["from"],item["to"])]
+            if len(siblings)>1:
+                ax,ay = center(a)
+                bx,by = center(b)
+                length = math.hypot(bx-ax,by-ay)
+                if not length:
+                    raise ValueError("coincident conditional endpoints need explicit via points")
+                offset = (siblings.index(item)-(len(siblings)-1)/2)*42
+                mid = [(ax+bx)/2-(by-ay)*offset/length, (ay+by)/2+(bx-ax)*offset/length]
+                via = [mid]
+                if label_pos is None:
+                    label_pos = [mid[0],mid[1]+(18 if mid[1]>(ay+by)/2 else -8)]
+        if spec.get("layout") == "topology":
+            start, end = item["ports"]
+        else:
+            start, end = port(a, via[0] if via else center(b)), port(b, via[-1] if via else center(a))
+        points = [start, *via, end]
         g = element(edges, item)
+        if via:
+            index[item["id"]]["via"] = via
+        if "evidence_terms" in item:
+            index[item["id"]]["term_check"] = check_terms(item, sources, index)
+        if "evidence_row" in item:
+            binding = item["evidence_row"]
+            ref = binding["ref"]
+            if ref not in item["refs"] or "row" not in sources[ref]:
+                raise ValueError(f"{item['id']}: cite the selected relation row")
+            columns = binding["columns"]
+            if not {"from", "to"} <= columns.keys() <= {"from", "to", "kind", "label"}:
+                raise ValueError(f"{item['id']}: bind both endpoints and optionally kind or label")
+            for field, column in columns.items():
+                if item[field] != sources[ref]["row"][column]:
+                    raise ValueError(f"{item['id']}: {field} differs from {ref}.{column}")
+            index[item["id"]]["relation_check"] = "matched source row"
+        g.set("data-from", item["from"])
+        g.set("data-to", item["to"])
+        g.set("data-kind", item["kind"])
         terminal(g, points, item["kind"])
-        if item.get("label"):
-            audit_label(item["id"], item["label"], item["refs"], sources, checks)
-            label(g, *item["label_xy"], item["label"], 15, "middle")
+        if item.get("certainty") == "inferred":
+            if not item.get("label"):
+                raise ValueError(f"{item['id']}: label the inferred relation with its uncertainty")
+            g.find(f"{{{SVG}}}polyline").set("stroke-dasharray", "6 4")
+        display = item.get("display_label", item.get("label"))
+        if display:
+            audit_label(item["id"], display, item["refs"], sources, checks)
+            pos = label_pos
+            if pos is None:
+                pos = [(start[0]+end[0])/2, (start[1]+end[1])/2-9]
+            label(g, *pos, display, 15, "middle")
     if used:
         x, y = spec["legend_xy"]
         for cat, refs in used.items():
@@ -172,6 +227,7 @@ def edit(spec, sources, root, checks):
     xml = ET.parse(str(original), ET.XMLParser(resolve_entities=False, no_network=True, remove_blank_text=False))
     if xml.getroot().tag != f"{{{SVG}}}svg":
         raise ValueError("expected an SVG source")
+    original_frames = relative_frames(xml)
     changes = []
     for op in spec["changes"]:
         refs = source_ids(op, sources)
@@ -196,6 +252,8 @@ def edit(spec, sources, root, checks):
         else:
             node.set(field, value)
         changes.append(dict(target=target, field=field, before=before, after=value, refs=refs))
+    reconnected = reconnect(xml, original_frames)
+    verify(xml)
     assets = []
     for node in xml.iter(f"{{{SVG}}}image"):
         key = "href" if "href" in node.attrib else "{http://www.w3.org/1999/xlink}href"
@@ -208,7 +266,7 @@ def edit(spec, sources, root, checks):
             node.set(key, f"data:{mime};base64," + base64.b64encode(asset.read_bytes()).decode("ascii"))
             assets.append({"href": href, "sha256": digest(asset), "action": "embedded original bytes"})
     return xml, {"original": spec["original"], "original_sha256": digest(original),
-                 "changes": changes, "packaged_images": assets}
+                 "changes": changes, "reconnected_edges": reconnected, "packaged_images": assets}
 
 
 def main():
@@ -221,8 +279,14 @@ def main():
     spec = read_json(args.spec)
     evidence = resolve_sources(spec, args.sources)
     checks = []
-    xml, record = (build(spec, evidence, checks) if args.mode == "build"
-                   else edit(spec, evidence, args.sources, checks))
+    if args.mode == "edit":
+        if "panels" in spec:
+            raise ValueError("edit existing panel objects by ID or XPath")
+        xml, record = edit(spec, evidence, args.sources, checks)
+    elif "panels" in spec:
+        xml, record = compose(spec, evidence, checks, args.sources, build)
+    else:
+        xml, record = build(spec, evidence, checks)
     args.out.mkdir(parents=True, exist_ok=False)
     path = args.out / "figure.svg"
     xml.write(str(path), encoding="utf-8", xml_declaration=True)

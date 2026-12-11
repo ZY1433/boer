@@ -1,0 +1,95 @@
+{
+  "paper_sha256": "bdfaa68d8984f0dc02beaca527b76f207d99b666d31d1da728ee0728182df697",
+  "peer_blob": "57b3cd5ee3f16b88f8a6b976a46607d8b4ce23bd",
+  "old_submission_tree": "67ec2c29d9a50517c96a2a86cd8401a5ac6525a7",
+  "edit": {
+    "external_generator": "pinned Matplotlib peer",
+    "changed_leaf_texts": 1,
+    "all_other_xml_preserved": true,
+    "original_hash_unchanged": true,
+    "new_label_found_in_pdf": true,
+    "pdf_faces_preserved": [
+      "MicrosoftYaHei",
+      "MicrosoftYaHei-Bold"
+    ],
+    "exports": {
+      "svg_text_elements": 7,
+      "pdf_pages": 1,
+      "png_px": [
+        2397,
+        1320
+      ],
+      "pdf_mm": [
+        202.95,
+        111.71
+      ]
+    }
+  },
+  "source_figure": "PDF page 3, Figure 1",
+  "source_roles": "PDF page 5, section 3.2.3",
+  "old": {
+    "exports": {
+      "svg_text_elements": 5,
+      "pdf_pages": 1,
+      "png_px": [
+        2008,
+        893
+      ],
+      "pdf_mm": [
+        170.0,
+        75.56
+      ]
+    },
+    "coordinate_free": false,
+    "extra_geometry_supplied": {
+      "canvas": 1,
+      "node_boxes": 3,
+      "edge_label_positions": 2
+    },
+    "wrapped_contract_validated": false,
+    "wrong_pdf_page_rejected": true,
+    "role_swap_rejected": false
+  },
+  "peer": {
+    "exports": {
+      "svg_text_elements": 7,
+      "pdf_pages": 1,
+      "png_px": [
+        1917,
+        1055
+      ],
+      "pdf_mm": [
+        202.95,
+        111.71
+      ]
+    },
+    "coordinate_free": true,
+    "correct_role_edges_in_model": 2,
+    "wrong_pdf_page_rejected": false,
+    "role_swap_rejected": false
+  },
+  "new": {
+    "exports": {
+      "svg_text_elements": 8,
+      "pdf_pages": 1,
+      "png_px": [
+        2008,
+        1256
+      ],
+      "pdf_mm": [
+        170.0,
+        106.33
+      ]
+    },
+    "coordinate_free": true,
+    "correct_role_edges_in_svg": 2,
+    "wrong_pdf_page_rejected": true,
+    "wrapped_contract_validated": true,
+    "final_artifact_references_checked": 4,
+    "layout_issues": [],
+    "dpi": 300,
+    "role_swap_rejected_with_source_terms": true,
+    "role_swap_rejected_without_terms": false,
+    "swapped_roles_detected_by_independent_paper_key": 2
+  }
+}

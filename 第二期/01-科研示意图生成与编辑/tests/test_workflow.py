@@ -57,6 +57,83 @@ class Workflow(unittest.TestCase):
         data.unlink()
         self.build(success=False)
 
+    def test_topology_routes_over_intermediate_node_and_preserves_uncertainty(self):
+        plan = self.recipe("bench.json")
+        plan.update(layout="topology", groups=[])
+        for node in plan["nodes"]:
+            node.pop("box")
+            node.pop("group", None)
+        for edge in plan["edges"]:
+            edge.pop("label_xy")
+        plan["edges"].append(dict(id="possible", **{"from": "lamp", "to": "detector"},
+                                  kind="associate", certainty="inferred", label="possible", refs=["path"]))
+        self.save("bench.json", plan)
+        self.build()
+        self.run_command("export.py", "v1/figure.svg", "print", "--dpi", "100")
+        doc = ET.parse(str(self.root/"v1/figure.svg"))
+        line = doc.xpath("//*[@id='possible']/*[local-name()='polyline']")[0]
+        points = [tuple(map(float, p.split(","))) for p in line.get("points").split()]
+        self.assertEqual(len(points), 6)
+        self.assertEqual(line.get("stroke-dasharray"), "6 4")
+        middle = doc.xpath("//*[@id='sample']/*[local-name()='rect']")[0]
+        self.assertLess(points[2][1], float(middle.get("y")))
+        self.assertEqual(self.recipe("print/export-check.json")["layout"]["issues"], [])
+        plan["edges"][-1].update({"from": "detector", "to": "lamp"})
+        self.save("bench.json", plan)
+        self.build("cycle")
+        self.run_command("export.py", "cycle/figure.svg", "cycle-print", "--dpi", "100")
+        record = self.recipe("cycle/provenance.json")["record"]["possible"]
+        self.assertTrue(record["feedback"])
+        self.assertEqual((record["from"],record["to"]), ("detector","lamp"))
+
+    def test_opposite_effects_need_distinct_visible_conditions(self):
+        plan = self.recipe("bench.json")
+        (self.root/"settings.txt").write_text("The lamp activates at low power.\nThe lamp inhibits at high power.")
+        plan["sources"].update(low={"file":"settings.txt","lines":[1,1]},high={"file":"settings.txt","lines":[2,2]})
+        edge = dict(plan["edges"][0],kind="activate",refs=["low"])
+        edge.pop("label")
+        edge.pop("label_xy")
+        second = dict(edge,id="opposite",kind="inhibit",refs=["high"])
+        plan["edges"] = [edge, second]
+        for name, low, high, ok in [("missing","","",False),("same","low","LOW",False),
+                                    ("invented","low","unknown",False),("valid","low","high",True)]:
+            edge["condition"],second["condition"] = low,high
+            self.save("bench.json", plan)
+            self.build(name, success=ok)
+        doc = ET.parse(str(self.root/"valid/figure.svg"))
+        self.assertEqual(doc.xpath("//*[@id='layer-relations']//*[local-name()='text']/text()"), ["low","high"])
+
+    def test_relation_row_rejects_reversal_and_role_swap(self):
+        (self.root/"edges.tsv").write_text("key\tup\tdown\trole\nlight\tlamp\tsample\tilluminates\n")
+        plan = self.recipe("bench.json")
+        plan["sources"]["beam-row"] = {"file": "edges.tsv", "select": ["key", "light"]}
+        edge = plan["edges"][0]
+        edge.update(refs=["beam-row"], evidence_row={"ref":"beam-row", "columns":{
+            "from":"up", "to":"down", "label":"role"}})
+        self.save("bench.json", plan)
+        self.build()
+        self.assertEqual(self.recipe("v1/provenance.json")["record"]["beam"]["relation_check"], "matched source row")
+        edge.update({"from":"sample","to":"lamp"})
+        self.save("bench.json", plan)
+        self.build("reversed", success=False)
+        edge.update({"from":"lamp","to":"sample","label":"reflects"})
+        self.save("bench.json", plan)
+        self.build("wrong_role", success=False)
+
+    def test_literal_role_binding_checks_origin_and_whole_terms(self):
+        (self.root/"evidence.txt").write_text("A Lamp illuminates the sample.")
+        plan = self.recipe("bench.json")
+        plan["sources"]["line"] = {"file":"evidence.txt","lines":[1,1]}
+        edge = plan["edges"][0]
+        edge.update(refs=["line"], evidence_terms={"ref":"line","from":["lamp"],"label":["illuminates"]})
+        self.save("bench.json", plan)
+        self.build()
+        for change in ({"from":"detector"}, {"label":"preilluminates"}):
+            bad = dict(edge, **change)
+            plan["edges"][0] = bad
+            self.save("bench.json", plan)
+            self.build("bad", success=False)
+
     def test_edit_preserves_other_elements(self):
         self.build()
         self.run_command("figure.py", "edit", "revision.json", ".", "v2")

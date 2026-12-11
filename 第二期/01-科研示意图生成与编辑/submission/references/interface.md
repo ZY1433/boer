@@ -1,5 +1,48 @@
 # 接口与复现
 
+## 复合图、反馈与来源核验
+
+在已有关系图方案中附加以下字段，生成竖向排列、宽度相同的两个可编辑面板。也可用 panels 明列各面板；每个 schematic 子项提供自己的 nodes、edges 和拓扑布局或画布坐标。数据表路径相对本案材料目录。
+
+```json
+{
+  "panels": [{
+    "figure": {"type": "chart", "panel_label": "b"},
+    "chart": {"kind": "bar", "data_file": "data.csv", "x": "condition", "y": ["signal"],
+              "xlabel": "Mode", "ylabel": "Measured signal"}
+  }]
+}
+```
+
+柱图接受每类一行、单一数值列的 CSV/TSV，支持零和负数。数据行、显示值和柱形都保存在可编辑图与账本中。若需其它统计表达，走自绘流程，保留误差定义与原始数据。单独导出生成图使用 `export.py FIGURE.svg NEW_DIR --recipe RECIPE.json --sources INPUT_DIR`，核对各面板及关系。deliver.py 已传入这两个参数。
+
+同一对节点的 activate 和 inhibit 分别提供不同的 condition，例如 `"condition":"low"` 与 `"condition":"high"`。条件须能在该边的原句、来源行或实看后的记录里定位。视觉引用用 page（物理页从 1 起）和 locator；看过原图后，在对应来源填写 visual_review，其 sha256 为当前原文件的 SHA-256，observation 记录实际看到的对象、方向和范围。仅定位但尚未核对时使用工单允许的阶段状态。
+
+交付文件优先用 `{"$file":"svg"}` 等占位符生成引用。完整结果发布前会实际打开文件，核对常用格式字段及 editable_file 是否指向本次生成的对应文件。若合同给产物路径取了特殊字段名，在 delivery.json 的 artifact_fields 字符串数组中列出。检查失败时保留先前的阶段结果。
+
+无环关系图可加 `"caption":{"text":"仅说明此条件下的输入关系。","refs":["method"]}`，输出可编辑的可见标题与图注。对于原始 TSV/CSV 直接列出关系的工单，在边的 refs 中引用选中行，另加 `"evidence_row":{"ref":"r1","columns":{"from":"source_id","to":"target_id","label":"role"}}`。用原表的实体键作为节点 ID，可显示其它名称。脚本逐字段比较方向和角色。正文或图中读出的关系须回原页检查；在账本中写下为何判定，不要自造表格充当独立证据。
+
+## 按本案合同交付
+
+编辑外部 SVG 时先查看原图声明的字体和原始 PDF 的实际字形。若要保持原字体，在 delivery.json 设置 require_font 和 require_embedded_fonts，核对 export-check.json 的 fonts 和 font_declarations_unconfirmed。字体名在 SVG 的内联 style 中也会被读取。PyMuPDF 可能替换外部字体；有硬性要求时选择环境中能嵌入目标字形的后端，例如 CairoSVG 或 Inkscape。
+
+给 `deliver.py` 的 delivery.json 分别提供首次落盘的部分结果和验收通过后的结果。以下仅演示一份要求 status、figure、summary 的合同；按实际字段和科学材料改写。
+
+```json
+{
+  "files": {"svg": "editable/panel.svg", "png": "preview/panel.png", "pdf": "print/panel.pdf"},
+  "dpi": 300,
+  "partial": {"status": "partial", "summary": "已定位材料，尚待核对导出文件。"},
+  "result": {
+    "status": "complete",
+    "figure": {"editable": {"$file":"svg"}, "preview": {"$file":"png"}, "print": {"$file":"pdf"}},
+    "summary": "在此填写对本案图中关系及其证据范围的实际判断。"
+  }
+}
+```
+
+case_id 自动使用 case.json 原值。文件占位符可嵌入对象和数组，支持 svg、pdf、png、recipe、provenance、export 六种角色。工单的自定义文件名写入 files；省略时使用默认名。partial 应按当前工单填写真实阶段状态和已知字段；没有依据的结果不要写成通过。可用 require_font、require_embedded_fonts 传递硬性字体限制。若需要真人复核或工单要求其它格式，在完成额外步骤前使用合同允许的阶段状态。工具不会代填科学结论。
+
 Python 3.10+。优先使用评测环境已有的 Python 和工具。核心依赖 lxml，导出另需 Pillow；安装 PyMuPDF 即可完成 PDF/PNG 渲染与检查。机器已有 Inkscape 或 CairoSVG 时优先使用它们处理复杂 SVG。缺少 PyMuPDF 时提供 Poppler 的 pdfinfo、pdftoppm、pdffonts 也能检查并渲染 PDF，仍需一个 SVG→PDF 后端。JSON Schema 校验另需 jsonschema。图中文字涉及中文、希腊字母时以实际 glyph 覆盖和 PDF 预览选字体，可用 fc-list、fc-match 发现字体。需要安装指定字体时按该字体许可将文件安装到用户字体目录，再刷新 fc-cache。
 
 本地可用 uv venv 创建环境，执行 `uv pip install lxml pillow pymupdf jsonschema`。本地验证版本为 Python 3.14.4、lxml 6.1.1、Pillow 12.2.0、PyMuPDF 1.27.2.3。脚本导出次序为 Inkscape、CairoSVG、PyMuPDF；用 --backend 选择已安装的后端。每次命令写入新版本目录，已存在同名目录时报错，换目录后重试。Harbor 里无需联网下载示例或访问 GitHub。
