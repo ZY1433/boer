@@ -1,0 +1,8 @@
+{
+  "style": {"size_mm": [135, 85], "font_pt": 10, "dpi": 300},
+  "panels": [{
+    "kind": "line", "source": "measurements.csv", "x": "time_s", "y": "response_mV",
+    "series": "batch", "error": "sd_mV", "error_meaning": "Error bars show ±1 SD",
+    "xlabel": "Time (s)", "ylabel": "Response (mV)"
+  }]
+}

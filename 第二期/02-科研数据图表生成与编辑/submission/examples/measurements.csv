@@ -1,0 +1,7 @@
+time_s,batch,response_mV,sd_mV
+0,Ref,0.6,0.1
+2,Ref,1.4,0.2
+5,Ref,1.1,0.15
+0,New,0.4,0.1
+2,New,1.8,0.25
+5,New,1.6,0.2
