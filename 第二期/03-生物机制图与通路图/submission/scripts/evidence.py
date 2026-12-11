@@ -4,7 +4,7 @@ import json
 from pathlib import Path
 import re
 
-from table_evidence import SourceTable
+from table_evidence import SourceTable, table_delimiter
 
 
 def digest(path):
@@ -43,7 +43,7 @@ def resolve_sources(rows, root):
         if "resolved_cell" in row:
             raise ValueError(f"{key}: resolved_cell is generated from the source file")
         if "cell" in row:
-            if source.suffix.lower() not in {".csv", ".tsv"} or "lines" in row:
+            if table_delimiter(source.name) is None or "lines" in row:
                 raise ValueError(f"{key}: cell needs a CSV/TSV source and a record selector")
             if source not in tables:
                 tables[source] = SourceTable(source)

@@ -143,8 +143,19 @@ class PathwayTests(unittest.TestCase):
         self.assertIn("direction conflicts", report["error"])
 
     def table_model(self):
-        shutil.copy(HERE/"examples/readings.tsv", self.root)
+        shutil.copy(HERE/"examples/readings.tab.txt", self.root)
         return json.loads((HERE/"examples/quantified.json").read_text(encoding="utf-8"))
+
+    def test_packaged_text_table_matches_runtime_tsv(self):
+        self.assertEqual(list(HERE.rglob("*.tsv")), [])
+        model = self.table_model()
+        reference = model["sources"][1]
+        original = resolve_sources([reference], self.root)[reference["id"]]
+        tsv = self.root/"input.tsv"
+        shutil.copy(self.root/reference["file"], tsv)
+        supplied = resolve_sources([dict(reference, file=tsv.name)], self.root)[reference["id"]]
+        self.assertEqual(original["sha256"], supplied["sha256"])
+        self.assertEqual(original["resolved_cell"], supplied["resolved_cell"])
 
     def test_table_drives_export_and_missing_value_legend(self):
         model = self.table_model()
@@ -215,7 +226,7 @@ class PathwayTests(unittest.TestCase):
     def test_duplicate_table_header_and_manual_table_review(self):
         model = self.table_model()
         source = model["sources"][1]
-        path = self.root/"readings.tsv"
+        path = self.root/"readings.tab.txt"
         path.write_text(path.read_text().replace("signal\tunit", "signal\tsignal", 1), encoding="utf-8")
         with self.assertRaisesRegex(ValueError, "ambiguous table column"):
             resolve_sources([source], self.root)

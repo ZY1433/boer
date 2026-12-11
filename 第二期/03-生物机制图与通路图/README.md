@@ -63,7 +63,7 @@ uv run --no-project python tests/acceptance.py --pdf source.pdf --out local-repl
 
 ### 表格测量值验收
 
-同一张合成表中，R 对照组为 0.25 nM，处理组为 2.50 nM。调整前，将处理组数值和 uM 单位误用于对照组时也能成功导出。当前版本通过实体与条件列定位唯一记录，缺列、重复匹配、抄错值和单位矛盾都会在写图前报错。原表中的 ND 保留为待复核，图例单独标识。可对照 [原始数据](submission/examples/readings.tsv) 和 [绘图工单](submission/examples/quantified.json)。
+同一张合成表中，R 对照组为 0.25 nM，处理组为 2.50 nM。调整前，将处理组数值和 uM 单位误用于对照组时也能成功导出。当前版本通过实体与条件列定位唯一记录，缺列、重复匹配、抄错值和单位矛盾都会在写图前报错。原表中的 ND 保留为待复核，图例单独标识。可对照 [原始数据](submission/examples/readings.tab.txt) 和 [绘图工单](submission/examples/quantified.json)。
 
 ```bash
 uv run --no-project python submission/scripts/pathway.py draw submission/examples/quantified.json --input-root submission/examples --out quantified-demo --dpi 150

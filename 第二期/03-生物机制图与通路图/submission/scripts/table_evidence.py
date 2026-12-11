@@ -15,11 +15,22 @@ class Reading(NamedTuple):
     review: str | None
 
 
+def table_delimiter(filename):
+    name = str(filename).lower()
+    if name.endswith((".tsv", ".tab.txt")):
+        return "\t"
+    if name.endswith(".csv"):
+        return ","
+    return None
+
+
 class SourceTable:
     def __init__(self, path):
         data = path.read_bytes()
         self.sha256 = hashlib.sha256(data).hexdigest()
-        delimiter = "\t" if path.suffix.lower() == ".tsv" else ","
+        delimiter = table_delimiter(path.name)
+        if delimiter is None:
+            raise ValueError(f"unsupported table format: {path.name}")
         reader = csv.reader(StringIO(data.decode("utf-8-sig"), newline=""), delimiter=delimiter, strict=True)
         self.header = next(reader, [])
         self.rows = []
@@ -106,7 +117,7 @@ def measurement(node, sources, scale):
     if ref is None:
         raw = str(node["measurement"])
         actual = reported
-        if any(sources[r].get("file", "").lower().endswith((".csv", ".tsv")) for r in refs):
+        if any(table_delimiter(sources[r].get("file", "")) for r in refs):
             issue = "tabular measurement lacks a resolved cell; verify the row, column and unit"
     else:
         cell = sources[ref]["resolved_cell"]
