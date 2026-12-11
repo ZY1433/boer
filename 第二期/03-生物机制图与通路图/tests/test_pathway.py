@@ -93,6 +93,20 @@ class PathwayTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             resolve_sources(self.model["sources"], self.root)
 
+    def test_numeric_boundary_uses_same_color_in_plot_and_legend(self):
+        self.model["scale"] = dict(variable="sample", unit="a.u.", bounds=[0], colors=["#efefef", "#142641"], evidence=["s2"])
+        self.model["nodes"][0]["measurement"] = 0
+        sources = resolve_sources(self.model["sources"], self.root)
+        svg = ET.fromstring(draw(self.model, sources)[0])
+        node = svg.find(".//*[@id='node-r']")
+        actual = node.find("s:rect", NS).get("fill")
+        self.assertEqual(actual, "#142641")
+        self.assertEqual(node.find("s:text", NS).get("fill"), "#ffffff")
+        self.assertTrue(any(el.get("fill") == actual for el in svg.find(".//*[@id='legend']").findall("s:rect", NS)))
+        self.model["sources"][1]["lines"] = [1,1]
+        with self.assertRaises(ValueError):
+            resolve_sources(self.model["sources"], self.root)
+
 
 if __name__ == "__main__":
     unittest.main()

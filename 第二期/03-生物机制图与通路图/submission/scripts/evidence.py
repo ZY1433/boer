@@ -41,9 +41,25 @@ def resolve_sources(rows, root):
         quote = row.get("quote")
         if quote and source.suffix.lower() in {".txt", ".md", ".csv", ".tsv", ".json"}:
             text = source.read_text(encoding="utf-8-sig")
+            if "lines" in row:
+                first, last = row["lines"]
+                lines = text.splitlines()
+                if not (isinstance(first, int) and isinstance(last, int) and 1 <= first <= last <= len(lines)):
+                    raise ValueError(f"{key}: lines outside supplied text")
+                text = "\n".join(lines[first-1:last])
             if " ".join(quote.split()) not in " ".join(text.split()):
                 raise ValueError(f"{key}: quoted evidence absent from {row['file']}")
-            proof["verification"] = "quote found in file"
+            proof["verification"] = "quote found in specified lines" if "lines" in row else "quote found in file"
+        if source.suffix.lower() == ".pdf" and "page" in row:
+            import fitz
+            with fitz.open(str(source)) as doc:
+                page = row["page"]
+                if type(page) is not int or not 1 <= page <= len(doc):
+                    raise ValueError(f"{key}: page outside PDF")
+                if quote:
+                    if " ".join(quote.split()) not in " ".join(doc[page-1].get_text().split()):
+                        raise ValueError(f"{key}: quote absent on PDF page {page}; inspect the page image")
+                    proof["verification"] = "quote found on specified PDF page"
         result[key] = proof
     return result
 

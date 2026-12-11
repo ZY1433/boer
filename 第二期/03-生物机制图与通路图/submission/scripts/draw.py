@@ -1,6 +1,7 @@
 """Render a reviewed, source-bound mechanism model to editable SVG."""
 from collections import defaultdict
-from math import hypot, ceil
+from bisect import bisect_right
+from math import hypot, ceil, isfinite
 import re
 import unicodedata
 import xml.etree.ElementTree as ET
@@ -29,7 +30,27 @@ def el(parent, tag, **attrs):
 
 
 def label(parent, x, y, value, size=15, **attrs):
-    el(parent, "text", x=x, y=y, font_size=size, fill=INK, **attrs).text = str(value)
+    attrs.setdefault("fill", INK)
+    el(parent, "text", x=x, y=y, font_size=size, **attrs).text = str(value)
+
+
+def ink_for(fill):
+    channels = [int(fill[i:i+2], 16)/255 for i in (1, 3, 5)]
+    linear = [c/12.92 if c <= .04045 else ((c+.055)/1.055)**2.4 for c in channels]
+    luminance = sum(c*w for c, w in zip(linear, (.2126, .7152, .0722)))
+    return "#000000" if luminance > .179 else "#ffffff"
+
+
+def numeric_bins(scale, sources):
+    evidence(scale, sources)
+    bounds = scale["bounds"]
+    colors = scale["colors"]
+    if (not bounds or any(type(b) not in (int, float) or not isfinite(b) for b in bounds)
+            or bounds != sorted(set(bounds)) or len(colors) != len(bounds)+1
+            or any(not re.fullmatch(r"#[0-9a-fA-F]{6}", c) for c in colors)):
+        raise ValueError("scale needs increasing finite bounds and one more RGB color than bounds")
+    titles = [f"x < {bounds[0]}"] + [f"{a} ≤ x < {b}" for a,b in zip(bounds, bounds[1:])] + [f"x ≥ {bounds[-1]}"]
+    return list(zip(colors, titles))
 
 
 def units(s):
@@ -111,6 +132,8 @@ def draw(model, sources):
     if not nodes or not lanes:
         raise ValueError("at least one node and layout lane required")
     palette = unique(model.get("palette", []))
+    scale = model.get("scale")
+    bins = numeric_bins(scale, sources) if scale is not None else []
     for item in palette.values():
         if not re.fullmatch(r"#[0-9a-fA-F]{6}", item["fill"]):
             raise ValueError(f"invalid RGB colour {item['fill']}")
@@ -123,6 +146,9 @@ def draw(model, sources):
             raise ValueError(f"{key}: invalid lane or column")
         if "class" in n and n["class"] not in palette:
             raise ValueError(f"{key}: unknown palette class")
+        if "measurement" in n and (not bins or "class" in n or "value" in n or
+                type(n["measurement"]) not in (int, float) or not isfinite(n["measurement"])):
+            raise ValueError(f"{key}: measurement requires a finite value and its own numeric scale")
         cells[n["lane"], n["column"]].append(key)
         lines[key] = wrap(n["label"], 17)
         heights[key] = H + 22 * (len(lines[key]) - 1)
@@ -159,15 +185,19 @@ def draw(model, sources):
         x, cy = centers[key]
         h = heights[key]
         fill = palette[n["class"]]["fill"] if "class" in n else "#ffffff"
+        value = n.get("value")
+        if "measurement" in n:
+            value = f"{n['measurement']} {scale.get('unit', '')}".strip()
+            fill = bins[bisect_right(scale["bounds"], n["measurement"])][0]
+        color = ink_for(fill)
         g = el(entities, "g", id="node-" + key, data_evidence=evidence(n, sources), data_lane=n["lane"])
         el(g, "title").text = n["label"] + " | " + " ".join(n["evidence"])
         el(g, "rect", x=x-W/2, y=cy-h/2, width=W, height=h, rx=12, fill=fill, stroke=INK, stroke_width=1.6)
-        el(g, "rect", x=x-W/2+4, y=cy-h/2+4, width=W-8, height=h-8, rx=9, fill="white", fill_opacity=".88")
-        label(g, x, cy-h/2+19, n["kind"], 12, text_anchor="middle")
+        label(g, x, cy-h/2+19, n["kind"], 12, text_anchor="middle", fill=color)
         for i, line in enumerate(lines[key]):
-            label(g, x, cy-h/2+45+22*i, line, 17, font_weight="bold", text_anchor="middle")
-        if "value" in n:
-            label(g, x, cy+h/2-8, n["value"], 13, text_anchor="middle")
+            label(g, x, cy-h/2+45+22*i, line, 17, font_weight="bold", text_anchor="middle", fill=color)
+        if value is not None:
+            label(g, x, cy+h/2-8, value, 13, text_anchor="middle", fill=color)
     warnings = []
     used = {}
     for key, e in edges.items():
@@ -201,13 +231,15 @@ def draw(model, sources):
     items = [("edge", k, STYLES[k][0]) for k in used]
     if any(e.get("uncertain") or e["kind"] == "unknown" for e in edges.values()):
         items.append(("uncertain", None, "uncertain"))
-    items += [("fill", k, v["label"]) for k, v in palette.items()]
+    items += [("fill", v["fill"], v["label"]) for v in palette.values()]
+    if bins:
+        items += [("fill", color, f"{scale['variable']} ({scale['unit']}) · {title}") for color, title in bins]
     cols = max(1, int((width - 72) / max(180, max((70+9*units(s) for _, _, s in items), default=180))))
     for i, (typ, key, title) in enumerate(items):
         x = 36 + (i % cols) * ((width-72)/cols)
         yy = y + 26 + (i // cols)*29
         if typ == "fill":
-            el(legend, "rect", x=x, y=yy-8, width=32, height=16, fill=palette[key]["fill"], stroke=INK)
+            el(legend, "rect", x=x, y=yy-8, width=32, height=16, fill=key, stroke=INK)
         else:
             edge_shape(legend, [(x, yy), (x+32, yy)], key or "unknown", typ=="uncertain")
         label(legend, x+43, yy+5, title, 14)
