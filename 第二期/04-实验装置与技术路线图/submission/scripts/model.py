@@ -2,7 +2,7 @@
 import csv
 import math
 import re
-from collections import Counter
+from collections import Counter, defaultdict
 from graphlib import CycleError, TopologicalSorter
 from itertools import combinations, pairwise
 
@@ -34,17 +34,41 @@ def table_check(spec, root):
     required = ("from", "to", "kind")
     if not set(required) <= fields.keys() or set(fields) - {*required, "label", "id"}:
         raise ValueError("columns must map from, to, kind; id and label are optional")
+    by_connection = defaultdict(list)
     with path.open(encoding="utf-8-sig", newline="") as f:
         reader = csv.DictReader(f, delimiter="\t" if path.suffix.lower() == ".tsv" else ",")
         where = cfg.get("where", {})
-        if not set(fields.values()).union(where) <= set(reader.fieldnames or []):
+        headers = reader.fieldnames or []
+        if len(headers) != len(set(headers)):
+            raise ValueError("ambiguous duplicate column in connection table")
+        if not set(fields.values()).union(where) <= set(headers):
             raise ValueError("connection table is missing a mapped column")
-        expected = Counter(tuple(row[col] for col in fields.values()) for row in reader
-                           if all(row[k] == v for k,v in where.items()))
+        for row in reader:
+            if all(row[k] == v for k,v in where.items()):
+                signature = tuple(row[col] for col in fields.values())
+                by_connection[signature].append((reader.line_num,row))
+    expected = Counter({key:len(rows) for key,rows in by_connection.items()})
     actual = Counter(tuple(edge[k] for k in fields) for edge in spec["edges"])
     if expected != actual:
         raise ValueError(f"connection table differs: missing={dict(expected-actual)} extra={dict(actual-expected)}")
-    return {"status": "matched", "rows": expected.total(), "sha256": digest(path), **cfg}
+    # A correct set of edges can still carry citations accidentally swapped between edges.
+    selectors = {ref:source["select"] for ref,source in spec["sources"].items()
+                 if "select" in source and input_path(root,source["file"]) == path}
+    bindings = {}
+    for edge in spec["edges"]:
+        candidates = by_connection[tuple(edge[k] for k in fields)]
+        cited = [ref for ref in edge["refs"] if ref in selectors]
+        supported = {}
+        for ref in cited:
+            column, value = selectors[ref]
+            matches = [line for line,row in candidates if row.get(column) == value]
+            if matches:
+                supported[ref] = matches
+        if cited and not supported:
+            raise ValueError(f"{edge['id']}: cited row {cited} does not support this connection in {cfg['file']}")
+        bindings[edge["id"]] = {"candidate_line_ends":[line for line,_ in candidates],
+                                "matching_refs":supported}
+    return {**cfg, "status":"matched", "rows":expected.total(), "sha256":digest(path), "bindings":bindings}
 
 
 def analyze(spec, evidence, root):

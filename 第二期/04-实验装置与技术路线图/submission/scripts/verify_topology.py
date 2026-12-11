@@ -49,8 +49,13 @@ def near(a,b):
 def verify(spec, xml, root):
     verify_references(xml)
     table = table_check(spec,root)
+    units = {g.get("id"):g for g in xml.xpath("//s:g[@id='layer.units']/s:g",namespaces=NS)}
+    if set(units) != {n["id"] for n in spec["nodes"]}:
+        raise ValueError("rendered equipment IDs differ from recipe")
     boxes, ports = [], {}
     for n in spec["nodes"]:
+        if units[n["id"]].get("data-sources") != " ".join(n["refs"]):
+            raise ValueError(f"{n['id']}: rendered source refs differ from recipe")
         box = n["box"]
         boxes.append(box)
         for port,(side,role) in n.get("ports",{}).items():
@@ -62,6 +67,8 @@ def verify(spec, xml, root):
     for g in groups:
         name = g.get("id")
         edge = edges[name]
+        if g.get("data-sources") != " ".join(edge["refs"]):
+            raise ValueError(f"{name}: rendered source refs differ from recipe")
         for key in ("from","to","kind"):
             if g.get("data-"+key) != edge[key]:
                 raise ValueError(f"{name}: rendered {key} differs")

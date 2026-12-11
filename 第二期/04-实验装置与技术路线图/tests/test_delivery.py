@@ -42,6 +42,25 @@ class SourceTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError,"missing"):
             build(self.spec)
 
+    def test_connection_cites_its_own_source_row(self):
+        _,_,table = build(self.spec)
+        self.assertEqual(table["bindings"]["F1"], {"candidate_line_ends":[2],"matching_refs":{"F1":[2]}})
+        self.spec["edges"][0]["refs"] = ["units","F2"]
+        with self.assertRaisesRegex(ValueError,"F1: cited row"):
+            build(self.spec)
+        # Text citations may supplement an independently matched table row.
+        self.spec["edges"][0]["refs"] = ["units"]
+        self.assertEqual(build(self.spec)[2]["bindings"]["F1"]["candidate_line_ends"],[2])
+
+    def test_rendered_evidence_mapping(self):
+        from draw import render
+        routes,_,_ = build(self.spec)
+        for item in ("F1","pump"):
+            xml = render(self.spec,routes)
+            xml.xpath("//*[@id=$key]",key=item)[0].set("data-sources","F2")
+            with self.subTest(item=item), self.assertRaisesRegex(ValueError,"rendered source refs differ"):
+                verify(self.spec,xml,EXAMPLE)
+
     def test_wrong_quantity_and_unit(self):
         for value in ("21 mL/min","12 L/min"):
             self.spec["nodes"][1]["lines"][-1] = value
