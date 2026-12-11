@@ -7,6 +7,7 @@ import unicodedata
 import xml.etree.ElementTree as ET
 
 from evidence import unique, evidence
+from routing import parallel_slots, place_label, route_edge
 
 # Labels, end geometry and colour are shared by plot and legend.
 STYLES = {
@@ -200,31 +201,25 @@ def draw(model, sources):
             label(g, x, cy+h/2-8, value, 13, text_anchor="middle", fill=color)
     warnings = []
     used = {}
+    slots = parallel_slots(edges)
+    label_obstacles = [(k, (x-W/2, cy-heights[k]/2, x+W/2, cy+heights[k]/2))
+                       for k, (x, cy) in centers.items()]
     for key, e in edges.items():
         a, b, kind = e["from"], e["to"], e["kind"]
         if kind not in STYLES or a not in centers or b not in centers:
             raise ValueError(f"{key}: unknown endpoint or relation type")
         g = el(arcs, "g", id="edge-" + key, data_from=a, data_to=b, data_kind=kind,
                data_evidence=evidence(e, sources))
-        start, end = centers[a], centers[b]
-        bends = [tuple(p) for p in e.get("via", [])]
-        if not bends and start[0] >= end[0] and start[1] == end[1]:
-            roof = start[1] - max(heights[a], heights[b])/2 - 20
-            bends = [(start[0]+32, roof), (end[0]-32, roof)]
-        route = [start, *bends, end]
-        route[0] = port(start, route[1], heights[a])
-        route[-1] = port(end, route[-2], heights[b])
-        if any(not (0 <= x <= width and 0 <= yy <= y) for x, yy in route):
-            raise ValueError(f"{key}: waypoint outside drawing")
+        route, hits = route_edge(e, slots[key], centers, heights, W, (width, y), crosses, port)
         edge_shape(g, route, kind, e.get("uncertain", False))
-        for other, c in centers.items():
-            if other not in (a, b) and any(crosses(p, q, c, W, heights[other]) for p, q in zip(route, route[1:])):
-                warnings.append(f"{key} crosses node {other}; adjust via or columns")
+        warnings.extend(f"{key} crosses node {other}; adjust via or columns" for other in hits)
         tag = e.get("label", STYLES[kind][0])
         el(g, "title").text = tag
         used[kind] = True
-        p, q = max(zip(route, route[1:]), key=lambda pair: hypot(pair[1][0]-pair[0][0], pair[1][1]-pair[0][1]))
-        lx, ly = e.get("label_at", [(p[0]+q[0])/2, (p[1]+q[1])/2-5])
+        lx, ly, box, hits = place_label(e, route, max(8, units(tag)*7.1), label_obstacles, (width,y))
+        label_obstacles.append(("label-" + key, box))
+        if hits:
+            warnings.append(f"{key} label overlaps {', '.join(hits)}; adjust label_at")
         label(g, lx, ly, tag, 12, text_anchor="middle", font_weight="bold")
     y += 20
     label(legend, 36, y, model.get("legend_title", "Legend"), 16, font_weight="bold")

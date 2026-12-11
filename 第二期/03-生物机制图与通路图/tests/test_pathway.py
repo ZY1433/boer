@@ -85,6 +85,8 @@ class PathwayTests(unittest.TestCase):
     def test_wrong_evidence_dangling_edge_and_obstructed_route(self):
         sources = resolve_sources(self.model["sources"], self.root)
         self.model["edges"][0]["to"] = "s"
+        self.assertFalse(any("crosses node b" in w for w in draw(self.model, sources)[1]))
+        self.model["edges"][0]["via"] = [[400,176]]
         self.assertTrue(any("crosses node b" in w for w in draw(self.model, sources)[1]))
         self.model["edges"][0]["to"] = "missing"
         with self.assertRaises(ValueError):
@@ -92,6 +94,24 @@ class PathwayTests(unittest.TestCase):
         self.model["sources"][0]["quote"] = "absent text"
         with self.assertRaises(ValueError):
             resolve_sources(self.model["sources"], self.root)
+
+    def test_parallel_relations_and_label_overrides(self):
+        edges = self.model["edges"] = [
+            dict(id=key, kind=kind, evidence=["s2"], **{"from":a, "to":b})
+            for key, kind, a, b in [("bind","binding","r","b"), ("modify","modification","r","b"),
+                                     ("reverse","activation","b","r")]]
+        sources = resolve_sources(self.model["sources"], self.root)
+        raw, warnings = draw(self.model, sources)
+        self.assertEqual(warnings, [])
+        svg = ET.fromstring(raw)
+        groups = [svg.find(f".//*[@id='edge-{e['id']}']") for e in edges]
+        paths = [g.find("s:polyline", NS).get("points").split() for g in groups]
+        self.assertEqual(len({min(tuple(p),tuple(reversed(p))) for p in paths}),3)
+        labels = [g.find("s:text", NS) for g in groups]
+        self.assertEqual(len({(t.get("x"), t.get("y")) for t in labels}),3)
+        for e in edges:
+            e["label_at"] = [290,170]
+        self.assertTrue(any("label overlaps" in w for w in draw(self.model, sources)[1]))
 
     def test_numeric_boundary_uses_same_color_in_plot_and_legend(self):
         self.model["scale"] = dict(variable="sample", unit="a.u.", bounds=[0], colors=["#efefef", "#142641"], evidence=["s2"])
