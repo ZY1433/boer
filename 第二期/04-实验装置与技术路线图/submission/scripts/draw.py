@@ -2,6 +2,7 @@
 import math
 import re
 import unicodedata
+from collections import Counter
 from itertools import pairwise
 
 from lxml import etree as ET
@@ -96,7 +97,7 @@ def shape(group, n):
 
 def stroke(group, points, kind):
     color, dash, _ = STYLES[kind]
-    mark(group,"polyline",points=" ".join(f"{x:g},{y:g}" for x,y in points),
+    mark(group,"polyline",points=" ".join(f"{x},{y}" for x,y in points),
          fill="none",stroke="none" if dash else color,stroke_width=2.6,stroke_linejoin="round")
     if dash:
         # Some PDF backends silently render polyline dash arrays as a solid stroke.
@@ -130,10 +131,22 @@ def render(spec,routes):
     right,bottom = max(x for x,y in coords)+24,max(y for x,y in coords)+26
     kinds = list(dict.fromkeys(e["kind"] for e in spec["edges"]))
     legend = [(kind,spec.get("legend",{}).get(kind, STYLES[kind][2])) for kind in kinds]
-    captions = [(e["id"],e["label"]) for e in spec["edges"] if e.get("label")]
+    multiport = set()
+    for node in spec["nodes"]:
+        ports = node.get("ports",{})
+        side_counts = Counter(port[0] for port in ports.values())
+        multiport.update(node["id"]+"."+name for name,port in ports.items() if side_counts[port[0]]>1)
+    captions = {}
+    for edge in spec["edges"]:
+        caption = edge.get("label","")
+        if multiport.intersection((edge["from"],edge["to"])):
+            sep = " — " if caption else ""
+            caption += f"{sep}{edge['from']} → {edge['to']}"
+        if caption:
+            captions[edge["id"]] = caption
     legend_width = sum(width(v,13)+62 for _,v in legend)+24
     w = max(right-x0, width(spec["title"],23)+48, legend_width,
-            max((width(f"{k}   {v}",14)+48 for k,v in captions),default=0))
+            max((width(f"{k}   {v}",14)+48 for k,v in captions.items()),default=0))
     h = bottom-y0 + 52 + 22*len(captions)
     mm = spec.get("width_mm",180)
     if not math.isfinite(mm) or mm <= 0:
@@ -157,7 +170,7 @@ def render(spec,routes):
         points = routes[e["id"]]
         stroke(group,points,e["kind"])
         mark(group,"title").text = f"{e['from']} → {e['to']}   {e.get('label','')}"
-        if e.get("label"):
+        if e["id"] in captions:
             # A short reference sits beside a wire. Its full description stays in the key.
             tag_w = width(e["id"],12)+4
             segments = sorted(pairwise(points), key=lambda s: -math.dist(*s))
@@ -188,6 +201,6 @@ def render(spec,routes):
         stroke(key,[(sx,bottom+21),(sx+28,bottom+21)],kind)
         text(key,sx+35,bottom+25,value,13)
         sx += width(value,13)+62
-    for i,(ref,caption) in enumerate(captions):
+    for i,(ref,caption) in enumerate(captions.items()):
         text(key,x0+24,bottom+49+i*22,f"{ref}   {caption}",14)
     return ET.ElementTree(root)

@@ -8,7 +8,7 @@ from pathlib import Path
 
 from lxml import etree as ET
 from model import table_check
-from routing import anchor, clear
+from routing import SIDES, clear, node_ports
 from sources import read_json
 
 NS = {"s":"http://www.w3.org/2000/svg"}
@@ -58,8 +58,7 @@ def verify(spec, xml, root):
             raise ValueError(f"{n['id']}: rendered source refs differ from recipe")
         box = n["box"]
         boxes.append(box)
-        for port,(side,role) in n.get("ports",{}).items():
-            ports[n["id"]+"."+port] = anchor(box,side)
+        ports.update(node_ports(n))
     groups = xml.xpath("//s:g[@id='layer.connections']/s:g",namespaces=NS)
     edges = {e["id"]:e for e in spec["edges"]}
     if sorted(e.get("id") for e in groups) != sorted(edges):
@@ -76,9 +75,16 @@ def verify(spec, xml, root):
         if len(lines) != 1:
             raise ValueError(f"{name}: expected one connection centerline")
         coords = points(lines[0])
-        if len(coords)<2 or not near(coords[0],ports[edge["from"]]) or not near(coords[-1],ports[edge["to"]]):
+        start,end = ports[edge["from"]],ports[edge["to"]]
+        if len(coords)<2 or not near(coords[0],start.surface) or not near(coords[-1],end.surface):
             raise ValueError(f"{name}: rendered endpoints differ from source ports")
-        if any(not clear(a,b,boxes) for a,b in pairwise(coords)):
+        for port,neighbor in ((start,coords[1]),(end,coords[-2])):
+            dx,dy = SIDES[port.side]
+            vx,vy = neighbor[0]-port.envelope[0],neighbor[1]-port.envelope[1]
+            if vx*dx + vy*dy <= 0 or abs(vx*dy-vy*dx) > .01:
+                raise ValueError(f"{name}: route approaches {port.node} from the wrong side")
+        outer = [start.envelope,*coords[1:-1],end.envelope]
+        if any(not clear(a,b,boxes) for a,b in pairwise(outer)):
             raise ValueError(f"{name}: route enters equipment or is diagonal")
         arrows = g.findall("s:polygon",NS)
         if edge["kind"] == "assembly" and not arrows:

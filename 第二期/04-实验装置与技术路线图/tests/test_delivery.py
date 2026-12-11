@@ -13,8 +13,9 @@ BASE = Path(__file__).resolve().parents[1]/"submission"
 EXAMPLE = BASE/"examples"
 sys.path.insert(0,str(BASE/"scripts"))
 from finish import finish
-from draw import fit_lines
+from draw import fit_lines, render
 from model import analyze
+from routing import node_ports
 from sources import read_json, resolve_sources
 from verify_topology import verify
 from compare_checks import variants
@@ -53,7 +54,6 @@ class SourceTests(unittest.TestCase):
         self.assertEqual(build(self.spec)[2]["bindings"]["F1"]["candidate_line_ends"],[2])
 
     def test_rendered_evidence_mapping(self):
-        from draw import render
         routes,_,_ = build(self.spec)
         for item in ("F1","pump"):
             xml = render(self.spec,routes)
@@ -79,6 +79,42 @@ class SourceTests(unittest.TestCase):
             build(self.spec)
         self.spec["edges"][2]["kind"] = "return"
         build(self.spec)
+
+    def test_two_outlets_on_same_face_and_swapped_drawing(self):
+        outlets = self.spec["nodes"][2]["ports"]
+        outlets.update(reject=["E","out",0.25],filtrate=["E","out",0.75])
+        routes,_,_ = build(self.spec)
+        self.assertEqual(routes["R1"][0],(698,109))
+        self.assertEqual(routes["F3"][0],(698,147))
+        xml = render(self.spec,routes)
+        self.assertEqual(verify(self.spec,xml,EXAMPLE)["checked_edges"],4)
+        self.assertIn("filter.reject → tank.return", "".join(xml.getroot().itertext()))
+        line = xml.xpath("//*[@id='F3']/*[local-name()='polyline']")[0]
+        coords = line.get("points").split()
+        line.set("points"," ".join(["698,109",*coords[1:]]))
+        with self.assertRaisesRegex(ValueError,"F3: rendered endpoints"):
+            verify(self.spec,xml,EXAMPLE)
+
+    def test_off_center_port_ends_on_visible_curved_or_sloped_surface(self):
+        n = self.spec["nodes"][0]
+        n["ports"]["return"] = ["N","in",0.25]
+        for shape,top in (("vessel",100-10*(.75**.5)),("decision",109),("milestone",90)):
+            n["shape"] = shape
+            with self.subTest(shape=shape):
+                routes,_,_ = build(self.spec)
+                self.assertAlmostEqual(routes["R1"][-1][0],78)
+                self.assertAlmostEqual(routes["R1"][-1][1],top)
+                verify(self.spec,render(self.spec,routes),EXAMPLE)
+
+    def test_invalid_port_positions(self):
+        n = self.spec["nodes"][2]
+        for fraction in (False,0,1,float("nan"),"0.3"):
+            n["ports"]["reject"] = ["E","out",fraction]
+            with self.subTest(fraction=fraction), self.assertRaisesRegex(ValueError,"port fraction"):
+                node_ports(n)
+        n["ports"].update(reject=["E","out",0.25],filtrate=["E","out",0.25])
+        with self.assertRaisesRegex(ValueError,"overlapping ports"):
+            build(self.spec)
 
     def test_overlap(self):
         self.spec["nodes"][1]["box"] = self.spec["nodes"][0]["box"]

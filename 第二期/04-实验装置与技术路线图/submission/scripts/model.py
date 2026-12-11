@@ -7,7 +7,7 @@ from graphlib import CycleError, TopologicalSorter
 from itertools import combinations, pairwise
 
 from quantities import audit_label
-from routing import SIDES, anchor, route
+from routing import node_ports, route
 from sources import digest, input_path, source_ids
 
 STYLES = {
@@ -92,12 +92,7 @@ def analyze(spec, evidence, root):
         if n["shape"] not in SHAPES or not n.get("lines") or not all(n["lines"]):
             raise ValueError(f"missing node shape or label at {name}")
         nodes[name] = n["box"]
-        seen_sides = set()
-        for label, (side, role) in n.get("ports", {}).items():
-            if not label or side not in SIDES or role not in ("in","out","both") or side in seen_sides:
-                raise ValueError(f"invalid/overlapping port at {name}.{label}")
-            seen_sides.add(side)
-            ports[name+"."+label] = (anchor(n["box"],side), side, role, name)
+        ports.update(node_ports(n))
     for (a,(x,y,w,h)), (b,(xx,yy,ww,hh)) in combinations(nodes.items(),2):
         if x < xx+ww and xx < x+w and y < yy+hh and yy < y+h:
             raise ValueError(f"overlapping units {a} and {b}")
@@ -107,14 +102,15 @@ def analyze(spec, evidence, root):
         key, kind = e["id"], e["kind"]
         if kind not in STYLES or e["from"] not in ports or e["to"] not in ports or e["from"] == e["to"]:
             raise ValueError(f"{key}: invalid flow type or endpoint")
-        a, sa, ra, na = ports[e["from"]]
-        b, sb, rb, nb = ports[e["to"]]
-        if kind != "assembly" and (ra == "in" or rb == "out"):
+        start, end = ports[e["from"]], ports[e["to"]]
+        if kind != "assembly" and (start.role == "in" or end.role == "out"):
             raise ValueError(f"{key}: port direction conflicts with {e['from']} -> {e['to']}")
         if kind == "sequence":
-            graph.add(nb,na)
-        routes[key] = route(a,sa,b,sb,list(nodes.values()),used,e.get("via"))
-        used.extend(pairwise(routes[key]))
+            graph.add(end.node,start.node)
+        path = route(start.envelope,start.side,end.envelope,end.side,list(nodes.values()),used,e.get("via"))
+        path[0],path[-1] = start.surface,end.surface
+        routes[key] = path
+        used.extend(pairwise(path))
     try:
         tuple(graph.static_order())
     except CycleError as exc:

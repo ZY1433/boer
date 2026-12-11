@@ -1,14 +1,61 @@
 """Orthogonal routing between physical anchors on rectangular equipment envelopes."""
 from heapq import heappop, heappush
 from itertools import pairwise
+from dataclasses import dataclass
+from math import dist, sqrt
 
 SIDES = {"W": (-1, 0), "E": (1, 0), "N": (0, -1), "S": (0, 1)}
 
 
-def anchor(box, side):
-    x, y, w, h = box
-    dx, dy = SIDES[side]
-    return (x + w * (dx + 1) / 2, y + h * (dy + 1) / 2)
+@dataclass(frozen=True)
+class Port:
+    node: str
+    role: str
+    side: str
+    envelope: tuple
+    surface: tuple
+
+
+def node_ports(node):
+    """Locate named nozzles on the exact SVG contour and on its routing envelope."""
+    x,y,w,h = node["box"]
+    ports = {}
+    for name, declaration in node.get("ports",{}).items():
+        if not name or not isinstance(declaration,list) or len(declaration) not in (2,3):
+            raise ValueError(f"{node['id']}.{name}: expected [side, role, optional fraction]")
+        side,role = declaration[:2]
+        fraction = declaration[2] if len(declaration)==3 else 0.5
+        if side not in SIDES or role not in ("in","out","both"):
+            raise ValueError(f"{node['id']}.{name}: invalid port side or role")
+        if type(fraction) not in (int,float) or not 0 < fraction < 1:
+            raise ValueError(f"{node['id']}.{name}: port fraction must be between 0 and 1")
+        horizontal = side in ("N","S")
+        along = w if horizontal else h
+        depth = h if horizontal else w
+        px = x + (w*fraction if horizontal else w*(side=="E"))
+        py = y + (h*(side=="S") if horizontal else h*fraction)
+        inset = contour_inset(node["shape"], w,h, along,depth, fraction,horizontal)
+        dx,dy = SIDES[side]
+        surface = (px-dx*inset,py-dy*inset)
+        if any(dist(surface,p.surface) < 9 for p in ports.values() if p.side == side):
+            raise ValueError(f"{node['id']}.{name}: overlapping ports; separate their fractions or enlarge node")
+        ports[node["id"]+"."+name] = Port(node["id"],role,side,(px,py),surface)
+    return ports
+
+
+def contour_inset(shape, w,h, along,depth, fraction,horizontal):
+    """Distance from a bounding-box edge to the drawn outline along its inward normal."""
+    if shape == "decision":
+        return depth*abs(fraction-.5)
+    if shape == "vessel":
+        rx,ry = w/2,min(h/6,10)
+    else:
+        radius = h/2 if shape == "milestone" else 5
+        rx,ry = min(w/2,radius),min(h/2,radius)
+    run,rise = (rx,ry) if horizontal else (ry,rx)
+    # Inside the straight span the inset is zero. In a corner use the ellipse.
+    t = max(0.0, 1 - along*min(fraction,1-fraction)/run)
+    return rise*(1-sqrt(1-t*t))
 
 
 def stub(point, side):
