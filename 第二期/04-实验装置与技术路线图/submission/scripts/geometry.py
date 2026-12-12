@@ -19,12 +19,15 @@ def pdf_text(pdf):
             words = line.xpath("./*[local-name()='word']")
             rows.append((" ".join(w.text or "" for w in words),
                          tuple(float(line.get(k)) for k in ("xMin", "yMin", "xMax", "yMax"))))
-        return "pdftotext", rows
+        return "pdftotext", rows, None
     with fitz.open(pdf) as doc:
         rows = []
+        sizes = []
         for run in doc[0].get_texttrace():
             if run["type"] == 3 or run.get("opacity", 1) == 0:
                 continue
+            if run["chars"] and run["size"] > 0:
+                sizes.append(run["size"])
             if abs(run["dir"][1]) > .01 or run["dir"][0] < 0:
                 rows.append(("".join(chr(c[0]) for c in run["chars"]), run["bbox"]))
                 continue
@@ -40,7 +43,7 @@ def pdf_text(pdf):
                 previous = (origin[0], origin[1], bounds[2])
             if chars:
                 rows.append(join_chars(chars))
-        return "PyMuPDF", rows
+        return "PyMuPDF", rows, min(sizes, default=None)
 
 
 def join_chars(chars):
@@ -105,8 +108,8 @@ def crosses(a, b, box):
     return lo < hi
 
 
-def audit_layout(svg, pdf, page):
-    reader, runs = pdf_text(pdf)
+def audit_layout(svg, pdf, page, min_font_pt=None):
+    reader, runs, smallest = pdf_text(pdf)
     project = svg_projection(svg, page)
     labels = defaultdict(list)
     frames = {}
@@ -162,6 +165,16 @@ def audit_layout(svg, pdf, page):
             if overlap(box, other):
                 issue("text_overlap", target, box, other=name, other_bbox_pt=[round(a,2) for a in other])
         active.append((box, target))
-    return {"status": "issues" if issues else "checked" if placed else "review",
+    warnings = []
+    threshold = min_font_pt if min_font_pt is not None else 7.0
+    if smallest is None or smallest + .01 < threshold:
+        finding = {"kind":"font_size_unverified" if smallest is None else "small_print",
+                   "minimum_pt":smallest, "threshold_pt":threshold}
+        if min_font_pt is None:
+            warnings.append(finding)
+        else:
+            issues.append(finding)
+    return {"status": "issues" if issues else "review" if warnings or not placed else "checked",
+            "minimum_font_pt":smallest, "warnings":warnings,
             "reader": reader, "pdf_text_runs": len(placed), "node_frames": len(frames),
             "polyline_routes": len(routes), "issues": issues}

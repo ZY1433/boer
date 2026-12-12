@@ -64,6 +64,8 @@ def run(args):
             cmd.append("--require-embedded-fonts")
         if args.require_font:
             cmd.extend(["--require-font",args.require_font])
+        if args.min_font_pt is not None:
+            cmd.extend(["--min-font-pt",str(args.min_font_pt)])
         subprocess.run(cmd,check=True)
         draft["artifacts"].update(pdf="exports/figure.pdf",png="exports/figure.png",
                                   export_check="exports/export-check.json")
@@ -86,6 +88,7 @@ if __name__ == "__main__":
     p.add_argument("--dpi",type=int,default=300)
     p.add_argument("--require-font")
     p.add_argument("--require-embedded-fonts",action="store_true")
+    p.add_argument("--min-font-pt",type=float)
     try:
         run(p.parse_args())
     except (KeyError,ValueError,OSError,TypeError,IndexError,subprocess.SubprocessError,ET.XMLSyntaxError) as exc:

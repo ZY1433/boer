@@ -1,5 +1,6 @@
 """Render the SVG to a physical-size PDF and derive the PNG from that PDF."""
 import argparse
+import math
 import re
 import shutil
 import subprocess
@@ -70,10 +71,13 @@ def main():
     parser.add_argument("--dpi", type=int, default=300)
     parser.add_argument("--require-font", help="require this PDF face, e.g. Helvetica")
     parser.add_argument("--require-embedded-fonts", action="store_true")
+    parser.add_argument("--min-font-pt", type=float, help="require measured PDF text at or above this size")
     parser.add_argument("--backend", choices=("auto", "inkscape", "cairosvg", "pymupdf"), default="auto")
     args = parser.parse_args()
     if args.dpi <= 0:
         parser.error("dpi must be positive")
+    if args.min_font_pt is not None and not (math.isfinite(args.min_font_pt) and args.min_font_pt > 0):
+        parser.error("min-font-pt must be finite and positive")
     src = args.svg.resolve()
     svg = ET.parse(str(src), ET.XMLParser(resolve_entities=False, no_network=True)).getroot()
     expected = [parts_in_points(svg.get(dim)) for dim in ("width", "height")]
@@ -105,7 +109,7 @@ def main():
                     rgb.save(png.with_name("print.png"), dpi=(args.dpi, args.dpi))
                 requested_fonts = sorted({node.get("font-family") for node in svg.iter()
                                           if node.get("font-family")})
-                layout = audit_layout(svg, pdf, size)
+                layout = audit_layout(svg, pdf, size, args.min_font_pt)
                 # Create final files in the delivery directory so its access rules apply.
                 shutil.copyfile(pdf, args.out/"figure.pdf")
                 shutil.copyfile(png.with_name("print.png"), args.out/"figure.png")

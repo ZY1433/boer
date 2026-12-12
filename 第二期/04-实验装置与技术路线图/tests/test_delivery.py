@@ -132,6 +132,35 @@ class SourceTests(unittest.TestCase):
 
 
 class DeliveryTests(unittest.TestCase):
+    def test_long_route_folds_and_measures_actual_type(self):
+        source = read_json(EXAMPLE/"stages/recipe.json")
+        source["nodes"] = [{"id":f"n{i}", "shape":"step", "lines":["Calibration"],
+                            "ports":{"a":["W","in"],"b":["E","out"]}, "refs":["acquire"]}
+                           for i in range(8)]
+        source["edges"] = [{"id":f"e{i}","from":f"n{i}.b","to":f"n{i+1}.a",
+                            "kind":"sequence","refs":["parallel"]} for i in range(7)]
+        original = copy.deepcopy(source)
+        placed = place_stages(source)
+        self.assertEqual(source,original)
+        self.assertEqual(len({n["box"][1] for n in placed["nodes"]}),3)
+        self.assertEqual(placed["nodes"][2]["ports"]["b"],["S","out"])
+        self.assertEqual(place_stages({**source,"fixed_ports":True})["nodes"][2]["ports"]["b"],["E","out"])
+        with tempfile.TemporaryDirectory() as tmp:
+            spec = Path(tmp)/"route.json"
+            spec.write_text(json.dumps(source),encoding="utf8")
+            folder = EXAMPLE/"stages"
+            cmd = [sys.executable,"-B",str(BASE/"scripts/run.py"),str(folder/"case.json"),
+                   str(spec),str(folder)]
+            for floor in (7,12):
+                out = Path(tmp)/str(floor)
+                result = subprocess.run([*cmd,str(out),"--min-font-pt",str(floor)],capture_output=True)
+                self.assertEqual(result.returncode == 0, floor == 7, result.stderr)
+                layout = read_json(out/"exports/export-check.json")["layout"]
+                self.assertGreater(layout["minimum_font_pt"],7)
+                self.assertEqual(read_json(out/"topology-check.json")["checked_edges"],7)
+                if floor == 12:
+                    self.assertEqual(layout["issues"][0]["kind"],"small_print")
+
     def test_stage_layout_replays_parallel_dependencies(self):
         folder = EXAMPLE/"stages"
         recipe = read_json(folder/"recipe.json")
