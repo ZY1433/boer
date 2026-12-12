@@ -6,7 +6,7 @@
 
 | 字段 | 填法 |
 | --- | --- |
-| title、width_mm、font | 可见图名、物理宽度（缺省 180 mm）、已安装且覆盖所用字符的字体。画布按内容自动扩展并保持比例。提供了印刷高宽时按要求调整布局与 SVG 物理尺寸后重新导出。 |
+| title、width_mm、font | 可见图名、物理宽度（缺省 180 mm）、已安装且覆盖所用字符的字体。标题、流型图例和逐线说明按印刷宽度换行，续行与说明对齐。长英文标识请使用简洁的边 ID，将释义放在 label。指定印刷高宽时按要求调整布局与 SVG 物理尺寸后重新导出。 |
 | layout | 材料只规定步骤依赖时可用 `"layout":"stages"`。此时 nodes 可省略 box，用可选 size 指定宽高。按 sequence 分层，同层按节点原顺序分行。纯步骤、判定及里程碑图在没有固定 box、via 或其他流型时可按印刷宽度蛇形折行。同层并行节点保持同列。仅对至多两个常规 W 入、E 出的逻辑端口自动调向，`"fixed_ports":true` 保留方向。输出 recipe.json 保存最终框和端口。 |
 | sources | ID 对应 file 与定位。文本用 1 起始闭区间 lines 和可选 quote。CSV/TSV 用 select 的列名与原始键值。PDF 用 1 起始 page 与唯一的 quote。图上位置可用 locator，脚本记录文件哈希，位置和含义需看原图复核。 |
 | nodes | 每项含唯一 id、shape、box、lines、ports、refs。box 是左上角 x、y、宽、高。lines 各行独立可编辑。shape 可选 vessel、pump、filter、sensor、unit、step、decision、milestone、valve、mixer、exchanger。最后三种是带独立可编辑符号的功能块，高度至少 32。条件和数量写入相应节点的实际文字。 |

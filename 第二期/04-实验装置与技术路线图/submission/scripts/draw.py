@@ -44,20 +44,24 @@ def text(parent, x,y, value, size, anchor="start", **attrs):
     node.text = value
 
 
+def wrap(value, usable, size):
+    """Break on word boundaries or between CJK characters, preserving identifiers."""
+    lines = []
+    for paragraph in value.splitlines():
+        current = ""
+        for token in re.findall(r"[\u2e80-\u9fff]|[^\s\u2e80-\u9fff]+|\s+",paragraph):
+            if current.strip() and token.strip() and width(current+token,size) > usable:
+                lines.append(current.rstrip())
+                current = ""
+            current += token
+        if current.strip():
+            lines.append(current.strip())
+    return lines
+
+
 def fit_lines(original, usable, room, node_id):
-    # Preserve explicit paragraph breaks. Prefer word breaks in Latin text and
-    # allow individual CJK ideographs to wrap without introducing a space.
     for size in range(17,10,-1):
-        lines = []
-        for paragraph in original:
-            current = ""
-            for token in re.findall(r"[\u2e80-\u9fff]|[^\s\u2e80-\u9fff]+|\s+",paragraph):
-                if current.strip() and token.strip() and width(current+token,size) > usable:
-                    lines.append(current.rstrip())
-                    current = ""
-                current += token
-            if current.strip():
-                lines.append(current.strip())
+        lines = [line for paragraph in original for line in wrap(paragraph,usable,size)]
         if lines and len(lines)*1.22*size <= room and max(width(s,size) for s in lines) <= usable:
             return lines,size
     raise ValueError(f"{node_id}: enlarge box or split its label")
@@ -140,6 +144,29 @@ def stroke(group, points, kind, color=None):
         mark(group,"polygon",points=f"{x},{y} {x-10*dx+4*dy},{y-10*dy-4*dx} {x-10*dx-4*dy},{y-10*dy+4*dx}",fill=color)
 
 
+def legend_rows(legend, captions, available, small):
+    """Pack swatches and flow descriptions without widening the entire figure."""
+    entries = []
+    left, top, row_height = 0, 0, 0
+    for kind, value in legend:
+        lines = wrap(value, available-35, small)
+        if not lines:
+            raise ValueError(f"{kind}: supply a visible legend label")
+        used = 35 + max(width(line, small) for line in lines)
+        if left and left+used > available:
+            top += row_height
+            row_height = left = 0
+        entries.append((kind, left, top, lines))
+        left += used+27
+        row_height = max(row_height, 20*len(lines))
+    notes = []
+    for name, caption in captions.items():
+        indent = width(name+"   ",14)
+        for index, line in enumerate(wrap(caption, available-indent, 14)):
+            notes.append((indent, line) if index else (0, f"{name}   {line}"))
+    return entries, top+max(0,row_height-20), notes
+
+
 def render(spec,routes):
     boxes = [n["box"] for n in spec["nodes"]]
     coords = [(x,y) for x,y,_,_ in boxes] + [(x+w,y+h) for x,y,w,h in boxes]
@@ -165,18 +192,29 @@ def render(spec,routes):
         if caption:
             captions[edge["id"]] = caption
     legend_width = sum(width(v,13)+62 for _,v in legend)+24
-    w = max(right-x0, width(spec["title"],23)+48, legend_width,
-            max((width(f"{k}   {v}",14)+48 for k,v in captions.items()),default=0))
-    h = bottom-y0 + 52 + 22*len(captions)
     mm = spec.get("width_mm",180)
     if not math.isfinite(mm) or mm <= 0:
         raise ValueError("width_mm must be positive")
+    width_pt = mm*72/25.4
+    label_width = max((width(f"{k}   {v}",14)+48 for k,v in captions.items()),default=0)
+    preferred = max(width(spec["title"],23)+48, legend_width, label_width)
+    w = max(right-x0, min(preferred, width_pt*13/7))
+    title_lines = wrap(spec["title"], w-48, 23)
+    if not title_lines:
+        raise ValueError("supply a visible title")
+    y0 -= 28*(len(title_lines)-1)
+    tag_size = min(14, max(12, math.ceil(7*w/width_pt)))
+    key_size = max(13, tag_size)
+    entries, extra, notes = legend_rows(legend, captions, w-48, key_size)
+    h = bottom-y0 + 52 + extra + 22*len(notes)
     root = ET.Element(f"{{{SVG}}}svg", nsmap={None:SVG,"inkscape":INK},
                       viewBox=f"{x0:g} {y0:g} {w:g} {h:g}",width=f"{mm}mm",height=f"{mm*h/w:.5f}mm")
     root.set("font-family",spec.get("font","sans-serif"))
     mark(root,"title").text = spec["title"]
     mark(root,"rect",x=x0,y=y0,width=w,height=h,fill="#ffffff")
-    text(layer(root,"title"),x0+24,y0+36,spec["title"],23,font_weight="bold")
+    heading = layer(root,"title")
+    for index, line in enumerate(title_lines):
+        text(heading,x0+24,y0+36+28*index,line,23,font_weight="bold")
     wires,units,labels,key = [layer(root,k) for k in ("connections","units","annotations","legend")]
     for n in spec["nodes"]:
         group = mark(units,"g",id=n["id"],data_sources=" ".join(n["refs"]),
@@ -192,21 +230,21 @@ def render(spec,routes):
         mark(group,"title").text = f"{e['from']} → {e['to']}   {e.get('label','')}"
         if e["id"] in captions:
             # A short reference sits beside a wire. Its full description stays in the key.
-            tag_w = width(e["id"],12)+4
+            tag_w = width(e["id"],tag_size)+4
             segments = sorted(pairwise(points), key=lambda s: -math.dist(*s))
             placed = False
             for (a,b),(c,d) in segments:
                 for t in (.5,.3,.7):
                     mx,my = a+(c-a)*t,b+(d-b)*t
-                    for tx,ty in ([(mx,my-5),(mx,my+16)] if b==d else
+                    for tx,ty in ([(mx,my-5),(mx,my+tag_size+4)] if b==d else
                                   [(mx+6+tag_w/2,my+4),(mx-6-tag_w/2,my+4)]):
-                        l,r,top,bt = tx-tag_w/2,tx+tag_w/2,ty-12,ty+2
-                        if not (x0+2 <= l and r <= x0+w-2 and y0+40 <= top and bt <= bottom):
+                        l,r,top,bt = tx-tag_w/2,tx+tag_w/2,ty-tag_size,ty+3
+                        if not (x0+2 <= l and r <= x0+w-2 and y0+40+28*(len(title_lines)-1) <= top and bt <= bottom):
                             continue
                         if any(l<x+bw and x<r and top<y+bh and y<bt for x,y,bw,bh in occupied):
                             continue
                         occupied.append((l,top,r-l,bt-top))
-                        text(labels,tx,ty,e["id"],12,"middle")
+                        text(labels,tx,ty,e["id"],tag_size,"middle")
                         placed = True
                         break
                     if placed:
@@ -216,11 +254,11 @@ def render(spec,routes):
             if not placed:
                 raise ValueError(f"{e['id']}: widen spacing for the connection label")
     mark(key,"line",x1=x0+20,x2=x0+w-20,y1=bottom,y2=bottom,stroke="#c3d2d4")
-    sx = x0+24
-    for kind,value in legend:
-        stroke(key,[(sx,bottom+21),(sx+28,bottom+21)],kind,colors.get(kind))
-        text(key,sx+35,bottom+25,value,13)
-        sx += width(value,13)+62
-    for i,(ref,caption) in enumerate(captions.items()):
-        text(key,x0+24,bottom+49+i*22,f"{ref}   {caption}",14)
+    for kind,left,top,lines in entries:
+        sx, sy = x0+24+left, bottom+top+21
+        stroke(key,[(sx,sy),(sx+28,sy)],kind,colors.get(kind))
+        for i,line in enumerate(lines):
+            text(key,sx+35,sy+4+20*i,line,key_size)
+    for i,(indent,line) in enumerate(notes):
+        text(key,x0+24+indent,bottom+49+extra+i*22,line,14)
     return ET.ElementTree(root)

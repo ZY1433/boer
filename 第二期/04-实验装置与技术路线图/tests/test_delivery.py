@@ -157,6 +157,24 @@ class SourceTests(unittest.TestCase):
         self.assertGreater(len(lines),1)
         self.assertEqual("".join(lines),"参考图采集之后同时计算两种校正结果")
 
+    def test_title_and_long_legend_wrap_without_losing_port_names(self):
+        self.spec["title"] = "Water filtration loop with independent outlet monitoring and return regulation"
+        self.spec["legend"] = {"liquid":"Forward feed and filtered water delivery to the collection vessel",
+                               "return":"Return of the retained fraction through the recirculation valve"}
+        self.spec["nodes"][2]["ports"].update(reject=["E","out",.23],filtrate=["E","out",.77])
+        del self.spec["connection_table"]["columns"]["label"]
+        self.spec["edges"][2]["label"] = ("Upper outlet returns the retained fraction via the return valve "
+                                         "to the same tank without passing through the collection vessel")
+        xml = render(self.spec,build(self.spec)[0])
+        view_width = float(xml.getroot().get("viewBox").split()[2])
+        self.assertLessEqual(view_width,180*72/25.4*13/7+.01)
+        heading = xml.xpath("//*[@id='layer.title']/*[local-name()='text']/text()")
+        self.assertGreater(len(heading),1)
+        self.assertEqual(" ".join(heading),self.spec["title"])
+        notes = xml.xpath("//*[@id='layer.legend']/*[local-name()='text']/text()")
+        self.assertIn(self.spec["edges"][2]["label"]+" — filter.reject → tank.return"," ".join(notes))
+        self.assertEqual(verify(self.spec,xml,EXAMPLE)["checked_edges"],4)
+
 
 class DeliveryTests(unittest.TestCase):
     def test_named_field_types_and_closed_schema(self):
