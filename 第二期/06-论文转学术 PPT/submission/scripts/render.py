@@ -8,7 +8,19 @@ from pathlib import Path
 
 import fitz
 
+from reading import thumbnail
 from sources import digest, normalized, read, write
+
+
+def glyph_centers(page, textpage):
+    # The font ascent/descent of a CJK glyph can span adjacent table rows.
+    # Bucket each glyph exactly once, in the original content stream order.
+    for block in page.get_text("rawdict", textpage=textpage)["blocks"]:
+        for line in block.get("lines", []):
+            for span in line["spans"]:
+                for char in span["chars"]:
+                    x0, y0, x1, y1 = char["bbox"]
+                    yield (x0+x1)/2, (y0+y1)/2, char["c"]
 
 
 def inspect_pdf(pdf, mapping, previews):
@@ -20,6 +32,7 @@ def inspect_pdf(pdf, mapping, previews):
         for page, planned in zip(document, mapping["pages"]):
             issues, rects = [], []
             textpage = page.get_textpage()
+            glyphs = list(glyph_centers(page, textpage)) if any(o.get("cells") for o in planned["objects"]) else []
             for obj in planned["objects"]:
                 x, y, w, h = obj["box_pt"]
                 region = fitz.Rect(x, y, x+w, y+h)
@@ -34,15 +47,28 @@ def inspect_pdf(pdf, mapping, previews):
                         issues.append(f"text missing in assigned region: {expected}")
                 for cell in obj.get("cells", []):
                     left, top, width, height = cell["box_pt"]
-                    cell_rect = fitz.Rect(left, top, left+width, top+height) + (-1, -1, 1, 1)
-                    actual = normalized(page.get_textbox(cell_rect, textpage=textpage))
+                    actual = normalized("".join(c for cx, cy, c in glyphs
+                                                if left <= cx < left+width and top <= cy < top+height))
                     if actual != normalized(cell["text"]):
                         issues.append(f"cell ({cell['row']}, {cell['column']}) expected "
                                       f"{cell['text']!r}, rendered {actual!r}")
                 if obj["kind"] == "figure":
-                    if not any((fitz.Rect(info["bbox"]) & region).get_area() > 0.02 * region.get_area()
-                               for info in page.get_image_info()):
+                    images = page.get_image_info()
+                    if not obj.get("images") and not any((fitz.Rect(i["bbox"]) & region).get_area()
+                                                         > 0.02 * region.get_area() for i in images):
                         issues.append("source figure not detected in its assigned region")
+                    for panel in obj.get("images", []):
+                        a, b, pw, ph = panel["box_pt"]
+                        rect = fitz.Rect(a, b, a+pw, b+ph)
+                        if not any((fitz.Rect(i["bbox"]) & rect).get_area() > .9*pw*ph for i in images):
+                            issues.append(f"{panel['evidence']}: image missing in assigned region")
+                            continue
+                        actual = thumbnail(page.get_pixmap(matrix=fitz.Matrix(2, 2), clip=rect, alpha=False))
+                        before = bytes.fromhex(panel["gray_40x24"])
+                        difference = sum(abs(l-r) for l, r in zip(before, actual, strict=True))/len(before)
+                        # Tolerate export resampling. Flag gross swaps and occlusion for manual review.
+                        if difference > 6:
+                            issues.append(f"{panel['evidence']}: rendered crop differs (mean gray error {difference:.1f})")
             name = f"slide-{page.number+1:02}.png"
             pix = page.get_pixmap(matrix=fitz.Matrix(1.4, 1.4), alpha=False)
             pix.save(previews/name)
@@ -56,7 +82,8 @@ def inspect_pdf(pdf, mapping, previews):
 def render(folder, office):
     deck = folder/"presentation.pptx"
     mapping = read(folder/"evidence.json")
-    report = {"status": "partial", "deck_sha256": digest(deck), "issues": []}
+    report = {"status": "partial", "case_id": mapping["case_id"], "deck_sha256": digest(deck),
+              "evidence_sha256": digest(folder/"evidence.json"), "issues": []}
     try:
         if mapping["deck_sha256"] != report["deck_sha256"]:
             raise ValueError("PPTX changed since evidence mapping; rebuild the revision")

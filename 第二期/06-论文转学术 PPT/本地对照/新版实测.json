@@ -1,0 +1,993 @@
+{
+  "published_attempt": 155176,
+  "published_commit": "37a4019",
+  "fault_replay": {
+    "published": {
+      "scripts": {
+        "charts.py": "48e717ee4e45bef533ac09cf72fbc24cb271dfc6205e969251b90a7e5582ea3a",
+        "deck.py": "1776ae011069e7211696dd1be7149fa5b499ae701200c981ed1247563017b706",
+        "render.py": "7232cdbf79f054fe23d97ce1e8fcffc84229f3a4eda30353e08103bc25ccc44f",
+        "result.py": "93ed51b4684f4ffd67ac78a4adbad3158b4e1789f04f3d573120b10dd0547415",
+        "sources.py": "987df3d220b5f49abf5bc42a82c82aa94b6b21eec695578d96d7d352d74a6b36"
+      },
+      "cases": {
+        "example": {
+          "blocked": false
+        },
+        "resnet": {
+          "blocked": false
+        },
+        "attention": {
+          "blocked": false
+        },
+        "swap_language": {
+          "blocked": false
+        },
+        "swap_model": {
+          "blocked": false
+        },
+        "reverse_resnet": {
+          "blocked": false
+        },
+        "reverse_time": {
+          "blocked": false
+        },
+        "swap_cells": {
+          "blocked": false
+        },
+        "invent_notes": {
+          "blocked": false
+        },
+        "white_crop": {
+          "blocked": false
+        },
+        "wrong_unit": {
+          "blocked": true,
+          "reason": "slide 2: 'Median error fell from 18 ms to 12 s': number/unit ['12s'] absent from cited excerpt; correct or explain conversion"
+        },
+        "fake_quote": {
+          "blocked": true,
+          "reason": "result: quote absent at PDF page 2..2"
+        }
+      },
+      "charts": {
+        "attention": {
+          "wrong": 92,
+          "blocked_wrong": 0,
+          "valid": 4,
+          "blocked_valid": 0
+        },
+        "resnet": {
+          "wrong": 92,
+          "blocked_wrong": 0,
+          "valid": 4,
+          "blocked_valid": 0
+        }
+      },
+      "case_mismatch_blocked": false
+    },
+    "candidate": {
+      "scripts": {
+        "bindings.py": "c53f55fd9d70b7a1f8eb902f58e9ad1a25c0229d33e26a9c2b1f99d4a89bd2d7",
+        "charts.py": "48e717ee4e45bef533ac09cf72fbc24cb271dfc6205e969251b90a7e5582ea3a",
+        "claims.py": "a670e962701d353d08b2fa193bbf4e391171802809472db7e0fc818cb7c1ba83",
+        "deck.py": "91c1f3c1f1465c184446aa208be41037aa44d97629ee2cc5b85a8528439482f0",
+        "prepare.py": "e1e87c5df53b9b553b656c8719d3a5bc6d433980be299a18b8bfe6cba0b8f871",
+        "render.py": "c5137c4cee2fe830d5e33bbb55353aae5c9f01e842ed705b7bb31cb09a00fc70",
+        "result.py": "d4124382ca17de008b14b4f208ddca903c1de778007f89699a377bbbd6bd0071",
+        "sources.py": "b53aefa7127af5be2b5c3efe53a8ab6c616f85ecbf62cfd91b501424a229963d"
+      },
+      "cases": {
+        "example": {
+          "blocked": false
+        },
+        "resnet": {
+          "blocked": false
+        },
+        "attention": {
+          "blocked": false
+        },
+        "swap_language": {
+          "blocked": true,
+          "reason": "slide 2: bd: axis mismatch, source row/column 'Base'/'EN-DE', display 'Base'/'EN-FR'. Check source_labels or point references"
+        },
+        "swap_model": {
+          "blocked": true,
+          "reason": "slide 2: bd: axis mismatch, source row/column 'Base'/'EN-DE', display 'Big'/'EN-DE'. Check source_labels or point references"
+        },
+        "reverse_resnet": {
+          "blocked": true,
+          "reason": "slide 2: mixed change [(27.94, 28.54), (27.88, 25.03)]: check the universal claim and comparison_axis"
+        },
+        "reverse_time": {
+          "blocked": true,
+          "reason": "slide 2: reversed source comparison: 12ms to 18ms"
+        },
+        "swap_cells": {
+          "blocked": true,
+          "reason": "slide 3: table (2,2) Before: expected 18ms, got 12ms"
+        },
+        "invent_notes": {
+          "blocked": true,
+          "reason": "slide 2: notes: 'Median error reached 120 ms in 40 sensors.': number/unit ['120ms', '40'] absent from cited excerpt; correct or explain conversion"
+        },
+        "white_crop": {
+          "blocked": true,
+          "reason": "slide 2: figure: blank or empty crop on page 2"
+        },
+        "wrong_unit": {
+          "blocked": true,
+          "reason": "slide 2: 'Median error fell from 18 ms to 12 s': number/unit ['12s'] absent from cited excerpt; correct or explain conversion"
+        },
+        "fake_quote": {
+          "blocked": true,
+          "reason": "result: quote absent at PDF page 2..2"
+        }
+      },
+      "charts": {
+        "attention": {
+          "wrong": 92,
+          "blocked_wrong": 92,
+          "valid": 4,
+          "blocked_valid": 0
+        },
+        "resnet": {
+          "wrong": 92,
+          "blocked_wrong": 92,
+          "valid": 4,
+          "blocked_valid": 0
+        }
+      },
+      "case_mismatch_blocked": true
+    }
+  },
+  "paired_delivery": [
+    {
+      "case": "BERT",
+      "version": "published",
+      "shortened_quotes": [
+        "intro",
+        "protocol"
+      ],
+      "build_seconds": 1.669,
+      "render": "render_checked",
+      "issues": [],
+      "seconds": 11.44,
+      "checks": {
+        "layout": true,
+        "budget": true,
+        "editable_titles": true,
+        "notes": true,
+        "source_image": true,
+        "native_data": true,
+        "pdf": true
+      },
+      "common_file_checks": true,
+      "timing_per_slide": [
+        22,
+        33,
+        43,
+        22
+      ],
+      "accepted": true
+    },
+    {
+      "case": "BERT",
+      "version": "candidate",
+      "shortened_quotes": [],
+      "build_seconds": 1.646,
+      "render": "render_checked",
+      "issues": [],
+      "seconds": 11.161,
+      "checks": {
+        "layout": true,
+        "budget": true,
+        "editable_titles": true,
+        "notes": true,
+        "source_image": true,
+        "native_data": true,
+        "labels": true,
+        "outline": true,
+        "pdf": true
+      },
+      "common_file_checks": true,
+      "timing_per_slide": [
+        22,
+        33,
+        43,
+        22
+      ],
+      "accepted": true
+    },
+    {
+      "case": "BERT",
+      "version": "candidate",
+      "shortened_quotes": [],
+      "build_seconds": 1.255,
+      "render": "render_checked",
+      "issues": [],
+      "seconds": 10.534,
+      "checks": {
+        "layout": true,
+        "budget": true,
+        "editable_titles": true,
+        "notes": true,
+        "source_image": true,
+        "native_data": true,
+        "labels": true,
+        "outline": true,
+        "pdf": true
+      },
+      "common_file_checks": true,
+      "timing_per_slide": [
+        22,
+        33,
+        43,
+        22
+      ],
+      "accepted": true
+    },
+    {
+      "case": "BERT",
+      "version": "published",
+      "shortened_quotes": [
+        "intro",
+        "protocol"
+      ],
+      "build_seconds": 1.33,
+      "render": "render_checked",
+      "issues": [],
+      "seconds": 11.521,
+      "checks": {
+        "layout": true,
+        "budget": true,
+        "editable_titles": true,
+        "notes": true,
+        "source_image": true,
+        "native_data": true,
+        "pdf": true
+      },
+      "common_file_checks": true,
+      "timing_per_slide": [
+        22,
+        33,
+        43,
+        22
+      ],
+      "accepted": true
+    },
+    {
+      "case": "BERT",
+      "version": "published",
+      "shortened_quotes": [
+        "intro",
+        "protocol"
+      ],
+      "build_seconds": 1.454,
+      "render": "render_checked",
+      "issues": [],
+      "seconds": 10.854,
+      "checks": {
+        "layout": true,
+        "budget": true,
+        "editable_titles": true,
+        "notes": true,
+        "source_image": true,
+        "native_data": true,
+        "pdf": true
+      },
+      "common_file_checks": true,
+      "timing_per_slide": [
+        22,
+        33,
+        43,
+        22
+      ],
+      "accepted": true
+    },
+    {
+      "case": "BERT",
+      "version": "candidate",
+      "shortened_quotes": [],
+      "build_seconds": 1.081,
+      "render": "render_checked",
+      "issues": [],
+      "seconds": 10.817,
+      "checks": {
+        "layout": true,
+        "budget": true,
+        "editable_titles": true,
+        "notes": true,
+        "source_image": true,
+        "native_data": true,
+        "labels": true,
+        "outline": true,
+        "pdf": true
+      },
+      "common_file_checks": true,
+      "timing_per_slide": [
+        22,
+        33,
+        43,
+        22
+      ],
+      "accepted": true
+    },
+    {
+      "case": "MobileNet",
+      "version": "candidate",
+      "shortened_quotes": [],
+      "build_seconds": 1.335,
+      "render": "render_checked",
+      "issues": [],
+      "seconds": 11.445,
+      "checks": {
+        "layout": true,
+        "budget": true,
+        "editable_titles": true,
+        "notes": true,
+        "source_image": true,
+        "native_data": true,
+        "labels": true,
+        "outline": true,
+        "pdf": true
+      },
+      "common_file_checks": true,
+      "timing_per_slide": [
+        22,
+        33,
+        43,
+        22
+      ],
+      "accepted": true
+    },
+    {
+      "case": "MobileNet",
+      "version": "published",
+      "shortened_quotes": [
+        "intro"
+      ],
+      "build_seconds": 1.102,
+      "render": "needs_review",
+      "issues": [
+        "slide 3: cell (1, 1) expected '模型', rendered '模型完整卷积'",
+        "slide 3: cell (2, 1) expected '完整卷积', rendered '完整卷积可分离卷积'"
+      ],
+      "seconds": 10.748,
+      "checks": {
+        "layout": true,
+        "budget": true,
+        "editable_titles": true,
+        "notes": true,
+        "source_image": true,
+        "native_data": true,
+        "pdf": true
+      },
+      "common_file_checks": true,
+      "timing_per_slide": [
+        22,
+        33,
+        43,
+        22
+      ],
+      "accepted": false
+    },
+    {
+      "case": "MobileNet",
+      "version": "published",
+      "shortened_quotes": [
+        "intro"
+      ],
+      "build_seconds": 0.995,
+      "render": "needs_review",
+      "issues": [
+        "slide 3: cell (1, 1) expected '模型', rendered '模型完整卷积'",
+        "slide 3: cell (2, 1) expected '完整卷积', rendered '完整卷积可分离卷积'"
+      ],
+      "seconds": 10.986,
+      "checks": {
+        "layout": true,
+        "budget": true,
+        "editable_titles": true,
+        "notes": true,
+        "source_image": true,
+        "native_data": true,
+        "pdf": true
+      },
+      "common_file_checks": true,
+      "timing_per_slide": [
+        22,
+        33,
+        43,
+        22
+      ],
+      "accepted": false
+    },
+    {
+      "case": "MobileNet",
+      "version": "candidate",
+      "shortened_quotes": [],
+      "build_seconds": 0.943,
+      "render": "render_checked",
+      "issues": [],
+      "seconds": 10.072,
+      "checks": {
+        "layout": true,
+        "budget": true,
+        "editable_titles": true,
+        "notes": true,
+        "source_image": true,
+        "native_data": true,
+        "labels": true,
+        "outline": true,
+        "pdf": true
+      },
+      "common_file_checks": true,
+      "timing_per_slide": [
+        22,
+        33,
+        43,
+        22
+      ],
+      "accepted": true
+    },
+    {
+      "case": "MobileNet",
+      "version": "candidate",
+      "shortened_quotes": [],
+      "build_seconds": 0.865,
+      "render": "render_checked",
+      "issues": [],
+      "seconds": 9.857,
+      "checks": {
+        "layout": true,
+        "budget": true,
+        "editable_titles": true,
+        "notes": true,
+        "source_image": true,
+        "native_data": true,
+        "labels": true,
+        "outline": true,
+        "pdf": true
+      },
+      "common_file_checks": true,
+      "timing_per_slide": [
+        22,
+        33,
+        43,
+        22
+      ],
+      "accepted": true
+    },
+    {
+      "case": "MobileNet",
+      "version": "published",
+      "shortened_quotes": [
+        "intro"
+      ],
+      "build_seconds": 1.068,
+      "render": "needs_review",
+      "issues": [
+        "slide 3: cell (1, 1) expected '模型', rendered '模型完整卷积'",
+        "slide 3: cell (2, 1) expected '完整卷积', rendered '完整卷积可分离卷积'"
+      ],
+      "seconds": 9.785,
+      "checks": {
+        "layout": true,
+        "budget": true,
+        "editable_titles": true,
+        "notes": true,
+        "source_image": true,
+        "native_data": true,
+        "pdf": true
+      },
+      "common_file_checks": true,
+      "timing_per_slide": [
+        22,
+        33,
+        43,
+        22
+      ],
+      "accepted": false
+    },
+    {
+      "case": "XGBoost",
+      "version": "published",
+      "shortened_quotes": [
+        "intro",
+        "protocol"
+      ],
+      "build_seconds": 1.503,
+      "render": "render_checked",
+      "issues": [],
+      "seconds": 10.504,
+      "checks": {
+        "layout": true,
+        "budget": true,
+        "editable_titles": true,
+        "notes": true,
+        "source_image": true,
+        "preserved": true,
+        "native_data": true,
+        "pdf": true
+      },
+      "common_file_checks": true,
+      "timing_per_slide": [
+        22,
+        33,
+        43,
+        22
+      ],
+      "accepted": true
+    },
+    {
+      "case": "XGBoost",
+      "version": "candidate",
+      "shortened_quotes": [],
+      "build_seconds": 1.407,
+      "render": "render_checked",
+      "issues": [],
+      "seconds": 11.714,
+      "checks": {
+        "layout": true,
+        "budget": true,
+        "editable_titles": true,
+        "notes": true,
+        "source_image": true,
+        "preserved": true,
+        "native_data": true,
+        "labels": true,
+        "outline": true,
+        "pdf": true
+      },
+      "common_file_checks": true,
+      "timing_per_slide": [
+        22,
+        33,
+        43,
+        22
+      ],
+      "accepted": true
+    },
+    {
+      "case": "XGBoost",
+      "version": "candidate",
+      "shortened_quotes": [],
+      "build_seconds": 1.9,
+      "render": "render_checked",
+      "issues": [],
+      "seconds": 12.09,
+      "checks": {
+        "layout": true,
+        "budget": true,
+        "editable_titles": true,
+        "notes": true,
+        "source_image": true,
+        "preserved": true,
+        "native_data": true,
+        "labels": true,
+        "outline": true,
+        "pdf": true
+      },
+      "common_file_checks": true,
+      "timing_per_slide": [
+        22,
+        33,
+        43,
+        22
+      ],
+      "accepted": true
+    },
+    {
+      "case": "XGBoost",
+      "version": "published",
+      "shortened_quotes": [
+        "intro",
+        "protocol"
+      ],
+      "build_seconds": 1.91,
+      "render": "render_checked",
+      "issues": [],
+      "seconds": 13.639,
+      "checks": {
+        "layout": true,
+        "budget": true,
+        "editable_titles": true,
+        "notes": true,
+        "source_image": true,
+        "preserved": true,
+        "native_data": true,
+        "pdf": true
+      },
+      "common_file_checks": true,
+      "timing_per_slide": [
+        22,
+        33,
+        43,
+        22
+      ],
+      "accepted": true
+    },
+    {
+      "case": "XGBoost",
+      "version": "published",
+      "shortened_quotes": [
+        "intro",
+        "protocol"
+      ],
+      "build_seconds": 1.797,
+      "render": "render_checked",
+      "issues": [],
+      "seconds": 12.82,
+      "checks": {
+        "layout": true,
+        "budget": true,
+        "editable_titles": true,
+        "notes": true,
+        "source_image": true,
+        "preserved": true,
+        "native_data": true,
+        "pdf": true
+      },
+      "common_file_checks": true,
+      "timing_per_slide": [
+        22,
+        33,
+        43,
+        22
+      ],
+      "accepted": true
+    },
+    {
+      "case": "XGBoost",
+      "version": "candidate",
+      "shortened_quotes": [],
+      "build_seconds": 1.602,
+      "render": "render_checked",
+      "issues": [],
+      "seconds": 12.591,
+      "checks": {
+        "layout": true,
+        "budget": true,
+        "editable_titles": true,
+        "notes": true,
+        "source_image": true,
+        "preserved": true,
+        "native_data": true,
+        "labels": true,
+        "outline": true,
+        "pdf": true
+      },
+      "common_file_checks": true,
+      "timing_per_slide": [
+        22,
+        33,
+        43,
+        22
+      ],
+      "accepted": true
+    }
+  ],
+  "public_builders": {
+    "attention": {
+      "inputs": {
+        "paper": "bdfaa68d8984f0dc02beaca527b76f207d99b666d31d1da728ee0728182df697",
+        "jiang": "56319206e5a98add93e5b1841bacfdf9662728f5bdab07ed6bc131e47a9f8b09",
+        "small": "484ee84d1b718dd8bc3b845b76f038050351ad0d66f2246f1d4e86194d903065",
+        "pptx": "2be8667f6663cbc513e8b12c6f9da52ac31677e29d402b4578fd45b77b73759a",
+        "potx": "33e8acfb68fb1edf148129b1c344db98f59f171059f79abf992858db9e4c2abe",
+        "figure": "996cceb12138d58f74fa428827a85035b7602f559cc1fbfcfd55842b9b58b19c"
+      },
+      "runs": [
+        {
+          "case": "paper",
+          "builder": "own",
+          "build_exit": 0,
+          "checks": {
+            "pages_and_layout": true,
+            "editable_titles": true,
+            "notes_and_locators": true,
+            "figure": true,
+            "master_and_theme": true,
+            "native_data": true,
+            "rendered_claims": true,
+            "rendered_visual": true
+          },
+          "seconds": 3.85
+        },
+        {
+          "case": "paper",
+          "builder": "jiang",
+          "build_exit": 0,
+          "checks": {
+            "pages_and_layout": true,
+            "editable_titles": true,
+            "notes_and_locators": true,
+            "figure": true,
+            "master_and_theme": true,
+            "native_data": true,
+            "rendered_claims": true,
+            "rendered_visual": true
+          },
+          "seconds": 3.53
+        },
+        {
+          "case": "paper",
+          "builder": "small",
+          "build_exit": 0,
+          "checks": {
+            "pages_and_layout": true,
+            "editable_titles": true,
+            "notes_and_locators": true,
+            "figure": true,
+            "master_and_theme": true,
+            "native_data": true,
+            "rendered_claims": true,
+            "rendered_visual": true
+          },
+          "seconds": 3.03
+        },
+        {
+          "case": "template",
+          "builder": "own",
+          "build_exit": 0,
+          "checks": {
+            "pages_and_layout": true,
+            "editable_titles": true,
+            "notes_and_locators": true,
+            "figure": true,
+            "master_and_theme": true,
+            "native_data": true,
+            "rendered_claims": true,
+            "rendered_visual": true
+          },
+          "seconds": 3.32
+        },
+        {
+          "case": "template",
+          "builder": "jiang",
+          "build_exit": 0,
+          "checks": {
+            "pages_and_layout": true,
+            "editable_titles": true,
+            "notes_and_locators": true,
+            "figure": true,
+            "master_and_theme": true,
+            "native_data": true,
+            "rendered_claims": true,
+            "rendered_visual": true
+          },
+          "seconds": 3.55
+        },
+        {
+          "case": "template",
+          "builder": "small",
+          "build_exit": 1,
+          "error": "ValueError: file '<fixture>\\lab.potx' is not a PowerPoint file, content type is 'application/vnd.openxmlformats-officedocument.presentationml.template.main+xml'",
+          "seconds": 0.76
+        },
+        {
+          "case": "native-chart",
+          "builder": "own",
+          "build_exit": 0,
+          "checks": {
+            "pages_and_layout": true,
+            "editable_titles": true,
+            "notes_and_locators": true,
+            "figure": true,
+            "master_and_theme": true,
+            "native_data": true,
+            "rendered_claims": true,
+            "rendered_visual": true
+          },
+          "seconds": 4.23
+        },
+        {
+          "case": "native-chart",
+          "builder": "jiang",
+          "build_exit": 0,
+          "checks": {
+            "pages_and_layout": true,
+            "editable_titles": true,
+            "notes_and_locators": true,
+            "figure": true,
+            "master_and_theme": true,
+            "native_data": false,
+            "rendered_claims": true,
+            "rendered_visual": true
+          },
+          "seconds": 3.29
+        },
+        {
+          "case": "native-chart",
+          "builder": "small",
+          "build_exit": 0,
+          "checks": {
+            "pages_and_layout": true,
+            "editable_titles": true,
+            "notes_and_locators": true,
+            "figure": true,
+            "master_and_theme": true,
+            "native_data": true,
+            "rendered_claims": true,
+            "rendered_visual": true
+          },
+          "seconds": 3.2
+        }
+      ]
+    },
+    "resnet": {
+      "inputs": {
+        "paper": "1e0651b6810ecba34a3dbc5b5b0209226f889004607c1f203540a48d64e5a93a",
+        "jiang": "56319206e5a98add93e5b1841bacfdf9662728f5bdab07ed6bc131e47a9f8b09",
+        "small": "484ee84d1b718dd8bc3b845b76f038050351ad0d66f2246f1d4e86194d903065",
+        "pptx": "2be8667f6663cbc513e8b12c6f9da52ac31677e29d402b4578fd45b77b73759a",
+        "potx": "33e8acfb68fb1edf148129b1c344db98f59f171059f79abf992858db9e4c2abe",
+        "figure": "c9929ef7a8ac7174250f1624f54443be1a997d8fd3e04a3b8091996bf9657942"
+      },
+      "runs": [
+        {
+          "case": "paper",
+          "builder": "own",
+          "build_exit": 0,
+          "checks": {
+            "pages_and_layout": true,
+            "editable_titles": true,
+            "notes_and_locators": true,
+            "figure": true,
+            "master_and_theme": true,
+            "native_data": true,
+            "rendered_claims": true,
+            "rendered_visual": true
+          },
+          "seconds": 4.11
+        },
+        {
+          "case": "paper",
+          "builder": "jiang",
+          "build_exit": 0,
+          "checks": {
+            "pages_and_layout": true,
+            "editable_titles": true,
+            "notes_and_locators": true,
+            "figure": true,
+            "master_and_theme": true,
+            "native_data": true,
+            "rendered_claims": true,
+            "rendered_visual": true
+          },
+          "seconds": 3.27
+        },
+        {
+          "case": "paper",
+          "builder": "small",
+          "build_exit": 0,
+          "checks": {
+            "pages_and_layout": true,
+            "editable_titles": true,
+            "notes_and_locators": true,
+            "figure": true,
+            "master_and_theme": true,
+            "native_data": true,
+            "rendered_claims": true,
+            "rendered_visual": true
+          },
+          "seconds": 3.13
+        },
+        {
+          "case": "template",
+          "builder": "own",
+          "build_exit": 0,
+          "checks": {
+            "pages_and_layout": true,
+            "editable_titles": true,
+            "notes_and_locators": true,
+            "figure": true,
+            "master_and_theme": true,
+            "native_data": true,
+            "rendered_claims": true,
+            "rendered_visual": true
+          },
+          "seconds": 3.85
+        },
+        {
+          "case": "template",
+          "builder": "jiang",
+          "build_exit": 0,
+          "checks": {
+            "pages_and_layout": true,
+            "editable_titles": true,
+            "notes_and_locators": true,
+            "figure": true,
+            "master_and_theme": true,
+            "native_data": true,
+            "rendered_claims": true,
+            "rendered_visual": true
+          },
+          "seconds": 3.28
+        },
+        {
+          "case": "template",
+          "builder": "small",
+          "build_exit": 1,
+          "error": "ValueError: file '<fixture>\\lab.potx' is not a PowerPoint file, content type is 'application/vnd.openxmlformats-officedocument.presentationml.template.main+xml'",
+          "seconds": 0.67
+        },
+        {
+          "case": "native-chart",
+          "builder": "own",
+          "build_exit": 0,
+          "checks": {
+            "pages_and_layout": true,
+            "editable_titles": true,
+            "notes_and_locators": true,
+            "figure": true,
+            "master_and_theme": true,
+            "native_data": true,
+            "rendered_claims": true,
+            "rendered_visual": true
+          },
+          "seconds": 3.73
+        },
+        {
+          "case": "native-chart",
+          "builder": "jiang",
+          "build_exit": 0,
+          "checks": {
+            "pages_and_layout": true,
+            "editable_titles": true,
+            "notes_and_locators": true,
+            "figure": true,
+            "master_and_theme": true,
+            "native_data": false,
+            "rendered_claims": true,
+            "rendered_visual": true
+          },
+          "seconds": 3.27
+        },
+        {
+          "case": "native-chart",
+          "builder": "small",
+          "build_exit": 0,
+          "checks": {
+            "pages_and_layout": true,
+            "editable_titles": true,
+            "notes_and_locators": true,
+            "figure": true,
+            "master_and_theme": true,
+            "native_data": true,
+            "rendered_claims": true,
+            "rendered_visual": true
+          },
+          "seconds": 3.79
+        }
+      ]
+    }
+  },
+  "examples": {
+    "BERT": {
+      "pages": 4,
+      "render": "render_checked",
+      "review": [],
+      "office": "LibreOffice 26.2.7.1 e622f5ba2d4a5aac2ee008b985c4f2ee1624426a",
+      "deck_sha256": "bc6ff10d6d405e5cccd9741e18406115d997bbabb2e3121c38ebf48e356e3360",
+      "pdf_sha256": "21cd5134d81820e7a87faad2dc0ea3c8a34ac1f54001b8e7d9cd025389567cbf"
+    },
+    "MobileNet": {
+      "pages": 4,
+      "render": "render_checked",
+      "review": [],
+      "office": "LibreOffice 26.2.7.1 e622f5ba2d4a5aac2ee008b985c4f2ee1624426a",
+      "deck_sha256": "9f9c5dd25ee26f1c306f4204b6a2ff1d866081cb64f98b28d05163f56e33a4e2",
+      "pdf_sha256": "62e50de6b22bf5bb66f57772ed657360212a7de97fccc7ccc572b308c07777a4"
+    },
+    "XGBoost": {
+      "pages": 4,
+      "render": "render_checked",
+      "review": [],
+      "office": "LibreOffice 26.2.7.1 e622f5ba2d4a5aac2ee008b985c4f2ee1624426a",
+      "deck_sha256": "22541d7f63742a706471eb1079cac3889aa0e4d088e3cd180543288662f1b640",
+      "pdf_sha256": "747e357015277fb340a13a98bfe7c74faa8ef7c7a3603a4e55b52f84f7534b5b"
+    }
+  }
+}

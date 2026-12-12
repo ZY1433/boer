@@ -12,7 +12,7 @@ from pptx import Presentation
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path[:0] = [str(ROOT/"submission"/name) for name in ("scripts", "examples")]
-from deck import build
+from deck import build, verify_panels
 from make_example import generate
 from render import inspect_pdf, render
 from result import install
@@ -65,6 +65,54 @@ class Delivery(unittest.TestCase):
                 with self.assertRaisesRegex(ValueError, msg):
                     build(self.path, self.revision)
                 self.assertFalse((self.revision/"presentation.pptx").exists())
+
+    def test_focus_uses_visible_verified_locator_and_keeps_slot(self):
+        self.plan["sources"]["paper"]["display"] = "Lab"
+        block = self.plan["slides"][1]["blocks"][0]
+        block.update(focus=True, cite=["setup"])
+        with self.assertRaisesRegex(ValueError, "cite must select"):
+            self.make()
+        block["cite"] = ["figure"]
+        self.plan["slides"][2]["blocks"][1]["center"] = True
+        self.make()
+        slide = Presentation(self.revision/"presentation.pptx").slides[1]
+        shape = slide.placeholders[1]
+        self.assertIn("Lab   ·   p. 2   ·   Fig. 1", shape.text)
+        self.assertTrue(shape.text_frame.paragraphs[0].font.bold)
+        record = read(self.revision/"evidence.json")["pages"][1]["objects"][1]
+        self.assertEqual(record["texts"], shape.text.splitlines())
+
+    def test_two_panels_reopen_and_detect_swap_in_export(self):
+        data = self.plan["evidence"]
+        for ref, top in [("before", .30), ("after", .37)]:
+            data[ref] = {**data["figure"], "crop": [.075, top, .68, top+.055]}
+        self.plan["slides"][1]["blocks"][1] = {"slot": 2, "kind": "figure", "panels": ["before", "after"]}
+        self.make()
+        deck = Presentation(self.revision/"presentation.pptx")
+        mapping = read(self.revision/"evidence.json")
+        obj = mapping["pages"][1]["objects"][-1]
+        panels = obj["images"]
+        self.assertEqual([p["evidence"] for p in panels], ["before", "after"])
+        self.assertLess(sum(panels[0]["box_pt"][1::2]), panels[1]["box_pt"][1])
+        pics = [s for s in deck.slides[1].shapes if s.shape_type.name == "PICTURE"]
+        self.assertEqual(len(pics), 2)
+        for swap in (False, True):
+            dest = self.work/f"pair-{swap}.pdf"
+            with fitz.open() as doc:
+                page = doc.new_page(width=deck.slide_width/12700, height=deck.slide_height/12700)
+                for record, shape in zip(panels, pics[::-1] if swap else pics, strict=True):
+                    x, y, w, h = record["box_pt"]
+                    page.insert_image(fitz.Rect(x, y, x+w, y+h), stream=shape.image.blob)
+                doc.save(dest)
+            result = inspect_pdf(dest, {"pages": [{"objects": [obj]}]}, self.work/f"views-{swap}")
+            self.assertEqual(len(result["issues"]), 2 if swap else 0, result)
+        pics[0].top += 1200
+        with self.assertRaisesRegex(ValueError, "saved image differs"):
+            verify_panels(deck, mapping["pages"])
+        data["after"] = data["before"]
+        self.revision = self.out/"duplicate"
+        with self.assertRaisesRegex(ValueError, "same crop"):
+            self.make()
 
     def test_record_and_column_match(self):
         path = self.src/"记录.csv"
@@ -149,6 +197,23 @@ class Delivery(unittest.TestCase):
         self.assertEqual(report["status"], "partial")
         self.assertFalse((self.revision/"presentation.pdf").exists())
 
+    def test_fill_rejects_visible_prompts_but_keeps_fixed_template_text(self):
+        path = self.src/"lab-template.pptx"
+        template = Presentation(path)
+        self.plan.update(mode="fill", slides=[self.plan["slides"][1]], slide_count=1, duration_seconds=45)
+        self.plan["slides"][0]["blocks"].pop()
+        template.slides[0].placeholders[2].text = "替换此处示例图"
+        template.save(path)
+        self.plan["template"]["sha256"] = digest(path)
+        with self.assertRaisesRegex(ValueError, "unreplaced prompt"):
+            self.make()
+        template.slides[0].placeholders[2].text = "Research seminar"
+        template.save(path)
+        self.plan["template"]["sha256"] = digest(path)
+        self.make()
+        new = Presentation(self.revision/"presentation.pptx")
+        self.assertEqual(new.slides[0].placeholders[2].text, "Research seminar")
+
     def test_result_contract(self):
         self.out.mkdir()
         case = self.src/"case.json"
@@ -162,6 +227,56 @@ class Delivery(unittest.TestCase):
         write(final, draft)
         with self.assertRaisesRegex(ValueError, "Missing original"):
             install(case, final, self.out, [])
+
+    def test_result_rejects_other_case_stale_revision_and_false_completion(self):
+        self.make()
+        case, final = self.src/"case.json", self.work/"draft.json"
+        draft = {"case_id": "synthetic-timing", "status": "partial",
+                 "main_result": {"deck": "v1/presentation.pptx"}, "sources": [], "uncertainty": ["Pending export"]}
+        write(final, draft)
+        install(case, final, self.out, [])
+        write(final, {**draft, "status": "complete"})
+        with self.assertRaisesRegex(ValueError, "Missing render"):
+            install(case, final, self.out, [])
+        render(self.revision, None)
+        with self.assertRaisesRegex(ValueError, "unresolved"):
+            install(case, final, self.out, ["v1/evidence.json"])
+        write(final, {**draft, "case_id": "different-case"})
+        other = self.work/"case-b.json"
+        write(other, {**read(case), "case_id": "different-case"})
+        with self.assertRaisesRegex(ValueError, "case_id"):
+            install(other, final, self.out, [])
+        write(final, draft)
+        shutil.copytree(self.revision, self.out/"v2")
+        with self.assertRaisesRegex(ValueError, "more than one"):
+            install(case, final, self.out, ["v2/evidence.json"])
+        write(self.out/"v2"/"outline.json", {"case_id": "different-case"})
+        write(final, {**draft, "main_result": {"outline": "v2/outline.json"}})
+        with self.assertRaisesRegex(ValueError, "outline revision"):
+            install(case, final, self.out, [])
+        write(final, draft)
+        mapping = self.revision/"evidence.json"
+        write(mapping, {**read(mapping), "changes": ["revised"]})
+        with self.assertRaisesRegex(ValueError, "evidence revision"):
+            install(case, final, self.out, [])
+        self.assertEqual(read(self.out/"result.json"), draft)
+
+    def test_table_checks_glyph_centers_not_extending_font_boxes(self):
+        file = self.work/"tight-rows.pdf"
+        with fitz.open() as pdf:
+            page = pdf.new_page()
+            for y, text in [(54, "first"), (74, "second")]:
+                page.insert_text((52, y), text, fontsize=16)
+            pdf.save(file)
+        cells = [{"row": i+1, "column": 1, "box_pt": [50, 40+i*20, 100, 20], "text": value}
+                 for i,value in enumerate(["first", "second"])]
+        plan = {"pages": [{"objects": [{"box_pt": [50,40,100,40], "kind": "table",
+                                        "texts": [], "cells": cells}]}]}
+        self.assertEqual(inspect_pdf(file, plan, self.work/"before")["issues"], [])
+        cells[1]["text"] = "first"
+        issues = inspect_pdf(file, plan, self.work/"after")["issues"]
+        self.assertEqual(len(issues), 1)
+        self.assertIn("cell (2, 1)", issues[0])
 
     @unittest.skipUnless(os.getenv("SOFFICE") or shutil.which("soffice"), "Office renderer unavailable")
     def test_export_regions_and_swapped_cell_values(self):
@@ -194,6 +309,10 @@ class Delivery(unittest.TestCase):
         write(draft_path, draft)
         files = ["v1/presentation.pptx", "v1/presentation.pdf"]
         install(self.src/"case.json", draft_path, self.out, files)
+        write(self.revision/"render.json", {**report, "status": "needs_review"})
+        with self.assertRaisesRegex(ValueError, "unresolved"):
+            install(self.src/"case.json", draft_path, self.out, files)
+        write(self.revision/"render.json", report)
         shutil.copyfile(changed, pdf)
         with self.assertRaisesRegex(ValueError, "changed after verification"):
             install(self.src/"case.json", draft_path, self.out, files)

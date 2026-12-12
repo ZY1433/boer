@@ -12,6 +12,7 @@ from xml.etree import ElementTree
 import fitz
 from pptx import Presentation
 from pptx.opc.constants import CONTENT_TYPE
+from reading import check_crop, check_exhibit_mentions
 
 
 def read(path):
@@ -59,6 +60,8 @@ def index(path, pdf_ranges=None):
     ext = path.suffix.lower()
     if ext in {".pptx", ".potx"}:
         deck = open_template(path)
+        layout_ids = {layout.part: [m, n] for m, master in enumerate(deck.slide_masters)
+                      for n, layout in enumerate(master.slide_layouts)}
         result["canvas_inches"] = [deck.slide_width.inches, deck.slide_height.inches]
         result["layouts"] = [
             {"master": m, "layout": n, "name": layout.name, "slots": [
@@ -70,8 +73,9 @@ def index(path, pdf_ranges=None):
             for m, master in enumerate(deck.slide_masters)
             for n, layout in enumerate(master.slide_layouts)]
         result["existing_slides"] = [
-            {"layout": slide.slide_layout.name, "shapes": [
-                {"name": s.name, "text": s.text if s.has_text_frame else None} for s in slide.shapes]}
+            {"layout": slide.slide_layout.name, "binding": layout_ids[slide.slide_layout.part], "shapes": [
+                {"name": s.name, "text": s.text if s.has_text_frame else None,
+                 "slot": s.placeholder_format.idx if s.is_placeholder else None} for s in slide.shapes]}
             for slide in deck.slides]
         return result
     if ext == ".pdf":
@@ -103,6 +107,43 @@ def index(path, pdf_ranges=None):
     return {**result, "unit": unit, "units": units}
 
 
+def quote_present(quote, text):
+    needle = normalized(quote)
+    if not needle or needle not in normalized(text):
+        return False
+    if not (needle[0].isdigit() or needle[-1].isdigit()):
+        return True
+    # Preserve whitespace between adjacent table values: "2 ms" must not
+    # be certified by "12 ms", even when the PDF breaks a line.
+    haystack = unicodedata.normalize("NFKC", text).replace("\u00ad", "")
+    pattern = r"\s*".join(re.escape(c) for c in needle)
+    if needle[0].isdigit():
+        pattern = r"(?<![\d−-])(?<!\d\.)" + pattern
+    if needle[-1].isdigit():
+        pattern += r"(?!\d|\.\d)"
+    return re.search(pattern, haystack) is not None
+
+
+def locate_cells(path, at, values):
+    """Return all matching PDF words with a local row cue, never pick among duplicates."""
+    with fitz.open(path) as doc:
+        if not 1 <= at <= len(doc):
+            raise ValueError(f"physical page must be in 1..{len(doc)}")
+        page = doc[at-1]
+        words = sorted(page.get_text("words"), key=lambda word: (word[1], word[0]))
+        groups = {value: [] for value in values}
+        w, h = page.rect.width, page.rect.height
+        for x0, y0, x1, y1, word, *_ in words:
+            if word not in groups:
+                continue
+            box = (fitz.Rect(x0, y0, x1, y1) * page.rotation_matrix + (-.4, -.4, .4, .4)) & page.rect
+            line = sorted((p for p in words if abs(p[1]+p[3]-y0-y1) < 6 and abs(p[0]-x0) < 250),
+                          key=lambda p: p[0])
+            groups[word].append({"at": at, "quote": word, "row_hint": " ".join(p[4] for p in line),
+                                 "cell_box": [box.x0/w, box.y0/h, box.x1/w, box.y1/h]})
+    return groups
+
+
 def checked_evidence(plan, base):
     sources = {}
     for sid, spec in plan["sources"].items():
@@ -111,8 +152,10 @@ def checked_evidence(plan, base):
         item = index(base / spec["path"], pdf_ranges=ranges)
         if item["sha256"] != spec["sha256"]:
             raise ValueError(f"{sid}: source hash differs; inspect the current original")
+        if spec.get("display"):
+            item["display"] = spec["display"]
         sources[sid] = item
-    entries = {}
+    entries, original_order, visual_pages = {}, {}, {}
     for key, spec in plan["evidence"].items():
         item = sources[spec["source"]]
         start = spec["at"]
@@ -147,7 +190,17 @@ def checked_evidence(plan, base):
                 raise ValueError(f"{key}: value differs at record {start}, column {header!r}")
             finding = "source cell verified"
         elif quote:
-            if normalized(quote) not in normalized(text):
+            found = quote_present(quote, text)
+            if not found and item["unit"] == "PDF page":
+                # Sorting by y can interleave independent columns. Try the original
+                # PDF stream order on exactly the same physical page(s).
+                loc = (item["path"], start, end)
+                if loc not in original_order:
+                    with fitz.open(item["path"]) as doc:
+                        original_order[loc] = "\n".join(doc[i].get_text() for i in range(start-1, end))
+                found = quote_present(quote, original_order[loc])
+                finding = "quote verified in PDF stream order"
+            if not found:
                 raise ValueError(f"{key}: quote absent at {item['unit']} {start}..{end}")
         elif item["unit"] == "PDF page" and start == end and spec.get("visual_observation") and spec.get("crop"):
             finding = "visual reading by author; crop retained for review"
@@ -158,6 +211,8 @@ def checked_evidence(plan, base):
             if item["unit"] != "PDF page" or start != end or not (0 <= x0 < x1 <= 1 and 0 <= y0 < y1 <= 1):
                 raise ValueError(f"{key}: invalid normalized single-page PDF crop")
         entries[key] = {**spec, "unit": item["unit"], "check": finding, "sha256": item["sha256"]}
+        if "crop" in spec:
+            entries[key]["visual_check"] = check_crop(spec, item["path"], visual_pages)
     return sources, entries
 
 
@@ -166,7 +221,7 @@ def checked_evidence(plan, base):
 QUANTITY = re.compile(
     r"(?<![A-Za-z0-9_.])[-+−]?\d+(?:[.,]\d+)*(?:[eE][+-]?\d+)?"
     r"(?:\s*(?:%|‰|°[CF]|[kMGTcmnµμup]?(?:mol|Hz|Pa|W|V|A|J|N|g|m|s|L)"
-    r"(?:/[kMGTcmnµμup]?(?:mol|Hz|Pa|W|V|A|J|N|g|m|s|L))?|h|K)(?![a-zA-Z]))?"
+    r"(?:/[kMGTcmnµμup]?(?:mol|Hz|Pa|W|V|A|J|N|g|m|s|L))?(?:\^?[23])?|h|K)(?![a-zA-Z]))?"
 )
 
 
@@ -174,10 +229,11 @@ def check_claim(claim, entries):
     text, refs = claim["text"], claim["refs"]
     if not text.strip() or not refs or any(key not in entries for key in refs):
         raise ValueError(f"missing text or unresolved source for {text!r}: {refs}")
+    check_exhibit_mentions(text, refs, entries)
     evidence = " ".join(entries[key].get("quote", "") or entries[key].get("visual_observation", "") for key in refs)
     def tokens(value):
         value = unicodedata.normalize("NFKC", value).replace("−", "-")
-        return {normalized(m.group()) for m in QUANTITY.finditer(value)}
+        return {normalized(m.group()).replace("^", "") for m in QUANTITY.finditer(value)}
     missing = tokens(text) - tokens(evidence)
     if missing and not claim.get("quantity_explanation", "").strip():
         raise ValueError(f"{text!r}: number/unit {sorted(missing)} absent from cited excerpt; correct or explain conversion")

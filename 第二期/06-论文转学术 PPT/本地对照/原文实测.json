@@ -1,0 +1,347 @@
+{
+  "old_revision": "af5d76d",
+  "candidate_scripts": "1021f76",
+  "replay": "3b159f4",
+  "new_papers": {
+    "cool": {
+      "paper": "2011.01161",
+      "pdf_sha256": "bc95296554a0be1791a0083cecee597320273101c37544209264144b0af00fba",
+      "common_initial_plan_sha256": "ce00cff161d156b37f2310bd976f7544814f2a843dfb93fb453db80e32b94109",
+      "audience": "材料科学研究生组会",
+      "fixed_seconds": 135,
+      "old": {
+        "pages": 6,
+        "seconds": [
+          15,
+          21,
+          28,
+          28,
+          28,
+          15
+        ],
+        "images": 3,
+        "native_tables": 1,
+        "deck_sha256": "d82cb00fc8f9c2e8d334e7ca76ebaada6864c4b36ced8eebfa1e3a28eb56d799",
+        "render": "render_checked",
+        "replayed_identical_pages": 6,
+        "wav_seconds": [
+          18.348,
+          18.258,
+          18.883,
+          21.662,
+          22.716,
+          17.482
+        ],
+        "incl_pause": 126.349,
+        "over_budget_pages": [
+          1,
+          6
+        ],
+        "estimated_with_pause": 120.733,
+        "estimate_over_budget_pages": [
+          1,
+          6
+        ],
+        "headroom": [
+          -4.848,
+          1.242,
+          7.617,
+          4.838,
+          3.784,
+          -3.982
+        ]
+      },
+      "new": {
+        "pages": 6,
+        "seconds": [
+          21,
+          21,
+          22,
+          24,
+          27,
+          20
+        ],
+        "images": 4,
+        "native_tables": 1,
+        "deck_sha256": "0a0150083c9444647024682decf972d00b5bc89017740ecb2f0d9b6e02175c8c",
+        "render": "render_checked",
+        "replayed_identical_pages": 6,
+        "wav_seconds": [
+          18.348,
+          18.258,
+          18.883,
+          20.287,
+          22.716,
+          17.482
+        ],
+        "incl_pause": 124.974,
+        "over_budget_pages": [],
+        "estimated_with_pause": 119.667,
+        "estimate_over_budget_pages": [],
+        "headroom": [
+          1.152,
+          1.242,
+          1.617,
+          2.213,
+          2.784,
+          1.018
+        ],
+        "pixel_checks": [
+          [
+            2,
+            "test",
+            14,
+            493,
+            406
+          ],
+          [
+            4,
+            "field_top",
+            9,
+            466,
+            181
+          ],
+          [
+            4,
+            "field_bottom",
+            9,
+            472,
+            181
+          ],
+          [
+            5,
+            "panel",
+            9,
+            472,
+            170
+          ]
+        ]
+      }
+    },
+    "wave": {
+      "paper": "1602.03837",
+      "pdf_sha256": "e5e864c23d015b69be17e5b5d51b5b462d2829353a867513414b6728f54589c4",
+      "common_initial_plan_sha256": "5cddfdfc7031871fd1d4546ceec76397be3d88eb65576af0e74bdf8ed6645d42",
+      "audience": "物理学本科生",
+      "fixed_seconds": 115,
+      "old": {
+        "pages": 5,
+        "seconds": [
+          16,
+          23,
+          30,
+          30,
+          16
+        ],
+        "images": 3,
+        "native_tables": 0,
+        "deck_sha256": "8e681edee4b53fd94d6c191d9a1daab87fcbf51e486a35c40baef5db26b1aeb0",
+        "render": "render_checked",
+        "replayed_identical_pages": 5,
+        "wav_seconds": [
+          17.697,
+          19.543,
+          21.141,
+          18.307,
+          19.442
+        ],
+        "incl_pause": 103.63,
+        "over_budget_pages": [
+          1,
+          5
+        ],
+        "estimated_with_pause": 98.7,
+        "estimate_over_budget_pages": [
+          1,
+          5
+        ],
+        "headroom": [
+          -3.197,
+          1.957,
+          7.359,
+          10.193,
+          -4.942
+        ]
+      },
+      "new": {
+        "pages": 5,
+        "seconds": [
+          21,
+          23,
+          28,
+          21,
+          22
+        ],
+        "images": 3,
+        "native_tables": 0,
+        "deck_sha256": "dff90a581b0a06c7600acad6b2f09487816f91337c68767cc90f6447efd96e7f",
+        "render": "render_checked",
+        "replayed_identical_pages": 5,
+        "wav_seconds": [
+          17.697,
+          19.543,
+          23.815,
+          18.307,
+          19.442
+        ],
+        "incl_pause": 106.304,
+        "over_budget_pages": [],
+        "estimated_with_pause": 100.567,
+        "estimate_over_budget_pages": [],
+        "headroom": [
+          1.803,
+          1.957,
+          2.685,
+          1.193,
+          1.058
+        ],
+        "pixel_checks": [
+          [
+            2,
+            "wave",
+            2,
+            1034,
+            830
+          ],
+          [
+            3,
+            "search",
+            6,
+            511,
+            402
+          ],
+          [
+            4,
+            "table",
+            7,
+            502,
+            358
+          ]
+        ]
+      }
+    }
+  },
+  "controlled_replay": {
+    "old": {
+      "captions": {
+        "cool": {
+          "total": 7,
+          "located": 5,
+          "missing": [
+            [
+              21,
+              "fig",
+              "S1"
+            ],
+            [
+              22,
+              "fig",
+              "S2"
+            ]
+          ]
+        },
+        "stress": {
+          "total": 20,
+          "located": 20,
+          "missing": []
+        },
+        "wave": {
+          "total": 5,
+          "located": 3,
+          "missing": [
+            [
+              3,
+              "fig",
+              "2"
+            ],
+            [
+              7,
+              "tab",
+              "I"
+            ]
+          ]
+        }
+      },
+      "blocked": [
+        "wrong_figure_in_notes"
+      ],
+      "permitted": [
+        "clean_cool",
+        "clean_wave",
+        "area_to_length",
+        "area_to_volume",
+        "wrong_caption",
+        "other_text_crop",
+        "swapped_sample_in_notes",
+        "swapped_sample_on_slide",
+        "correct_label_in_notes",
+        "unchanged_sample",
+        "vector_figure"
+      ]
+    },
+    "new": {
+      "captions": {
+        "cool": {
+          "total": 7,
+          "located": 7,
+          "missing": []
+        },
+        "stress": {
+          "total": 20,
+          "located": 20,
+          "missing": []
+        },
+        "wave": {
+          "total": 5,
+          "located": 5,
+          "missing": []
+        }
+      },
+      "blocked": [
+        "area_to_length",
+        "area_to_volume",
+        "wrong_caption",
+        "other_text_crop",
+        "wrong_figure_in_notes",
+        "swapped_sample_in_notes",
+        "swapped_sample_on_slide",
+        "unchanged_sample"
+      ],
+      "permitted": [
+        "clean_cool",
+        "clean_wave",
+        "correct_label_in_notes",
+        "vector_figure"
+      ]
+    }
+  },
+  "versions": {
+    "python_version": "3.14.4",
+    "pptx_version": "1.0.2",
+    "pymupdf_version": "1.27.2.3",
+    "voice": "Microsoft Huihui Desktop - Chinese (Simplified)",
+    "rate": 0,
+    "office": "LibreOffice 26.2.7.1 e622f5ba2d4a5aac2ee008b985c4f2ee1624426a",
+    "pause": 1.5
+  },
+  "third_index_only": {
+    "paper": "1510.00149",
+    "sha256": "248044bef68e27e22384583a39d0bee743fd614d00e88a8dda6b331b5fd218d3",
+    "first_trial": 19,
+    "after_correction": 20
+  },
+  "legacy_chart_tests": {
+    "attention": {
+      "wrong": 92,
+      "blocked_wrong": 92,
+      "valid": 4,
+      "blocked_valid": 0
+    },
+    "resnet": {
+      "wrong": 92,
+      "blocked_wrong": 92,
+      "valid": 4,
+      "blocked_valid": 0
+    }
+  }
+}
