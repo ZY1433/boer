@@ -2,9 +2,11 @@
 import csv
 import hashlib
 import json
+import os
 import shutil
 import subprocess
 from pathlib import Path
+from tempfile import NamedTemporaryFile
 
 
 def read_json(path):
@@ -12,8 +14,14 @@ def read_json(path):
 
 
 def write_json(path, value):
-    Path(path).write_text(json.dumps(value, indent=2, ensure_ascii=False, allow_nan=False) + "\n",
-                          encoding="utf-8")
+    data = json.dumps(value, indent=2, ensure_ascii=False, allow_nan=False) + "\n"
+    tmp = NamedTemporaryFile("w", encoding="utf-8", dir=Path(path).parent, delete=False)
+    try:
+        with tmp:
+            tmp.write(data)
+        os.replace(tmp.name, path)
+    finally:
+        Path(tmp.name).unlink(missing_ok=True)
 
 
 def digest(path):

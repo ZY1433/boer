@@ -13,6 +13,7 @@ BASE = Path(__file__).resolve().parents[1]/"submission"
 EXAMPLE = BASE/"examples"
 sys.path.insert(0,str(BASE/"scripts"))
 from finish import finish
+from check_result import check, initial_result
 from draw import fit_lines, render
 from model import analyze
 from routing import node_ports
@@ -158,6 +159,57 @@ class SourceTests(unittest.TestCase):
 
 
 class DeliveryTests(unittest.TestCase):
+    def test_named_field_types_and_closed_schema(self):
+        case = {"case_id":"test","output_contract":{"fields":[
+            {"name":"exports","type":"array"},{"key":"count","type":"integer"},
+            {"field":"notes","type":"string","required":False}],"required":["exports"]}}
+        check(case,{"case_id":"test","exports":["a.pdf"],"count":0})
+        for field, wrong in (("count",True),("exports","a.pdf"),("notes",None)):
+            with self.subTest(field=field), self.assertRaisesRegex(ValueError,field):
+                check(case,{"case_id":"test","exports":[],"count":0,field:wrong})
+        case["output_contract"] = {"type":"object","additionalProperties":False,
+            "properties":{"case_id":{"type":"string"},"status":{"type":"string"},
+                          "links":{"type":"array","items":{"type":"integer"}}},
+            "required":["case_id","status","links"]}
+        result = initial_result(case)
+        self.assertEqual(result,{"case_id":"test","status":"partial","links":[]})
+        check(case,result)
+        with self.assertRaisesRegex(ValueError,"links"):
+            check(case,{**result,"links":["invalid"]})
+
+    def test_early_draft_preserves_typed_fields_and_blocks_unreviewed_values(self):
+        case = read_json(EXAMPLE/"case.json")
+        case["output_contract"] = {"fields":{"case_id":"string","status":"string","sources":"array",
+                                             "exports":"array","scientific_review":"object","count":"integer"}}
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            case_file = root/"case.json"
+            case_file.write_text(json.dumps(case),encoding="utf8")
+            start = [sys.executable,"-B",str(BASE/"scripts/check_result.py"),"--init",str(case_file)]
+            cmd = [sys.executable,"-B",str(BASE/"scripts/run.py"),str(case_file)]
+            for subdir in ("missing","valid"):
+                out = root/subdir
+                result = out/"result.json"
+                subprocess.run([*start,str(result)],check=True,capture_output=True)
+                self.assertEqual(set(case["output_contract"]["fields"])-read_json(result).keys(),set())
+                recipe = root/"absent.json" if subdir == "missing" else EXAMPLE/"loop.json"
+                run = subprocess.run([*cmd,str(recipe),str(EXAMPLE),str(out),"--dpi","144"],capture_output=True)
+                self.assertEqual(run.returncode == 0,subdir == "valid",run.stderr)
+                draft = read_json(result)
+                self.assertEqual(draft["status"],"partial")
+                self.assertEqual(draft["sources"],[])
+                self.assertIsNone(draft["count"])
+                if subdir == "missing":
+                    self.assertIn("absent.json",draft["uncertainty"][0]["detail"])
+            review = {"case_id":case["case_id"],"checks":["matched all four edges"],"fields":{"status":"partial"}}
+            with self.assertRaisesRegex(ValueError,"review must resolve"):
+                finish(case,review,out)
+            review["fields"].update(sources=["provenance.json"],scientific_review={"checked":"edges"},count=4)
+            finish(case,review,out)
+            self.assertEqual(read_json(result)["count"],4)
+            self.assertNotEqual(subprocess.run([*start,str(result)],capture_output=True).returncode,0)
+            self.assertEqual(read_json(result)["count"],4)
+
     def test_long_route_folds_and_measures_actual_type(self):
         source = read_json(EXAMPLE/"stages/recipe.json")
         source["nodes"] = [{"id":f"n{i}", "shape":"step", "lines":["Calibration"],

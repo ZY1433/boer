@@ -1,16 +1,13 @@
 """Merge an actual case review with the rendered artifacts and validate before replacing result.json."""
 import argparse
-import os
 import sys
 from pathlib import Path
-from tempfile import NamedTemporaryFile
 
 from check_result import check
-from sources import digest, read_json
+from sources import digest, read_json, write_json
 
 
 def finish(case, review, out):
-    import json
     result_path = out/"result.json"
     draft = read_json(result_path)
     if draft["case_id"] != case["case_id"] or review["case_id"] != case["case_id"]:
@@ -22,6 +19,11 @@ def finish(case, review, out):
         raise ValueError("foreign case_id in reviewed fields")
     if not fields.get("status"):
         raise ValueError("supply the status after checking the case")
+    checkpoint = out/"draft-check.json"
+    if checkpoint.is_file():
+        pending = set(read_json(checkpoint)["pending_fields"]) - fields.keys()
+        if pending:
+            raise ValueError(f"review must resolve draft fields: {sorted(pending)}")
     # Early drafts remain available if any export, review or contract check fails.
     exports = read_json(out/"exports/export-check.json")
     if exports["status"] != "rendered":
@@ -35,11 +37,8 @@ def finish(case, review, out):
     if isinstance(contract,dict) and contract.get("additionalProperties") is False:
         result = {k:v for k,v in result.items() if k in contract.get("properties",{})}
     check(case,result)
-    for path,value in ((out/"case-review.json",review),(result_path,result)):
-        with NamedTemporaryFile("w",encoding="utf-8",dir=out,delete=False) as f:
-            json.dump(value,f,ensure_ascii=False,indent=2,allow_nan=False)
-            f.write("\n")
-        os.replace(f.name,path)
+    write_json(out/"case-review.json",review)
+    write_json(result_path,result)
 
 
 if __name__ == "__main__":

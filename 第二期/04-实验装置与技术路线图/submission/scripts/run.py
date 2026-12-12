@@ -6,6 +6,7 @@ import sys
 from pathlib import Path
 
 from lxml import etree as ET
+from check_result import initial_result, partial_fields
 from draw import render
 from model import analyze
 from sources import digest, read_json, resolve_sources, write_json
@@ -14,19 +15,31 @@ from stage_layout import place_stages
 from verify_topology import verify, verify_references
 
 
+def checkpoint(case, progress, path):
+    result, pending = partial_fields(case,progress)
+    write_json(path, result)
+    write_json(path.with_name("draft-check.json"),
+               {"case_id":case["case_id"], "pending_fields":pending,
+                "artifacts":progress["artifacts"], "uncertainty":progress["uncertainty"]})
+
+
 def run(args):
-    case, spec = read_json(args.case), read_json(args.spec)
-    if spec["case_id"] != case["case_id"]:
-        raise ValueError("case_id mismatch")
+    case = read_json(args.case)
     out = args.out
     out.mkdir(exist_ok=True, parents=True)
-    if any(out.iterdir()):
-        raise ValueError("select an empty output directory for this version")
-    draft = {"case_id": case["case_id"], "status":"partial", "artifacts":{},
-             "uncertainty":list(spec.get("uncertainty", [])), "review":"awaiting case-specific review"}
     result = out/"result.json"
-    write_json(result,draft)
+    existing = list(out.iterdir())
+    if existing and (existing != [result] or not result.is_file() or result.is_symlink()
+                     or read_json(result) != initial_result(case)):
+        raise ValueError("select an empty output directory or a fresh --init draft for this version")
+    draft = {"case_id": case["case_id"], "status":"partial", "artifacts":{},
+             "uncertainty":[], "review":"awaiting case-specific review"}
+    checkpoint(case,draft,result)
     try:
+        spec = read_json(args.spec)
+        if spec["case_id"] != case["case_id"]:
+            raise ValueError("case_id mismatch")
+        draft["uncertainty"].extend(spec.get("uncertainty", []))
         sources = resolve_sources(spec,args.input)
         checks = []
         if "original" in spec:
@@ -51,7 +64,7 @@ def run(args):
                    "human_confirmation":spec.get("human_confirmation"),"uncertainty":draft["uncertainty"]})
         draft["artifacts"].update(editable_source="figure.svg", recipe="recipe.json", provenance="provenance.json")
         draft.update(editable_source="figure.svg", sources="provenance.json", exports=[])
-        write_json(result,draft)
+        checkpoint(case,draft,result)
         if mode == "build":
             check = verify(spec,ET.parse(str(svg)),args.input)
             write_json(out/"topology-check.json",check)
@@ -77,7 +90,7 @@ def run(args):
             draft["artifacts"]["export_check"] = "exports/export-check.json"
         raise
     finally:
-        write_json(result,draft)
+        checkpoint(case,draft,result)
     print(f"Rendered {svg}. Complete the case-specific review in {result}.")
 
 
