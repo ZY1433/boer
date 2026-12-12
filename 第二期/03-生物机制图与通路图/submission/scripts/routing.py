@@ -18,7 +18,23 @@ def clipped(start, end, bends, ha, hb, port):
     return route
 
 
-def route_edge(edge, slot, centers, heights, node_width, canvas, crosses, port):
+def shared_length(p, q, a, b):
+    """Project collinear strokes onto the first segment, independent of direction."""
+    dx, dy = q[0]-p[0], q[1]-p[1]
+    length = hypot(dx, dy)
+    if not length:
+        return 0
+    ux, uy = dx/length, dy/length
+    ends = []
+    for x, y in (a, b):
+        x, y = x-p[0], y-p[1]
+        if abs(x*uy - y*ux) > 0.01:
+            return 0
+        ends.append(x*ux + y*uy)
+    return max(0, min(length, max(ends)) - max(0, min(ends)))
+
+
+def route_edge(edge, slot, centers, heights, node_width, canvas, crosses, port, strokes=()):
     a, b = edge["from"], edge["to"]
     start, end = centers[a], centers[b]
     ha, hb = heights[a], heights[b]
@@ -43,10 +59,10 @@ def route_edge(edge, slot, centers, heights, node_width, canvas, crosses, port):
         mid = ((ax+bx)/2 - dy/length*offset, (ay+by)/2 + dx/length*offset)
         if count > 1 or bx > ax or by != ay:
             routes.append(clipped(start, end, [mid] if offset else [], ha, hb, port))
-        levels = {cy + side*(heights[k]/2 + 22 + abs(index)*16)
-                  for k, (_, cy) in centers.items() for side in (-1, 1)}
+        levels = {cy + side*(heights[k]/2 + gap + abs(index)*16)
+                  for k, (_, cy) in centers.items() for side in (-1, 1) for gap in (22, 40)}
         for level in sorted(levels, key=lambda v: (abs(v-ay)+abs(v-by), v)):
-            if ax == bx or level in (ay, by):
+            if ax == bx or abs(level-ay) <= ha/2+2 or abs(level-by) <= hb/2+2:
                 continue
             routes.append(clipped(start, end, [(ax, level), (bx, level)], ha, hb, port))
         # Vertical transitions sometimes require a clear corridor to either side.
@@ -54,19 +70,29 @@ def route_edge(edge, slot, centers, heights, node_width, canvas, crosses, port):
             sides = {cx + side*(node_width/2 + 24 + abs(index)*16)
                      for cx, _ in centers.values() for side in (-1, 1)}
             for side_x in sorted(sides, key=lambda v: (abs(v-ax)+abs(v-bx), v)):
-                if side_x not in (ax, bx):
+                if min(abs(side_x-ax), abs(side_x-bx)) > node_width/2+2:
                     routes.append(clipped(start, end, [(side_x, ay), (side_x, by)], ha, hb, port))
     best = None
+    best_cost = None
     for route in routes:
         if any(not (0 <= x <= width and 0 <= y <= height) for x, y in route):
             continue
         hits = [other for other, center in centers.items() if other not in (a, b)
                 and any(crosses(p, q, center, node_width+4, heights[other]+4)
                         for p, q in zip(route, route[1:]))]
-        if not hits:
-            return route, hits
-        if best is None or len(hits) < len(best[1]):
-            best = route, hits
+        # A geometrically clear route can still erase an earlier feedback edge.
+        overlaps = defaultdict(float)
+        for p, q in zip(route, route[1:]):
+            for key, r, s in strokes:
+                length = shared_length(p, q, r, s)
+                if length > 0.01:
+                    overlaps[key] += length
+        cost = (len(hits), sum(overlaps.values()))
+        if best is None or cost < best_cost:
+            best_cost = cost
+            best = route, hits, dict(overlaps)
+        if not hits and not overlaps:
+            break
     if best is None:
         raise ValueError(f"{edge['id']}: route outside drawing; inspect via points")
     return best

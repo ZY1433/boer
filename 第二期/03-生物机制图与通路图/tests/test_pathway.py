@@ -114,6 +114,36 @@ class PathwayTests(unittest.TestCase):
             e["label_at"] = [290,170]
         self.assertTrue(any("label overlaps" in w for w in draw(self.model, sources)[1]))
 
+    def test_nested_feedback_tracks_and_pinned_conflicts(self):
+        sources = resolve_sources(self.model["sources"], self.root)
+        node = self.model["nodes"][0]
+        for count in range(5, 11):
+            for inset in (1, 2):
+                if count-1-2*inset < 2:
+                    continue
+                with self.subTest(count=count, inset=inset):
+                    self.model["nodes"] = [dict(node, id=f"n{i}", label=f"N{i}", column=i)
+                                           for i in range(count)]
+                    edges = [{"id":f"e{i}", "from":f"n{i}", "to":f"n{i+1}", "kind":"activation",
+                              "evidence":["s2"]} for i in range(count-1)]
+                    for i in (0, inset):
+                        edges.append({"id":f"f{i}", "from":f"n{count-i-1}", "to":f"n{i}",
+                                      "kind":"inhibition", "evidence":["s2"]})
+                    self.model["edges"] = edges
+                    raw, warnings = draw(self.model, sources)
+                    self.assertFalse(warnings)
+                    svg = ET.fromstring(raw)
+                    tracks = []
+                    for edge in edges[-2:]:
+                        line = svg.find(f".//*[@id='edge-{edge['id']}']/s:polyline", NS)
+                        points = [list(map(float, p.split(","))) for p in line.get("points").split()]
+                        tracks.append(points[1][1])
+                        self.assertEqual(points[1][1], points[2][1])
+                        edge["via"] = [[points[1][0], tracks[0]], [points[2][0], tracks[0]]]
+                    self.assertNotEqual(*tracks)
+                    _, pinned = draw(self.model, sources)
+                    self.assertTrue(any("shares" in w and "edge f0" in w for w in pinned))
+
     def test_numeric_boundary_uses_same_color_in_plot_and_legend(self):
         self.model["scale"] = dict(variable="sample", unit="a.u.", bounds=[0], colors=["#efefef", "#142641"], evidence=["s2"])
         self.model["nodes"][0]["measurement"] = 0

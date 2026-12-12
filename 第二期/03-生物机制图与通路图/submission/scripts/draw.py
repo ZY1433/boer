@@ -270,7 +270,8 @@ def draw(model, sources):
         label_obstacles.append((group.get("id"), (x, cy-15, x+units(heading.text or "")*8.5, cy+3)))
     annotations = []
     strokes = []
-    for key, e in edges.items():
+    # Reserve explicit bends before routing the remaining edges around them.
+    for key, e in sorted(edges.items(), key=lambda item: not item[1].get("via")):
         a, b, kind = e["from"], e["to"], e["kind"]
         if kind not in STYLES or a not in centers or b not in centers:
             raise ValueError(f"{key}: unknown endpoint or relation type")
@@ -281,7 +282,9 @@ def draw(model, sources):
             warnings.append(f"{key}: {location_issue}")
             g.set("data-review", "location-unresolved")
         shown_kind = "unknown" if location_issue else kind
-        route, hits = route_edge(e, slots[key], centers, heights, W, (width, y), crosses, port)
+        route, hits, overlaps = route_edge(e, slots[key], centers, heights, W, (width, y), crosses, port, strokes)
+        for other, length in overlaps.items():
+            warnings.append(f"{key} shares {length:.2f} SVG units with edge {other}; adjust via or columns")
         edge_shape(g, route, shown_kind, e.get("uncertain", False))
         warnings.extend(f"{key} crosses node {other}; adjust via or columns" for other in hits)
         tag = e.get("label", STYLES[kind][0])
