@@ -20,6 +20,9 @@ def inspect_pdf(pdf, mapping, previews):
         for page, planned in zip(document, mapping["pages"]):
             issues, rects = [], []
             textpage = page.get_textpage()
+            for original in planned.get("starting_objects", []):
+                if original["action"] == "review":
+                    issues.append(f"unreviewed starting object {original['shape_id']} ({original['name']})")
             for obj in planned["objects"]:
                 x, y, w, h = obj["box_pt"]
                 region = fitz.Rect(x, y, x+w, y+h)
@@ -47,6 +50,7 @@ def inspect_pdf(pdf, mapping, previews):
             pix = page.get_pixmap(matrix=fitz.Matrix(1.4, 1.4), alpha=False)
             pix.save(previews/name)
             report["pages"].append({"slide": page.number+1, "preview": "previews/"+name,
+                                    "preview_sha256": digest(previews/name),
                                     "fonts_in_pdf": sorted({font[3] for font in page.get_fonts()}),
                                     "issues": issues})
             report["issues"].extend(f"slide {page.number+1}: {issue}" for issue in issues)
@@ -56,7 +60,9 @@ def inspect_pdf(pdf, mapping, previews):
 def render(folder, office):
     deck = folder/"presentation.pptx"
     mapping = read(folder/"evidence.json")
-    report = {"status": "partial", "deck_sha256": digest(deck), "issues": []}
+    report = {"status": "partial", "deck_sha256": digest(deck), "issues": [],
+              "evidence_sha256": digest(folder/"evidence.json"), "case_id": mapping["case_id"],
+              "rehearsal_sha256": digest(folder/"rehearsal.md")}
     try:
         if mapping["deck_sha256"] != report["deck_sha256"]:
             raise ValueError("PPTX changed since evidence mapping; rebuild the revision")

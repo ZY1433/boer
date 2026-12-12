@@ -13,7 +13,9 @@ python "$S/scripts/deck.py" build "$W/plan.json" --brief "$W/brief.json" --out "
 python "$S/scripts/render.py" "$O/v1"
 ```
 
-示意输出：90 秒时段预留 5 秒，主讲三页依次问台架对齐能否降低误差、展示前后中位数、讨论只有一枚传感器的外推边界。第二页的追问可在原文第 2 页的 Scope 定位。打开三张 PNG、演示备注、evidence.json 和 rehearsal.md 对照。跑工程师版时，将 W、O 都改成新的目录，并将 reviewers 改为 engineers；同一研究的主讲页会改成问题、配对设计、结果，外推边界保留在问答里。
+示例的 90 秒时段预留 5 秒，主讲三页依次问台架对齐能否降低误差、展示前后中位数、讨论只有一枚传感器的外推边界。第二页的追问在备注中指向 `scope → Slide 3`，原文在 PDF 第 2 页的 Scope。打开三张 PNG、演示备注、evidence.json 和 rehearsal.md 对照。跑工程师版时，将 W、O 都改成新的目录，并将 reviewers 改为 engineers。同一研究的主讲页会改成问题、配对设计、结果，备注中的 `scope → Q&A only` 表明外推边界仅供备答。
+
+测试硬性要求时，在评审版 brief.json 中将 replication 的权重改为 7，单独重跑 selection.py，配对设计将挤掉边界页。再把 must_show 改为 `["result","scope"]` 并重新选材。此时边界页会保留，setup 卡的 alternative 会说明仅增加秒数也放不下两张候选页。重建前按最新选页核对 plan.json。
 
 预览和证据均核对后，按此合成契约将以下**示意结果**存为 "$W/final.json"。导出失败时须据实调整附件和状态。
 

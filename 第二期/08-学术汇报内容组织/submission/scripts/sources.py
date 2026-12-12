@@ -11,6 +11,7 @@ from xml.etree import ElementTree
 
 import fitz
 from pptx import Presentation
+from pptx.enum.shapes import MSO_SHAPE_TYPE
 from pptx.opc.constants import CONTENT_TYPE
 
 
@@ -53,6 +54,28 @@ def open_template(path):
     return Presentation(package)
 
 
+def shape_info(shape):
+    """Inventory one top-level object. Keep text and table cells separate for citation."""
+    obj = {"shape_id": shape.shape_id, "name": shape.name, "type": shape.shape_type.name,
+           "text": shape.text if shape.has_text_frame else None}
+    if shape.is_placeholder:
+        obj["slot"] = shape.placeholder_format.idx
+    if shape.has_table:
+        obj["rows"] = [[cell.text for cell in row.cells] for row in shape.table.rows]
+    if shape.shape_type == MSO_SHAPE_TYPE.GROUP:
+        obj["children"] = [shape_info(child) for child in shape.shapes]
+    return obj
+
+
+def shape_texts(obj):
+    if obj["text"] and obj["text"].strip():
+        yield obj["text"]
+    for row in obj.get("rows", []):
+        yield from (cell for cell in row if cell.strip())
+    for child in obj.get("children", []):
+        yield from shape_texts(child)
+
+
 def index(path, pdf_ranges=None):
     path = Path(path)
     result = {"path": str(path.resolve()), "sha256": digest(path)}
@@ -69,10 +92,13 @@ def index(path, pdf_ranges=None):
                 for p in layout.placeholders]}
             for m, master in enumerate(deck.slide_masters)
             for n, layout in enumerate(master.slide_layouts)]
-        result["existing_slides"] = [
-            {"layout": slide.slide_layout.name, "shapes": [
-                {"name": s.name, "text": s.text if s.has_text_frame else None} for s in slide.shapes]}
-            for slide in deck.slides]
+        result.update(unit="PPTX slide", units=[], existing_slides=[])
+        for slide in deck.slides:
+            shapes = [shape_info(s) for s in slide.shapes]
+            notes = slide.notes_slide.notes_text_frame if slide.has_notes_slide else None
+            result["existing_slides"].append({"layout": slide.slide_layout.name, "shapes": shapes,
+                                              "notes": notes.text if notes is not None else ""})
+            result["units"].append("\n".join(t for obj in shapes for t in shape_texts(obj)))
         return result
     if ext == ".pdf":
         with fitz.open(path) as doc:
@@ -105,6 +131,11 @@ def index(path, pdf_ranges=None):
 
 def checked_evidence(plan, base):
     sources = {}
+    for key, spec in plan["evidence"].items():
+        if spec.get("source") not in plan["sources"]:
+            raise ValueError(f"{key}: fill in an existing source ID")
+        if type(spec.get("at")) is not int or type(spec.get("through", spec["at"])) is not int:
+            raise ValueError(f"{key}: fill in the original page, paragraph, line or record number")
     for sid, spec in plan["sources"].items():
         ranges = [(entry["at"], entry.get("through", entry["at"]))
                   for entry in plan["evidence"].values() if entry["source"] == sid]
@@ -122,7 +153,29 @@ def checked_evidence(plan, base):
         text = "\n".join(item["units"][start - 1:end])
         quote = spec.get("quote", "").strip()
         finding = "quote verified"
-        if "cell_box" in spec:
+        if item["unit"] == "PPTX slide":
+            part = spec.get("part", "slide")
+            if (part not in ("notes", "slide") or not quote or start != end
+                    or any(k in spec for k in ("column", "cell_box", "crop"))):
+                raise ValueError(f"{key}: cite a single PPTX slide or notes with a text quote")
+            slide = item["existing_slides"][start-1]
+            if part == "notes":
+                if "shape_id" in spec:
+                    raise ValueError(f"{key}: notes cannot cite a slide shape")
+                candidates = [slide["notes"]]
+            else:
+                shapes = slide["shapes"]
+                if "shape_id" in spec:
+                    shapes = [s for s in shapes if s["shape_id"] == spec["shape_id"]]
+                    if len(shapes) != 1:
+                        raise ValueError(f"{key}: expected one original slide shape with this shape_id")
+                candidates = [t for s in shapes for t in shape_texts(s)]
+            if not any(normalized(quote) in normalized(t) for t in candidates):
+                raise ValueError(f"{key}: quote absent from PPTX {part} {start} at the requested location")
+            finding = f"PPTX {part} quote verified"
+        elif "shape_id" in spec or "part" in spec:
+            raise ValueError(f"{key}: part and shape_id require a PPTX source")
+        elif "cell_box" in spec:
             if item["unit"] != "PDF page" or start != end or not quote:
                 raise ValueError(f"{key}: a PDF table cell needs one page and a quoted value")
             x0, y0, x1, y1 = spec["cell_box"]

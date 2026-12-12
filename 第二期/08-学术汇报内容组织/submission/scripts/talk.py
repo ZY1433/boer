@@ -50,6 +50,9 @@ def balance_rehearsal(route, pages):
 
 def prepare(brief, plan, entries):
     route = select(brief)
+    route["lang"] = brief.get("lang", "zh")
+    if route["lang"] not in ("zh", "en"):
+        raise ValueError("brief.lang for rehearsal and notes must be zh or en")
     if plan["case_id"] != route["case_id"]:
         raise ValueError("brief and page plan belong to different cases")
     selected = route["selected"]
@@ -71,8 +74,18 @@ def prepare(brief, plan, entries):
             raise ValueError(f"{card['id']}: notes repeat the visible slide")
         # Any numeric assertion in the bridge also needs source support.
         check_claim({"text": transition, "refs": page["spoken"]["refs"] + card["refs"]}, entries)
-        section = [spoken, transition]
         extra_refs = list(page["spoken"]["refs"])
+        if "strength" in page:
+            strength = page["strength"]
+            if strength["kind"] not in {"reported", "computed", "interpretation", "unresolved"}:
+                raise ValueError(f"{card['id']}: invalid strength kind")
+            check_claim(strength, entries)
+            if not set(strength["refs"]).intersection(card["refs"]):
+                raise ValueError(f"{card['id']}: strength must cite the selected claim's evidence")
+            if strength["kind"] == "computed" and not any(
+                    entries[k].get("cells") for k in set(strength["refs"]).intersection(card["refs"])):
+                raise ValueError(f"{card['id']}: computed strength needs a bound table comparison")
+            extra_refs.extend(strength["refs"])
         for item in plan["qa"]:
             if item["page_id"] != card["id"]:
                 continue
@@ -80,7 +93,7 @@ def prepare(brief, plan, entries):
             if question in seen_questions:
                 raise ValueError(f"repeated question: {question}")
             seen_questions.add(question)
-            answer = check_claim(item["answer"], entries)
+            check_claim(item["answer"], entries)
             if item["status"] not in {"supported", "limited", "unknown"}:
                 raise ValueError(f"{question}: unsupported answer status")
             boundary = item.get("missing", "")
@@ -88,11 +101,8 @@ def prepare(brief, plan, entries):
                 words(boundary, "missing evidence or scope for " + question)
             if boundary:
                 check_claim({"text": boundary, "refs": item["answer"]["refs"]}, entries)
-            section.extend(["", question, answer])
-            if boundary:
-                section.append(boundary)
             extra_refs.extend(item["answer"]["refs"])
-        pages.append({**page, "seconds": card["seconds"], "notes": "\n".join(section),
+        pages.append({**page, "seconds": card["seconds"], "transition": transition,
                       "timing": timing(page, card["seconds"], brief.get("pace")),
                       "speaking_refs": list(dict.fromkeys(extra_refs))})
     if len(seen_questions) != len(plan["qa"]):
@@ -107,32 +117,121 @@ def prepare(brief, plan, entries):
     return route, pages
 
 
-def rehearsal(route, pages, qa, entries):
+def evidence_usage(records, route, qa, entries):
+    """Only bindings of actual visible objects qualify as projected evidence."""
+    index = {k: {"slides": [], "spoken": [], "questions": [], "answers": [], "omitted": []} for k in entries}
+    for page in records:
+        for ref in page["visible_evidence"]:
+            index[ref]["slides"].append(page["slide"])
+        for ref in dict.fromkeys(page["spoken"]["refs"]):
+            index[ref]["spoken"].append(page["slide"])
+        for ref in dict.fromkeys(page.get("strength", {}).get("refs", [])):
+            index[ref].setdefault("strength", []).append(page["slide"])
+    for i, item in enumerate(qa, 1):
+        index[item["about"]]["questions"].append(i)
+        for ref in dict.fromkeys(item["answer"]["refs"]):
+            index[ref]["answers"].append(i)
+    for card in route["omitted"]:
+        for ref in card["refs"]:
+            index[ref]["omitted"].append(card["id"])
+    return index
+
+
+def location(key, entries):
+    source = entries[key]
+    at = str(source["at"])
+    if "through" in source:
+        at += "–" + str(source["through"])
+    if source.get("part") == "notes":
+        at += " · notes"
+    if "shape_id" in source:
+        at += f" · shape {source['shape_id']}"
+    return f"{key} — {source['source']} · {source['unit']} {at} · {source['label']}"
+
+
+def navigation(usage, en):
+    if usage["slides"]:
+        numbers = ", ".join(map(str, usage["slides"]))
+        return f"Slide {numbers}" if en else f"幻灯片第 {numbers} 页"
+    if usage["spoken"]:
+        numbers = ", ".join(map(str, usage["spoken"]))
+        return f"Spoken only on slide {numbers}" if en else f"仅在第 {numbers} 页口播"
+    if usage.get("strength"):
+        numbers = ", ".join(map(str, usage["strength"]))
+        return f"See notes on slide {numbers}" if en else f"见第 {numbers} 页备注"
+    return "Q&A only" if en else "仅备答"
+
+
+def tradeoff(change, en):
+    if change["feasible"]:
+        removed, added = (", ".join(change[k]) for k in ("replaces", "adds"))
+        seconds, loss = change["minimum_seconds"], change["weight_loss"]
+        return (f"Replace {removed} with {added}. Minimum {seconds} s, preference loss {loss}." if en else
+                f"换出 {removed}，换入 {added}。主讲至少需 {seconds} 秒，偏好权重减少 {loss}。")
+    if change["reason"] == "time":
+        seconds = change["short_by_seconds"]
+        return f"Needs at least {seconds} more seconds." if en else f"主讲至少还需 {seconds} 秒。"
+    return ("Conflicts with slide count, required stages or evidence." if en else
+            "与固定页数、必选阶段或必讲证据冲突。")
+
+
+def rehearsal(route, pages, records, qa, entries, index):
+    """Compose the speaker's script and native notes from the same checked page map."""
+    en = route["lang"] == "en"
+    speak, total, reserve = (route[k] for k in ("speaking_seconds", "duration_seconds", "reserve_seconds"))
     lines = ["# " + route["goal"], "", route["audience"], "",
-             f"主讲 {route['speaking_seconds']} 秒，总时段 {route['duration_seconds']} 秒，"
-             f"预留 {route['reserve_seconds']} 秒。"]
+             f"Talk {speak} s, total {total} s, reserved {reserve} s." if en else
+             f"主讲 {speak} 秒，总时段 {total} 秒，预留 {reserve} 秒。"]
+    labels = {"supported": "有依据", "limited": "有条件支持", "unknown": "目前无法判断"}
     clock = 0
-    for card, page in zip(route["selected"], pages, strict=True):
+    for card, page, record in zip(route["selected"], pages, records, strict=True):
         end = clock + card["seconds"]
+        notes = [page["spoken"]["text"], page["transition"]]
         lines.extend(["", f"## {card['page']}. {page['title']['text']}", "",
                       f"{clock // 60}:{clock % 60:02d}–{end // 60}:{end % 60:02d} · {card['stage']}",
-                      "", page["spoken"]["text"], "", page["transition"]])
+                      "", card["why"], "", notes[0], "", notes[1]])
+        if "strength" in page:
+            strength = page["strength"]
+            names = {"reported": "原文报告", "computed": "原表计算", "interpretation": "基于证据的解释",
+                     "unresolved": "尚无定论"}
+            label = strength["kind"] if en else names[strength["kind"]]
+            caution = f"[{label}] {strength['text']} ({', '.join(strength['refs'])})"
+            notes.extend(["", caution])
+            lines.extend(["", caution])
         if page["timing"]:
             result = page["timing"]
-            lines.append(f"\n按设定语速估算 {result['estimated_seconds']} 秒，本页预算 {card['seconds']} 秒。")
-            if result["over_by_seconds"]:
-                lines.append(f"试讲时重点复核本页，当前估计需压缩 {result['over_by_seconds']} 秒。")
+            estimate, budget, over = result["estimated_seconds"], card["seconds"], result["over_by_seconds"]
+            lines.extend(["", f"Estimated {estimate} s, planned {budget} s." if en else
+                          f"按设定语速估算 {estimate} 秒，本页预算 {budget} 秒。"])
+            if over:
+                lines.append(f"Cut about {over} s during rehearsal." if en else f"试讲时重点复核本页，当前估计需压缩 {over} 秒。")
         clock = end
-        for item in qa:
-            if item["page_id"] == card["id"]:
-                lines.extend(["", "### " + item["question"], "", item["answer"]["text"]])
-                if item.get("missing"):
-                    lines.extend(["", item["missing"]])
-                lines.append("")
-                for ref in item["answer"]["refs"]:
-                    source = entries[ref]
-                    at = str(source["at"])
-                    if "through" in source:
-                        at += "–" + str(source["through"])
-                    lines.append(f"- {ref} · {source['source']}, {source['unit']} {at}, {source['label']}")
+        for i, item in enumerate(qa, 1):
+            if item["page_id"] != card["id"]:
+                continue
+            status = item["status"] if en else labels[item["status"]]
+            heading = f"Q{i} · {item['question']} [{status}]"
+            answer = [item["answer"]["text"]]
+            if item.get("missing"):
+                answer.append(item["missing"])
+            notes.extend(["", heading, *answer])
+            lines.extend(["", "### " + heading, "", *answer, ""])
+            for ref in dict.fromkeys(item["answer"]["refs"]):
+                target = navigation(index[ref], en)
+                notes.append(f"{ref} → {target}")
+                entry = entries[ref]
+                lines.append(f"- {target} · {location(ref, entries)}")
+                if entry.get("quote"):
+                    lines.append("  > " + " ".join(entry["quote"].split()))
+                elif entry.get("visual_observation"):
+                    lines.append(("  Visual reading · " if en else "  人工目读 · ") + entry["visual_observation"])
+                elif entry.get("cells"):
+                    lines.append("  " + " / ".join(f"{c['row']} × {c['column']} = {c['raw']}" for c in entry["cells"]))
+        notes.extend(["", *(location(ref, entries) for ref in record["evidence"])])
+        record["notes"] = "\n".join(notes)
+    if route["omitted"]:
+        lines.extend(["", "## Alternatives" if en else "## 未入选的候选页"])
+        for card in route["omitted"]:
+            lines.extend(["", f"### {card['id']} · {card['claim']}", "", card["why"], "",
+                          tradeoff(card["alternative"], en)])
     return "\n".join(lines) + "\n"

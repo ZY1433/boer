@@ -19,7 +19,15 @@ plan.json 与 brief 的 case_id 相同。slides 依入选顺序写，每页的 i
 
 PDF 表格可在证据条目加 `cell_box`，采用与 crop 相同的归一化坐标，框住单个原表单元格。用 inspect 的物理页号，在原页渲染图上核对行头和列头。脚本将该框的完整文本与 quote 比较。该核对适用于有文本层的 PDF；扫描表可保留原图并标注目读。
 
+引用既有 PPTX 时，把原文件也列在 sources。at 为原稿页号，默认查该页文本框、组合中的文字或单个表格单元格。可用 inspect 的 shape_id 限定顶层对象。仅引用原备注时填 `"part":"notes"`，省略 shape_id。原稿页与新稿页分别记录。不要把旧稿里的引文当成对科学事实的独立核实。任务要求全文时回到论文重新核对。原稿图片和图表内的值需另查原材料。
+
 从 CSV 或 TSV 搬运测量值时，在 evidence 条目加 `column` 指定唯一表头，`at` 指实际记录号（表头为第 1 条），`quote` 填完整单元格值。此时会检查具体记录和具体列。同一行其他列也含有这个值时，错列仍会被识别，前提是目标单元格的值不同。单位只在列名出现时，可将表头另作证据并同时引用。
+
+brief 可加 `"must_show":["control","scope"]`。此处填写必须出现在主讲画面的证据 ID，每项需进入至少一张入选卡的 refs，并在成品中由该页可见内容引用。仅在讲稿或备答里提及无法满足这一约束。脚本只能检查引用关系，需对照成品确认数值、对照组与限制确实展示清楚。
+
+omitted 中每张卡的 alternative 表示强制换入该卡、维持其余约束时的最佳组合。replaces 和 adds 列出完整换页清单，minimum_seconds 是该方案的最低讲述用时，weight_loss 是听众偏好权重之差。若无解，time 给出至少还需多少秒，stage_or_evidence_conflict 表示仅增加时长仍无法满足页数、阶段及证据约束。权重只用于方案间取舍。
+
+使用 draft.py 时可在各候选卡中写 layout 覆盖默认 --layout。fill 从实际版式对象取编号，同名版式也按各自的母版区分。默认选标题和面积最大的可写正文占位符。无合适位置时自行指定 shape_id 或带 placement_reason 的 box。草稿的 evidence 需填写物理页、标签和短引，多个来源还需填来源 ID。若某 ID 用作 comparisons 中的派生比较，从 evidence 中移除同名空条目并补充原始表头证据。先检查未自动推断的自然语言要求，特别是字数上限、附页、总时长及问答的计算口径。
 
 以下为页内要点的接口片段（示例）。
 
@@ -33,6 +41,28 @@ PDF 表格可在证据条目加 `cell_box`，采用与 crop 相同的归一化�
 {"kind":"chart","slot":2,"type":"column","unit":"ms","categories":["Before","After"],
  "series":[{"name":"Median error","points":[{"value":18,"ref":"before_cell"},{"value":12,"ref":"after_cell"}]}]}
 ```
+
+## 说明证据支持到哪一步
+
+在核心页加入如下可选字段。kind 取 reported（来源直接报告）、computed（脚本依据原表计算）、interpretation（解释或外推）或 unresolved（尚无定论）。text 写具体限制、成立条件或缺少的对照。至少引用一条该入选卡的证据，可额外引用原文的限制条款。computed 必须引用已绑定的 comparison。作者负责判断证据强度，程序核对引用和数值。此字段写入备注、证据表和彩排稿，默认不计入口播。
+
+```json
+{"strength":{"kind":"interpretation","text":"这组读数只支持在当前装置上复测。更换装置后的表现仍需实测。","refs":["result","scope"]}}
+```
+
+## 在已有稿上改写
+
+用 fill 时先 inspect 原稿。title 或 block 可用 shape_id 定位该页唯一的顶层对象，尤其适合同名文本框。已改写的对象由脚本记录为 replaced。其余有内容的对象由该页 originals 说明处置，例如下面的示意片段。
+
+```json
+{"originals":[
+  {"shape_id":5,"action":"keep","reason":"保留原稿中已核对的对照条件","refs":["control"]},
+  {"shape_id":6,"action":"decoration","reason":"会徽"},
+  {"shape_id":7,"action":"omit","reason":"上轮实验的结论已失效，任务允许删除"}
+]}
+```
+
+keep 要求证据，原生文本和表格还会核对数字及单位。保留的图片、图表、组合和嵌入对象仍需对照原材料人工核验。decoration 仅适用于非科学内容。omit 只移除输出副本中的对象。未处置的旧内容保留并进入 starting_objects，标为 review，导出后会提示 needs_review。仅核对页内对象，母版、布局和图层遮挡仍需目视确认。旧稿备注会由新讲稿替换，需保留的文字应先从 inspect 结果中读出并整合到新稿。
 
 ## 由原表生成比较句
 
@@ -49,6 +79,8 @@ PDF 表格可在证据条目加 `cell_box`，采用与 crop 相同的归一化�
 CSV/TSV 版本将 at 与 table_box 换为 row_key（含唯一行名的表头），metric_ref 可引用表头记录。列的单位需与原文一致；缺失值、重复标签、查无对应格会报告错误。保留扫描图、置信区间或正负误差的原表示意时，沿用 figure/crop 和原文说明。普通自由文本仍需复核组别和比较方向。已绑定 comparison 的对象如同时提供 text，须与生成比较句完全相同。命令输出的 plan.json 可再次编译并从原文件重新取数。
 
 ## 成品与检查
+
+brief.lang 可取 zh（默认）或 en，控制彩排稿和备注的提示语。原文引句保留原语言。evidence.json 的 evidence_usage 对每项证据分别列出可见对象引用页 slides、讲稿引用页 spoken、被追问的题号 questions、备答引用的题号 answers 和落选卡 ID omitted。页码和题号均从 1 开始，题号按 qa 输入顺序排列。提问页由 page_id 指定，答题时按各自的证据去找投影页。口播专用和备答专用的引用没有投影页。彩排稿另列核对过的短引、人工目读或参与计算的单元格，便于回答追问。证据能支持多强的结论须由报告人根据原文判断。
 
 构建目录含 presentation.pptx 和 evidence.json。后者保存页序、原生版式、备注、每个内容框及表格单元格的位置、主张到原文的引用、源文件哈希、软件版本和变更记录。PDF 证据图以可替换的图片对象嵌入；表格可逐格改值，标题和正文可逐字编辑。
 

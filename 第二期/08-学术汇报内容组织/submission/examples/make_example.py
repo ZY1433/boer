@@ -84,9 +84,9 @@ def generate(folder, audience="reviewers"):
     generality = card("scope", limits["title"]["text"], "scope", "validity", 24, "Reviewers need the generalisation boundary.")
     finding = card("result", result["title"]["text"], "result", "core", 28, "Show the measured comparison.")
     reviewers = audience == "reviewers"
-    brief = {"case_id": plan["case_id"], "audience": audience,
+    brief = {"case_id": plan["case_id"], "audience": audience, "lang": "en",
              "goal": "Judge support for wider use." if reviewers else "Plan a bench replication.",
-             "slide_count": 3, "duration_seconds": 90, "reserve_seconds": 5,
+             "slide_count": 3, "duration_seconds": 90, "reserve_seconds": 5, "must_show": ["result"],
              "focus": {"core": 3, "validity": 4 if reviewers else 1, "replication": 1 if reviewers else 4},
              "pace": {"words_per_min": 135, "han_chars_per_min": 230},
              "stages": [{"role": "question", "required": True, "options": [first]},
@@ -112,6 +112,8 @@ def generate(folder, audience="reviewers"):
     plan["qa"] = [{"page_id": "result", "about": "result", "question": "Does this hold on other sensors?",
                    "answer": claim("Only one sensor was tested at room temperature.", "scope"),
                    "status": "unknown", "missing": "A cross-sensor comparison is missing."}]
+    result_page = next(s for s in plan["slides"] if s["id"] == "result")
+    result_page["strength"] = {"kind": "reported", **claim("The medians describe this bench only.", "result")}
     write(folder/"brief.json", brief)
     write(folder/"plan.json", plan)
     write(folder/"case.json", {"case_id": plan["case_id"],

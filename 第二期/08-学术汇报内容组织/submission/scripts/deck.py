@@ -14,8 +14,8 @@ from pptx.util import Inches, Pt
 
 from charts import add_chart
 from comparisons import bind
-from sources import check_claim, checked_evidence, digest, index, open_template, read, write
-from talk import prepare, rehearsal
+from sources import check_claim, checked_evidence, digest, index, open_template, read, shape_info, shape_texts, write
+from talk import evidence_usage, prepare, rehearsal
 
 
 def geometry(obj):
@@ -23,7 +23,12 @@ def geometry(obj):
 
 
 def slot(slide, spec, canvas):
-    if "shape_name" in spec:
+    if "shape_id" in spec:
+        matches = [s for s in slide.shapes if s.shape_id == spec["shape_id"]]
+        if len(matches) != 1:
+            raise ValueError(f"expected one shape with ID {spec['shape_id']!r}, found {len(matches)}")
+        shape = matches[0]
+    elif "shape_name" in spec:
         matches = [shape for shape in slide.shapes if shape.name == spec["shape_name"]]
         if len(matches) != 1:
             raise ValueError(f"expected one shape named {spec['shape_name']!r}, found {len(matches)}")
@@ -100,6 +105,50 @@ def insert_visual(slide, target, spec, sources, entries):
     return cells
 
 
+def review_originals(originals, used, decisions, entries, records, refs):
+    """Keep unresolved objects in the working copy, but make the export require review."""
+    by_id = {item["shape_id"]: item for item in decisions}
+    if len(by_id) != len(decisions):
+        raise ValueError("duplicate decisions for a starting shape")
+    log = []
+    for shape in originals:
+        key = shape.shape_id
+        if key in used:
+            log.append({"shape_id": key, "name": shape.name, "action": "replaced"})
+            continue
+        obj = shape_info(shape)
+        texts = list(shape_texts(obj))
+        decision = by_id.pop(key, None)
+        if decision is None:
+            if not texts and obj["type"] in ("PLACEHOLDER", "TEXT_BOX", "AUTO_SHAPE", "LINE") and not (
+                    shape.has_table or shape.has_chart or shape._element.tag.endswith("}pic")):
+                continue
+            log.append({**obj, "action": "review"})
+            continue
+        action, reason = decision["action"], decision["reason"]
+        if not isinstance(reason, str) or not reason.strip() or action not in ("omit", "keep", "decoration"):
+            raise ValueError(f"starting shape {key} needs an action and reason")
+        info = {"shape_id": key, "name": shape.name, "action": action, "reason": reason}
+        if action != "keep" and "refs" in decision:
+            raise ValueError(f"only retained content can count as evidence for shape {key}")
+        if action == "omit":
+            shape._element.getparent().remove(shape._element)
+        elif action == "keep":
+            cited = decision["refs"]
+            if not isinstance(cited, list) or not cited or any(k not in entries for k in cited):
+                raise ValueError(f"starting shape {key} needs evidence references")
+            for text in texts:
+                check_claim({**decision, "text": text}, entries)
+            refs.extend(cited)
+            info["refs"] = cited
+            records.append({"kind": "retained", "box_pt": [v / 12700 for v in geometry(shape)],
+                            "texts": texts, "binding": decision})
+        log.append(info)
+    if by_id:
+        raise ValueError(f"starting objects absent or already replaced: {sorted(by_id)}")
+    return log
+
+
 def make_slide(deck, spec, sources, entries, number, fill):
     master, layout = spec["layout"]
     if min(master, layout) < 0:
@@ -110,6 +159,9 @@ def make_slide(deck, spec, sources, entries, number, fill):
         raise ValueError("starting slide and requested layout differ")
     canvas = (deck.slide_width, deck.slide_height)
     records, used, refs = [], set(), []
+    originals = list(slide.shapes) if fill else []
+    if not fill and spec.get("originals"):
+        raise ValueError("originals requires fill mode")
     title = spec["title"]
     for block in [{"kind": "text", **title, "lines": [title]}, *spec["blocks"]]:
         shape = slot(slide, block, canvas)
@@ -145,23 +197,14 @@ def make_slide(deck, spec, sources, entries, number, fill):
         else:
             raise ValueError(f"unknown block kind {kind}")
         records.append({"kind": kind, "box_pt": box, "texts": texts, "cells": cells, "binding": block})
-    notes = spec["notes"].strip()
-    if not notes or notes == title["text"]:
-        raise ValueError("supply real speaker notes")
+    decisions = review_originals(originals, used, spec.get("originals", []), entries, records, refs)
     visible = list(dict.fromkeys(refs))
     unique = list(dict.fromkeys(refs + spec["speaking_refs"]))
-    locations = [
-        f"{key} — {entries[key]['source']} · {entries[key]['unit']} {entries[key]['at']}"
-        + (f"–{entries[key]['through']}" if "through" in entries[key] else "")
-        + f" · {entries[key]['label']}" for key in unique]
-    frame = slide.notes_slide.notes_text_frame
-    if frame is None:
-        raise ValueError("template notes master lacks a notes body")
-    frame.text = notes + "\n\n" + "\n".join(locations)
     return {"slide": number, "layout": slide.slide_layout.name,
             "layout_part": str(slide.slide_layout.part.partname), "seconds": spec["seconds"],
             "id": spec["id"], "spoken": spec["spoken"], "transition": spec["transition"],
-            "notes": frame.text, "timing": spec["timing"], "evidence": unique, "visible_evidence": visible, "objects": records}
+            "timing": spec["timing"], "evidence": unique, "visible_evidence": visible, "objects": records,
+            "starting_objects": decisions}
 
 
 def build(plan_path, brief_path, out):
@@ -192,6 +235,8 @@ def build(plan_path, brief_path, out):
     for number, slide in enumerate(slides, 1):
         try:
             record = make_slide(deck, slide, sources, entries, number, fill)
+            if "strength" in slide:
+                record["strength"] = slide["strength"]
             visible = set(record["visible_evidence"])
             if not set(route["selected"][number-1]["refs"]).issubset(visible):
                 raise ValueError("the chosen card evidence must appear in the visible slide's source map")
@@ -201,6 +246,13 @@ def build(plan_path, brief_path, out):
             pages.append(record)
         except (KeyError, AttributeError, TypeError, ValueError, IndexError) as exc:
             raise ValueError(f"slide {number}: {exc}") from exc
+    usage = evidence_usage(pages, route, plan["qa"], entries)
+    guide = rehearsal(route, slides, pages, plan["qa"], entries, usage)
+    for page, slide in zip(pages, deck.slides, strict=True):
+        frame = slide.notes_slide.notes_text_frame
+        if frame is None:
+            raise ValueError("template notes master lacks a notes body")
+        frame.text = page["notes"]
     out.parent.mkdir(parents=True, exist_ok=True)
     with tempfile.TemporaryDirectory(dir=out.parent) as temp:
         stage = Path(temp) / "revision"
@@ -216,14 +268,14 @@ def build(plan_path, brief_path, out):
               "template": plan["template"], "input_plan_sha256": digest(plan_path), "deck_sha256": digest(target),
               "pptx_version": pptx.__version__, "python_version": sys.version.split()[0],
               "pymupdf_version": fitz.VersionBind, "evidence": entries, "pages": pages,
-              "brief_sha256": digest(brief_path), "selection": route, "qa": plan["qa"],
+              "brief_sha256": digest(brief_path), "selection": route, "qa": plan["qa"], "evidence_usage": usage,
               "uncertainty": plan["uncertainty"], "changes": plan["changes"]})
         shutil.copyfile(brief_path, stage/"brief.json")
         # Keep the delivered plan replayable from its new directory.
         replay = {**original, "template": {**plan["template"], "path": str(template.resolve())},
                   "sources": {k: {**spec, "path": sources[k]["path"]} for k, spec in plan["sources"].items()}}
         write(stage/"plan.json", replay)
-        (stage/"rehearsal.md").write_text(rehearsal(route, slides, plan["qa"], entries), encoding="utf-8")
+        (stage/"rehearsal.md").write_text(guide, encoding="utf-8")
         stage.rename(out)
 
 
@@ -248,6 +300,11 @@ if __name__ == "__main__":
                     items.append({"path": str(path), "error": str(exc)})
             write(args.out, items)
             sys.exit(int(any("error" in item for item in items)))
-        build(args.plan, args.brief, args.out)
+            build(args.plan, args.brief, args.out)
+            for page in read(args.out / "evidence.json")["pages"]:
+                for obj in page["starting_objects"]:
+                    if obj["action"] == "review":
+                        print(f"Review slide {page['slide']} original shape {obj['shape_id']} ({obj['name']})",
+                              file=sys.stderr)
     except Exception as exc:
         sys.exit(f"{args.command}: {exc}")

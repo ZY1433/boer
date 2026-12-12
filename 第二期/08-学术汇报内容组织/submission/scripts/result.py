@@ -11,6 +11,51 @@ def read(path):
     return json.loads(path.read_text(encoding="utf-8-sig"))
 
 
+REVISION_FILES = {"presentation.pptx", "presentation.pdf", "render.json", "evidence.json", "rehearsal.md"}
+
+
+def revision_links(value):
+    """Also validate generated paths in nested result fields, even if omitted from --artifact."""
+    if isinstance(value, dict):
+        value = list(value.values())
+    if isinstance(value, list):
+        for item in value:
+            yield from revision_links(item)
+    elif isinstance(value, str) and value.split("/")[-1] in REVISION_FILES and not value.startswith(("http:", "https:")):
+        yield value
+
+
+def verify_file(path, expected):
+    if not path.is_file() or hashlib.sha256(path.read_bytes()).hexdigest() != expected:
+        raise ValueError(f"missing or changed artifact: {path.name}")
+
+
+def verify_revision(folder, case_id, complete, pdf_requested):
+    mapping = read(folder/"evidence.json")
+    if mapping["case_id"] != case_id:
+        raise ValueError(f"{folder.name}: slide evidence belongs to another case_id")
+    verify_file(folder/"presentation.pptx", mapping["deck_sha256"])
+    if not complete and not pdf_requested:
+        return
+    if not (folder/"render.json").is_file():
+        raise ValueError("render.json missing; export first or report the incomplete delivery")
+    report = read(folder/"render.json")
+    if report.get("case_id") != case_id or report["deck_sha256"] != mapping["deck_sha256"]:
+        raise ValueError("render belongs to a different case or editable revision")
+    if complete and (report["status"] != "render_checked" or report["issues"]):
+        raise ValueError(f"unresolved export ({report['status']}); correct it or report a partial result")
+    verify_file(folder/"evidence.json", report["evidence_sha256"])
+    verify_file(folder/"rehearsal.md", report["rehearsal_sha256"])
+    verify_file(folder/"presentation.pdf", report.get("pdf_sha256"))
+    if complete:
+        if len(report["pages"]) != len(mapping["pages"]):
+            raise ValueError("preview count differs from the slide count")
+        for i, page in enumerate(report["pages"], 1):
+            if page["slide"] != i or page["preview"] != f"previews/slide-{i:02}.png" or page["issues"]:
+                raise ValueError(f"invalid preview record for slide {i}")
+            verify_file(folder/page["preview"], page["preview_sha256"])
+
+
 def field_names(contract):
     if isinstance(contract, list):
         names = [v.get("name", v.get("field")) if isinstance(v, dict) else v for v in contract]
@@ -54,21 +99,19 @@ def install(case_path, draft_path, out, files, fields=None):
     missing = (set(names) | set(fields or [])) - draft.keys()
     if missing:
         raise ValueError("Missing original output fields: " + ", ".join(sorted(missing)))
-    for name in files:
+    complete = str(draft.get("status", "")).casefold() in {"complete", "completed", "success", "ok", "已完成"}
+    revisions = {}
+    for name in dict.fromkeys([*files, *revision_links(draft)]):
         path = (out / name).resolve()
         path.relative_to(out.resolve())
         if not path.is_file() or path.stat().st_size == 0:
             raise ValueError("Missing artifact: " + str(name))
-        if path.name in {"presentation.pptx", "presentation.pdf"}:
-            editable = path.suffix == ".pptx"
-            manifest = path.parent / ("evidence.json" if editable else "render.json")
-            expected = read(manifest)["deck_sha256" if editable else "pdf_sha256"]
-            if hashlib.sha256(path.read_bytes()).hexdigest() != expected:
-                raise ValueError("Artifact changed after verification: " + str(name))
-            if not editable:
-                deck = path.parent / "presentation.pptx"
-                if hashlib.sha256(deck.read_bytes()).hexdigest() != read(manifest)["deck_sha256"]:
-                    raise ValueError("PDF belongs to a different editable revision")
+        if path.name in REVISION_FILES:
+            revisions.setdefault(path.parent, set()).add(path.name)
+    if complete and not files and not revisions:
+        raise ValueError("a completed result needs verified artifacts")
+    for folder, names in revisions.items():
+        verify_revision(folder, case["case_id"], complete, "presentation.pdf" in names)
     out.mkdir(parents=True, exist_ok=True)
     content = json.dumps(draft, ensure_ascii=False, indent=2, allow_nan=False) + "\n"
     with tempfile.NamedTemporaryFile(mode="w", encoding="utf-8", dir=out, delete=False) as tmp:

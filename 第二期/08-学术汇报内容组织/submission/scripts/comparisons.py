@@ -114,14 +114,15 @@ def comparison(spec, sources, entries):
     if lang == "zh":
         difference = "两者相同" if not diff else f"后者{'高' if diff > 0 else '低'} {abs(diff)}{gap_unit}"
         prefix = "" if stated_in_metric else f"{fixed} 条件下，"
-        statement = f"{prefix}{labels[0]} 的 {metric} 为 {values[0]}{unit}，{labels[1]} 为 {values[1]}{unit}，{difference}。"
+        statement = f"{prefix}{labels[0]}的{metric}为 {values[0]}{unit}，{labels[1]}为 {values[1]}{unit}，{difference}。"
     else:
         difference = "The values are equal." if not diff else f"The latter is {abs(diff)}{gap_unit} {'higher' if diff > 0 else 'lower'}."
         prefix = "" if stated_in_metric else f"For {fixed}, "
         statement = f"{prefix}{metric} was {values[0]}{unit} for {labels[0]} and {values[1]}{unit} for {labels[1]}. {difference}"
     locators = sorted(cell["at"] for cell in cells)
+    label = " · ".join(dict.fromkeys([metric, fixed, f"{labels[0]} / {labels[1]}"]))
     return {"source": spec["source"], "at": locators[0], **({"through": locators[1]} if locators[0] != locators[1] else {}),
-            "label": f"{metric}: {pairs[0]} vs {pairs[1]}", "unit": source["unit"], "sha256": source["sha256"],
+            "label": label, "unit": source["unit"], "sha256": source["sha256"],
             "check": "computed from addressed table cells", "metric_ref": spec["metric_ref"], "cells": cells,
             "difference": str(diff), "difference_unit": gap_unit.strip(), "derived_text": statement}
 
