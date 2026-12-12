@@ -9,7 +9,7 @@ from pathlib import Path
 import fitz
 import pptx
 from pptx import Presentation
-from pptx.enum.text import MSO_AUTO_SIZE
+from pptx.enum.text import MSO_AUTO_SIZE, MSO_ANCHOR
 from pptx.util import Inches, Pt
 
 from charts import add_chart
@@ -51,16 +51,21 @@ def slot(slide, spec, canvas):
     return shape
 
 
-def write_text(shape, lines, pt=None):
+def write_text(shape, lines, block):
     frame = shape.text_frame
     frame.clear()
     frame.word_wrap = True
     frame.auto_size = MSO_AUTO_SIZE.NONE
+    if "vertical" in block:
+        frame.vertical_anchor = {"top": MSO_ANCHOR.TOP, "middle": MSO_ANCHOR.MIDDLE,
+                                 "bottom": MSO_ANCHOR.BOTTOM}[block["vertical"]]
     for i, text in enumerate(lines):
         p = frame.paragraphs[0] if i == 0 else frame.add_paragraph()
         p.text = text
-        if pt:
-            p.font.size = Pt(pt)
+        if block.get("pt"):
+            p.font.size = Pt(block["pt"])
+        if "gap_pt" in block and i < len(lines)-1:
+            p.space_after = Pt(block["gap_pt"])
 
 
 def insert_visual(slide, target, spec, sources, entries):
@@ -72,7 +77,8 @@ def insert_visual(slide, target, spec, sources, entries):
             raise ValueError("native table needs a nonempty rectangular grid")
         row_goal = Pt(spec.get("row_pt", max(36, 2 * spec.get("pt", 18))))
         h = min(h, len(rows) * row_goal)
-        table = slide.shapes.add_table(len(rows), len(rows[0]), x, y, w, h).table
+        frame = slide.shapes.add_table(len(rows), len(rows[0]), x, y, w, h)
+        table = frame.table
         top = y
         for r, row in enumerate(rows):
             left = x
@@ -80,6 +86,8 @@ def insert_visual(slide, target, spec, sources, entries):
                 value = check_claim(claim, entries)
                 cell = table.cell(r, c)
                 cell.text = value
+                if spec.get("vertical") == "middle":
+                    cell.vertical_anchor = MSO_ANCHOR.MIDDLE
                 cell.text_frame.word_wrap = True
                 if spec.get("pt"):
                     cell.text_frame.paragraphs[0].font.size = Pt(spec["pt"])
@@ -99,10 +107,10 @@ def insert_visual(slide, target, spec, sources, entries):
             pix = page.get_pixmap(matrix=fitz.Matrix(2, 2), clip=clip, alpha=False)
             scale = min(w / pix.width, h / pix.height)
             pw, ph = int(scale * pix.width), int(scale * pix.height)
-            slide.shapes.add_picture(io.BytesIO(pix.tobytes("png")), x + (w-pw)//2, y + (h-ph)//2, pw, ph)
+        frame = slide.shapes.add_picture(io.BytesIO(pix.tobytes("png")), x + (w-pw)//2, y + (h-ph)//2, pw, ph)
     # Removing the unused slot leaves the original layout/master intact.
     target._element.getparent().remove(target._element)
-    return cells
+    return cells, [v / 12700 for v in geometry(frame)]
 
 
 def review_originals(originals, used, decisions, entries, records, refs):
@@ -176,24 +184,24 @@ def make_slide(deck, spec, sources, entries, number, fill):
             if not claims:
                 raise ValueError("empty text block")
             texts = [check_claim(claim, entries) for claim in claims]
-            write_text(shape, texts, block.get("pt"))
+            write_text(shape, texts, block)
             for claim in claims:
                 refs.extend(claim["refs"])
         elif kind == "figure":
             refs.append(block["evidence"])
-            insert_visual(slide, shape, block, sources, entries)
+            cells, box = insert_visual(slide, shape, block, sources, entries)
         elif kind == "chart":
             texts, point_refs = add_chart(slide, shape, block, entries)
             refs.extend(point_refs)
         elif kind == "table":
-            cells = insert_visual(slide, shape, block, sources, entries)
+            cells, box = insert_visual(slide, shape, block, sources, entries)
             for row in block["rows"]:
                 for claim in row:
                     refs.extend(claim["refs"])
         elif kind == "template_text":
             # Fixed conference label, date or page number; never use for scientific claims.
             texts = [block["text"]]
-            write_text(shape, texts, block.get("pt"))
+            write_text(shape, texts, block)
         else:
             raise ValueError(f"unknown block kind {kind}")
         records.append({"kind": kind, "box_pt": box, "texts": texts, "cells": cells, "binding": block})
@@ -300,6 +308,7 @@ if __name__ == "__main__":
                     items.append({"path": str(path), "error": str(exc)})
             write(args.out, items)
             sys.exit(int(any("error" in item for item in items)))
+        elif args.command == "build":
             build(args.plan, args.brief, args.out)
             for page in read(args.out / "evidence.json")["pages"]:
                 for obj in page["starting_objects"]:

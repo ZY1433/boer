@@ -38,4 +38,6 @@ python "$S/scripts/result.py" "$W/final.json" --case "$W/case.json" --out "$O" \
   --artifact v1/evidence.json --artifact v1/render.json
 ```
 
+同一案例交付两种听众版本时，在契约允许的情况下为每份演示单独列出一组路径。将 PPTX 与对应的 PDF、彩排稿、渲染报告和证据文件放在同一版本目录中。标记完成时，即使两份演示各自通过渲染检查，评审版 PPTX 配上工程师版彩排稿也会被拒绝。
+
 故障复核可将 plan.evidence.result.at 从 2 改为 1，或把问答的 about 从 result 改为仅在其他页出现的 scope。改用新版本目录重建，应分别得到引文不在原页、问答未锚定该页的诊断。

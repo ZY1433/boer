@@ -16,25 +16,42 @@ def words(value, label):
     return value.strip()
 
 
-def _best_route(stages, cards, count, budget, required, force=None):
-    # Retain routes with different unmet evidence, even when time and page count match.
-    # Without a budget, find the shortest route to diagnose time conflicts.
-    states = {(0, 0, required): (0, ())}
-    for mandatory, options, remaining_refs in stages:
+def _best_route(stages, cards, count, budget, required, coverage, force=None):
+    # Keep only prior evidence and covered concerns that a future choice can use.
+    # Without a budget find the shortest feasible route, regardless of audience score.
+    states = {(0, 0, required, frozenset(), frozenset()): (0, ())}
+    for mandatory, options, remaining_refs, needed, recurring in stages:
         forced = force in options
-        following = {} if mandatory or forced else states.copy()
-        for key in ((force,) if forced else options):
-            card = cards[key]
-            for (pages, spent, pending), (score, route) in states.items():
-                seconds = spent + card["min_seconds"]
-                if pages >= count or (budget is not None and seconds > budget):
+        choices = [force] if forced else options if mandatory else [None, *options]
+        following = {}
+        for key in choices:
+            card = cards.get(key)
+            for (pages, spent, pending, prior, covered), (score, route) in states.items():
+                if card is not None:
+                    if pages >= count or not prior.issuperset(card.get("requires", [])):
+                        continue
+                    floor = card["min_seconds"]
+                    if budget is not None and spent + floor > budget:
+                        continue
+                    if budget is None:
+                        score -= floor
+                    elif coverage:
+                        score += sum(coverage[t] for t in card["concerns"] if t not in covered)
+                        covered = covered.union(card["concerns"])
+                    else:
+                        score += card["weight"]
+                    prior = prior.union(card["refs"])
+                    pending = pending.difference(card["refs"])
+                    pages += 1
+                    spent += floor
+                    route = route + (key,)
+                if not pending <= remaining_refs:
                     continue
-                dest = (pages + 1, seconds if budget is not None else 0, pending.difference(card["refs"]))
-                merit = score + (card["weight"] if budget is not None else -card["min_seconds"])
-                if dest not in following or merit > following[dest][0]:
-                    following[dest] = (merit, route + (key,))
-        states = {k: v for k, v in following.items() if k[2] <= remaining_refs}
-    return max(((score, -spent, route) for (pages, spent, _), (score, route) in states.items()
+                dest = (pages, spent if budget is not None else 0, pending, prior & needed, covered & recurring)
+                if dest not in following or score > following[dest][0]:
+                    following[dest] = (score, route)
+        states = following
+    return max(((score, -spent, route) for (pages, spent, *_), (score, route) in states.items()
                 if pages == count), key=lambda item: item[:2], default=None)
 
 
@@ -56,7 +73,11 @@ def select(brief):
             or len(set(must_show)) != len(must_show)):
         raise ValueError("must_show needs distinct nonempty evidence IDs")
     required = frozenset(must_show)
+    priority = brief.get("priority", "sum")
+    if priority not in ("sum", "coverage"):
+        raise ValueError("priority must be sum or coverage")
     cards, stages = {}, []
+    earlier = set()
     for stage in brief["stages"]:
         if type(stage["required"]) is not bool or not stage["options"]:
             raise ValueError("each stage needs a required boolean and at least one option")
@@ -74,26 +95,32 @@ def select(brief):
                     raise ValueError(f"{key}.{field} needs distinct nonempty identifiers")
             if set(card["concerns"]) - focus.keys():
                 raise ValueError(f"{key}: undeclared audience concern")
+            needs = card.get("requires", [])
+            if not isinstance(needs, list) or any(not isinstance(ref, str) or ref not in earlier for ref in needs):
+                raise ValueError(f"{key}: requires must list evidence available on earlier stages")
             merit = sum(focus[tag] for tag in card["concerns"])
             cards[key] = {**card, "stage": words(stage["role"], "stage role"), "weight": merit}
             options.append(key)
         stages.append((stage["required"], options))
-    remaining = frozenset()
+        earlier.update(ref for key in options for ref in cards[key]["refs"])
+    remaining = needed = recurring = frozenset()
     for i in reversed(range(len(stages))):
         mandatory, options = stages[i]
-        stages[i] = (mandatory, options, remaining)
+        stages[i] = (mandatory, options, remaining, needed, recurring)
         remaining = remaining.union(*(required.intersection(cards[key]["refs"]) for key in options))
+        needed = needed.union(*(cards[key].get("requires", []) for key in options))
+        recurring = recurring.union(*(cards[key]["concerns"] for key in options))
     if required - remaining:
         raise ValueError(f"must_show evidence missing from candidate cards: {sorted(required - remaining)}")
 
     def solve(limit, force=None):
-        return _best_route(stages, cards, count, limit, required, force)
+        return _best_route(stages, cards, count, limit, required, focus if priority == "coverage" else None, force)
 
     best = solve(budget)
     if best is None:
         shortest = solve(None)
         reason = (f"need at least {-shortest[0]} speaking seconds" if shortest else
-                  f"check required stages, page count and must_show {must_show}")
+                  f"check required stages, earlier prerequisites, page count and must_show {must_show}")
         raise ValueError(f"no selection fits {count} slides in {budget} speaking seconds: {reason}")
     score, neg_min, route = best
     minimum = -neg_min
@@ -104,6 +131,12 @@ def select(brief):
         seconds[i] += 1
     selected = [{**cards[key], "page": i, "seconds": time}
                 for i, (key, time) in enumerate(zip(route, seconds), 1)]
+    seen, shown = set(), {}
+    for card in selected:
+        card["prerequisite_pages"] = {ref: shown[ref] for ref in card.get("requires", [])}
+        card["new_concerns"] = [k for k in card["concerns"] if k not in seen]
+        seen.update(card["concerns"])
+        shown.update(dict.fromkeys(card["refs"], card["page"]))
     omitted = []
     for key, card in cards.items():
         if key in route:
@@ -122,7 +155,8 @@ def select(brief):
         omitted.append({**card, "alternative": change})
     return {"case_id": brief["case_id"], "audience": brief["audience"], "goal": brief["goal"],
             "focus": focus, "slide_count": count, "duration_seconds": total, "reserve_seconds": reserve,
-            "speaking_seconds": budget, "must_show": must_show, "selected": selected, "omitted": omitted}
+            "speaking_seconds": budget, "must_show": must_show, "priority": priority, "selection_weight": score,
+            "uncovered": [tag for tag in focus if tag not in seen], "selected": selected, "omitted": omitted}
 
 
 if __name__ == "__main__":

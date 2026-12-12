@@ -18,8 +18,9 @@ def inspect_pdf(pdf, mapping, previews):
         if len(document) != len(mapping["pages"]):
             report["issues"].append(f"expected {len(mapping['pages'])} PDF pages, found {len(document)}")
         for page, planned in zip(document, mapping["pages"]):
-            issues, rects = [], []
+            issues, rects, tips = [], [], []
             textpage = page.get_textpage()
+            words = textpage.extractWORDS() if any(o.get("cells") for o in planned["objects"]) else []
             for original in planned.get("starting_objects", []):
                 if original["action"] == "review":
                     issues.append(f"unreviewed starting object {original['shape_id']} ({original['name']})")
@@ -31,14 +32,28 @@ def inspect_pdf(pdf, mapping, previews):
                 rects.append(region)
                 # Small allowance for glyph ascenders and export rounding.
                 clipped = region + (-2, -2, 2, 2)
-                found = normalized(page.get_textbox(clipped, textpage=textpage))
+                rendered = page.get_textbox(clipped, textpage=textpage)
+                found = normalized(rendered)
+                # deck.make_slide records the native title first. Some intentional
+                # line breaks are short too, so flag them for the speaker's eye.
+                if len(rects) == 1 and obj["kind"] == "text" and obj["texts"]:
+                    lines = [normalized(line) for line in rendered.splitlines() if line.strip()]
+                    if (len(lines) > 1 and len(lines[-1]) <= 2 and len(lines[-2]) >= 8
+                            and found == normalized(obj["texts"][0])):
+                        tips.append(f"check short last title line {lines[-1]!r} in preview")
                 for expected in obj["texts"]:
                     if normalized(expected) not in found:
                         issues.append(f"text missing in assigned region: {expected}")
                 for cell in obj.get("cells", []):
                     left, top, width, height = cell["box_pt"]
-                    cell_rect = fitz.Rect(left, top, left+width, top+height) + (-1, -1, 1, 1)
-                    actual = normalized(page.get_textbox(cell_rect, textpage=textpage))
+                    # CJK font extents can span adjacent rows. Assign each word to one
+                    # cell by its centre and still flag text that spills across columns.
+                    content = [word for word in words
+                               if left <= (word[0]+word[2])/2 < left+width
+                               and top <= (word[1]+word[3])/2 < top+height]
+                    actual = normalized(" ".join(word[4] for word in content))
+                    if any(word[0] < left-1 or word[2] > left+width+1 for word in content):
+                        issues.append(f"cell ({cell['row']}, {cell['column']}) text extends past column")
                     if actual != normalized(cell["text"]):
                         issues.append(f"cell ({cell['row']}, {cell['column']}) expected "
                                       f"{cell['text']!r}, rendered {actual!r}")
@@ -52,7 +67,7 @@ def inspect_pdf(pdf, mapping, previews):
             report["pages"].append({"slide": page.number+1, "preview": "previews/"+name,
                                     "preview_sha256": digest(previews/name),
                                     "fonts_in_pdf": sorted({font[3] for font in page.get_fonts()}),
-                                    "issues": issues})
+                                    "issues": issues, "tips": tips})
             report["issues"].extend(f"slide {page.number+1}: {issue}" for issue in issues)
     return report
 
@@ -99,4 +114,7 @@ if __name__ == "__main__":
     args = cli.parse_args()
     outcome = render(args.folder, args.office)
     print(outcome["status"], *outcome["issues"], sep="\n")
+    for page in outcome.get("pages", []):
+        for tip in page.get("tips", []):
+            print(f"slide {page['slide']}: {tip}")
     sys.exit(int(outcome["status"] != "render_checked"))

@@ -14,15 +14,27 @@ def read(path):
 REVISION_FILES = {"presentation.pptx", "presentation.pdf", "render.json", "evidence.json", "rehearsal.md"}
 
 
-def revision_links(value):
+def check_pairing(paths):
+    """A generated companion must belong to a deck in the same delivery group."""
+    decks = {p.parent for p in paths if p.name == "presentation.pptx"}
+    if decks:
+        for path in paths:
+            if path.parent not in decks:
+                raise ValueError(f"{path.name} belongs to a different revision: {path.parent.name}")
+
+
+def revision_links(value, complete_root=None):
     """Also validate generated paths in nested result fields, even if omitted from --artifact."""
-    if isinstance(value, dict):
-        value = list(value.values())
-    if isinstance(value, list):
-        for item in value:
-            yield from revision_links(item)
-    elif isinstance(value, str) and value.split("/")[-1] in REVISION_FILES and not value.startswith(("http:", "https:")):
-        yield value
+    if isinstance(value, (dict, list)):
+        items = value.values() if isinstance(value, dict) else value
+        links = [link for item in items for link in revision_links(item, complete_root)]
+        # Check each audience separately before merging a multi-deck result.
+        if complete_root is not None and isinstance(value, dict):
+            check_pairing([(complete_root / name).resolve() for name in links])
+        return links
+    if isinstance(value, str) and not value.startswith(("http:", "https:")) and Path(value).name in REVISION_FILES:
+        return [value]
+    return []
 
 
 def verify_file(path, expected):
@@ -101,7 +113,7 @@ def install(case_path, draft_path, out, files, fields=None):
         raise ValueError("Missing original output fields: " + ", ".join(sorted(missing)))
     complete = str(draft.get("status", "")).casefold() in {"complete", "completed", "success", "ok", "已完成"}
     revisions = {}
-    for name in dict.fromkeys([*files, *revision_links(draft)]):
+    for name in dict.fromkeys([*files, *revision_links(draft, out if complete else None)]):
         path = (out / name).resolve()
         path.relative_to(out.resolve())
         if not path.is_file() or path.stat().st_size == 0:
@@ -110,6 +122,8 @@ def install(case_path, draft_path, out, files, fields=None):
             revisions.setdefault(path.parent, set()).add(path.name)
     if complete and not files and not revisions:
         raise ValueError("a completed result needs verified artifacts")
+    if complete:
+        check_pairing([folder / name for folder, names in revisions.items() for name in names])
     for folder, names in revisions.items():
         verify_revision(folder, case["case_id"], complete, "presentation.pdf" in names)
     out.mkdir(parents=True, exist_ok=True)

@@ -2,6 +2,7 @@
 import math
 import re
 
+from comparisons import check_direction
 from selection import select, words
 from sources import check_claim, normalized
 
@@ -10,7 +11,14 @@ def timing(page, seconds, pace):
     """Estimate reading time of spoken text only; reported separately from planned time."""
     if not pace:
         return None
-    chunks = re.findall(r"[\u3400-\u9fff]|[^\W_\u3400-\u9fff]+", page["spoken"]["text"] + " " + page["transition"])
+    text = page["spoken"]["text"] + " " + page["transition"]
+    if re.search(r"[\u3400-\u9fff]", text):
+        # A decimal in spoken Chinese is read digit by digit after the point.
+        def spoken_number(m):
+            digits, percent = m.groups()
+            return ("百分之" if percent else "") + "数" * len(digits)
+        text = re.sub(r"(?<![a-zA-Z0-9.])(\d+\.\d+|\d+(?=\s*%))(\s*%)?", spoken_number, text)
+    chunks = re.findall(r"[\u3400-\u9fff]|[^\W_\u3400-\u9fff]+", text)
     han = sum(len(chunk) == 1 and "\u3400" <= chunk <= "\u9fff" for chunk in chunks)
     words_per_min, chars_per_min = pace["words_per_min"], pace["han_chars_per_min"]
     pause = page.get("pause_seconds", 0)
@@ -50,6 +58,8 @@ def balance_rehearsal(route, pages):
 
 def prepare(brief, plan, entries):
     route = select(brief)
+    if brief.get("buffer_seconds"):
+        route["buffer_seconds"] = brief["buffer_seconds"]
     route["lang"] = brief.get("lang", "zh")
     if route["lang"] not in ("zh", "en"):
         raise ValueError("brief.lang for rehearsal and notes must be zh or en")
@@ -60,6 +70,7 @@ def prepare(brief, plan, entries):
         raise ValueError("slide IDs/order differ from the current selection; review the changed audience or budget")
     for card in [*selected, *route["omitted"]]:
         check_claim({**card, "text": card["claim"]}, entries)
+        check_direction(card["claim"], card["refs"], entries)
     if not isinstance(plan["qa"], list) or not plan["qa"]:
         raise ValueError("supply audience questions grounded in this case")
     pages = []
@@ -183,6 +194,14 @@ def rehearsal(route, pages, records, qa, entries, index):
              f"Talk {speak} s, total {total} s, reserved {reserve} s." if en else
              f"主讲 {speak} 秒，总时段 {total} 秒，预留 {reserve} 秒。"]
     labels = {"supported": "有依据", "limited": "有条件支持", "unknown": "目前无法判断"}
+    if all(page["timing"] for page in pages):
+        total_estimate = sum(page["timing"]["estimated_seconds"] for page in pages)
+        spare = sum(max(0, p["seconds"] - p["timing"]["estimated_seconds"]) for p in pages)
+        over = sum(p["timing"]["over_by_seconds"] for p in pages)
+        route["time_check"] = {"estimated_seconds": total_estimate, "spare_seconds": spare,
+                               "over_by_seconds": over, "net_seconds_left": speak - total_estimate}
+        lines.extend(["", f"Estimate with pauses {total_estimate} s. Spare across slides {spare} s, overruns {over} s."
+                      if en else f"含停顿估时 {total_estimate} 秒。各页合计富余 {spare} 秒，合计超时 {over} 秒。"])
     clock = 0
     for card, page, record in zip(route["selected"], pages, records, strict=True):
         end = clock + card["seconds"]
@@ -190,6 +209,19 @@ def rehearsal(route, pages, records, qa, entries, index):
         lines.extend(["", f"## {card['page']}. {page['title']['text']}", "",
                       f"{clock // 60}:{clock % 60:02d}–{end // 60}:{end % 60:02d} · {card['stage']}",
                       "", card["why"], "", notes[0], "", notes[1]])
+        if route.get("buffer_seconds"):
+            left = card["seconds"] - page["timing"]["estimated_seconds"]
+            if left < route["buffer_seconds"]:
+                raise ValueError(f"{card['id']}: speech now consumes the buffer, reselect or shorten the explanation")
+            pause = page.get("pause_seconds", 0)
+            cue = (f"Pause {pause} s. Estimated margin {left} s before {end//60}:{end%60:02d}." if en else
+                   f"停顿 {pause} 秒，预计余 {left} 秒。最迟在 {end//60}:{end%60:02d} 讲完本页。")
+            notes.extend(["", cue])
+            lines.extend(["", cue])
+        for ref, number in card["prerequisite_pages"].items():
+            pointer = f"Builds on slide {number} · {ref}" if en else f"前提见幻灯片第 {number} 页 · {ref}"
+            lines.extend(["", pointer])
+            notes.extend(["", pointer])
         if "strength" in page:
             strength = page["strength"]
             names = {"reported": "原文报告", "computed": "原表计算", "interpretation": "基于证据的解释",
