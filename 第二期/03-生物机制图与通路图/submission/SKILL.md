@@ -35,8 +35,8 @@ python "$S/scripts/pathway.py" edit /app/work/edits.json --input-root /input --o
 
 ## 看图、核对并交付
 
-1. 先读 `audit.json`。本工具生成的 SVG 提供 `diagram.nodes`、`edges` 和 `legend`。按工单逐边核对起终点、实际端点、虚实线、定位和证据。遇到 `shares` 时查看重合的两条边，先释放非必要的 `via` 再调整折点。复查图例色块与节点读数，数据变化时从更新后的原表和模型重绘。
-2. 改图时按 [修订工单](examples/relabel.json) 核对旧值。查看 `comparison.changed_pixels` 与 `changed_bounds_px`，局部改节点时检查 `outside_node_pixels`。像素无变化要检查是否命中了被覆盖的样式，越界则检查长标签、意外位移和相邻图元。外部 SVG 仍需按工单逐处核查图层及视觉差异。
+1. 先读 `audit.json`。按工单核对 `diagram.nodes`、`edges` 和 `legend` 中的起终点、关系、虚实线、定位和证据。遇到 `shares` 时查看重合的线，先释放非必要的 `via` 再调整折点。单个节点分流或汇合时，将平行支路放在同一分区的相邻列，按期望顺序列出。检查图宽能否适应目标版面。端点位置、填色或关系文字冲突时，对照来源修正模型并重绘。
+2. 改图时按 [修订工单](examples/relabel.json) 核对旧值。若颜色写在内联样式里，填入样式中的旧色。看 `comparison.changed_pixels` 和 `changed_bounds_px`，局部改节点时检查 `outside_node_pixels`。批量修改逐项读 `comparison.change_checks`。遇到 `paint_overrides` 就核对具体子元素，防止只改变文字颜色。沿原稿并排复核指定区域和外围图层，确认改动符合工单。
 
 - 打开最终 PNG 和 PDF，查看实际字号、中文和希腊字母、分图边界、回路、交叉及图例；在原稿上做局部修改时并排检查改动处及外围区域。SVG 中试改一个副本的标签并重新导出。把实际检查过的对象与结果记入案例结果。自动报告只覆盖记录的机器检查。若 `audit.json` 提示边穿过节点，调整列、分组或折点再生成。
 - CSV/TSV 中的测量值按实体、条件和必要的重复编号唯一选行，在 `sources[].cell` 指定数值列和单位列，节点用 `measurement_source` 引用。标签与颜色由表中原值生成。检查 `audit.json` 中的实际记录号、列名、值、单位，并抽查阈值处的分箱。保留缺测代码和原因。原图语义与原论文冲突时，以工单指定的依据处理并登记差异。明确写出人工确认是已发生还是待确认。[带原表的示例模型](examples/quantified.json)
