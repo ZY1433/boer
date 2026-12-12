@@ -56,6 +56,39 @@ class PathwayTests(unittest.TestCase):
         rc, report = self.run_case("edit", plan, "stale", "--original", "old.svg")
         self.assertEqual((rc, report["status"]), (1, "failed"))
 
+    def test_draw_edit_round_trip_targets_real_text_and_shape(self):
+        rc, audit = self.run_case("draw", self.model, "initial")
+        self.assertEqual(rc, 0, audit)
+        original = self.root/"initial/figure.svg"
+        svg = ET.parse(original)
+        ids = [e.get("id") for e in svg.iter() if e.get("id")]
+        self.assertEqual(len(set(ids)), len(ids))
+        self.assertTrue(all(e.get("id") for e in svg.findall(".//s:text", NS)))
+        plan = dict(case_id="toy", sources=self.model["sources"], changes=[
+            dict(op="text", id="node-r", old="R", new="R (revised)", evidence=["s1"]),
+            dict(op="attribute", id="node-r", name="fill", old="#ffffff", new="#173343", evidence=["s1"])])
+        rc, audit = self.run_case("edit", plan, "edited", "--original", "initial/figure.svg")
+        self.assertEqual((rc, audit["status"]), (0, "rendered"), audit)
+        self.assertGreater(audit["comparison"]["changed_pixels"], 0)
+        self.assertEqual(audit["comparison"]["outside_node_pixels"], 0)
+        revised = ET.parse(self.root/"edited/figure.svg")
+        self.assertEqual(revised.find(".//*[@id='title-node-r']").text, "R (revised) | s1")
+        self.assertEqual(revised.find(".//*[@id='label1-node-r']").get("fill"), "#ffffff")
+        self.assertEqual(revised.find(".//*[@id='shape-node-r']").get("fill"), "#173343")
+        self.assertEqual(audit["changes"][1]["target_id"], "shape-node-r")
+        self.assertEqual(hashlib.sha256(original.read_bytes()).hexdigest(), audit["original_sha256"])
+
+    def test_invisible_revision_is_flagged(self):
+        source = self.root/"original.svg"
+        source.write_text('<svg xmlns="http://www.w3.org/2000/svg" width="70" height="60">'
+                          '<g id="outer"><rect width="40" height="40" fill="#053061"/></g></svg>')
+        plan = dict(case_id="test", sources=self.model["sources"], changes=[
+            dict(op="attribute", id="outer", name="fill", old=None, new="#ff0000", evidence=["s1"])])
+        rc, audit = self.run_case("edit", plan, "no-effect", "--original", source.name)
+        self.assertEqual((rc, audit["status"]), (0, "review_required"), audit)
+        self.assertEqual(audit["comparison"]["changed_pixels"], 0)
+        self.assertTrue(any("no visible change" in s for s in audit["warnings"]))
+
     def test_semantics_layout_and_export(self):
         self.model["lanes"][0].update(kind="compartment", evidence=["s1"])
         self.model["lanes"].append({"id":"other", "kind":"compartment", "label":"Second compartment", "evidence":["s2"]})

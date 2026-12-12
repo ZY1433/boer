@@ -35,6 +35,8 @@ def el(parent, tag, **attrs):
 
 def label(parent, x, y, value, size=15, **attrs):
     attrs.setdefault("fill", INK)
+    if "id" not in attrs:
+        attrs["id"] = f"label{len(parent.findall('text'))+1}-{parent.get('id', 'heading')}"
     el(parent, "text", x=x, y=y, font_size=size, **attrs).text = str(value)
 
 
@@ -191,7 +193,8 @@ def draw(model, sources):
     columns = max(col for lane, col in cells) + 1
     width = max(760, 140 + DX * columns)
     svg = ET.Element("svg", {"xmlns": "http://www.w3.org/2000/svg", "font-family": model.get("font", "sans-serif")})
-    el(svg, "title").text = model["title"]
+    svg.set("data-generator", "draw-evidence-pathway")
+    el(svg, "title", id="drawing-title").text = model["title"]
     bg = el(svg, "rect", width="100%", height="100%", fill="#ffffff")
     compartments = el(svg, "g", id="compartments")
     arcs = el(svg, "g", id="interactions")
@@ -252,14 +255,16 @@ def draw(model, sources):
         if n.get("placement"):
             g.set("data-placement", n["placement"])
             g.set("data-placement-evidence", " ".join(n["placement_evidence"]))
-        el(g, "title").text = n["label"] + " | " + " ".join(n["evidence"])
-        el(g, "rect", x=x-W/2, y=cy-h/2, width=W, height=h, rx=12, fill=fill, stroke=INK, stroke_width=1.6)
-        label(g, x, cy-h/2+19, n["kind"], 12, text_anchor="middle", fill=color)
+        el(g, "title", id="title-node-"+key).text = n["label"] + " | " + " ".join(n["evidence"])
+        el(g, "rect", id="shape-node-"+key, x=x-W/2, y=cy-h/2, width=W, height=h,
+           rx=12, fill=fill, stroke=INK, stroke_width=1.6)
+        label(g, x, cy-h/2+19, n["kind"], 12, id="kind-node-"+key, text_anchor="middle", fill=color)
         for i, line in enumerate(lines[key]):
             style = {"font_style":"italic"} if n["kind"].lower() == "gene" else {}
-            label(g, x, cy-h/2+45+22*i, line, 17, font_weight="bold", text_anchor="middle", fill=color, **style)
+            label(g, x, cy-h/2+45+22*i, line, 17, id=f"label{i+1}-node-{key}",
+                  font_weight="bold", text_anchor="middle", fill=color, **style)
         if value is not None:
-            label(g, x, cy+h/2-8, value, 13, text_anchor="middle", fill=color)
+            label(g, x, cy+h/2-8, value, 13, id="value-node-"+key, text_anchor="middle", fill=color)
     used = {}
     slots = parallel_slots(edges)
     label_obstacles = [(k, (x-W/2, cy-heights[k]/2, x+W/2, cy+heights[k]/2))
@@ -290,7 +295,7 @@ def draw(model, sources):
         tag = e.get("label", STYLES[kind][0])
         if location_issue:
             tag += " (?)"
-        el(g, "title").text = tag
+        el(g, "title", id="title-edge-"+key).text = tag
         used[shown_kind] = True
         strokes.extend((key,p,q) for p,q in zip(route,route[1:]))
         annotations.append((key,g,e,route,tag))
@@ -299,7 +304,7 @@ def draw(model, sources):
         label_obstacles.append(("label-" + key, box))
         if hits:
             warnings.append(f"{key} label overlaps {', '.join(hits)}; adjust label_at")
-        label(g, lx, ly, tag, 12, text_anchor="middle", font_weight="bold")
+        label(g, lx, ly, tag, 12, id="label-edge-"+key, text_anchor="middle", font_weight="bold")
     y += 20
     label(legend, 36, y, model.get("legend_title", "Legend"), 16, font_weight="bold")
     items = [("edge", k, STYLES[k][0]) for k in used]
@@ -315,7 +320,7 @@ def draw(model, sources):
         x = 36 + (i % cols) * ((width-72)/cols)
         yy = y + 26 + (i // cols)*29
         if typ == "fill":
-            el(legend, "rect", x=x, y=yy-8, width=32, height=16, fill=key, stroke=INK)
+            el(legend, "rect", id=f"swatch-{i+1}", x=x, y=yy-8, width=32, height=16, fill=key, stroke=INK)
         else:
             edge_shape(legend, [(x, yy), (x+32, yy)], key or "unknown", typ=="uncertain")
         label(legend, x+43, yy+5, title, 14)

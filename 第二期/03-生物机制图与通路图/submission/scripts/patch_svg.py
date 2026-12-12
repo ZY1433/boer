@@ -1,8 +1,10 @@
 """Guarded edits on a copy of the original DOM, including namespaces, defs and IDs."""
 from copy import deepcopy
 from pathlib import Path
+import re
 from xml.dom import Node, minidom
 
+from draw import ink_for
 from evidence import evidence, digest
 
 
@@ -17,6 +19,48 @@ def elements(doc):
     return result
 
 
+def target_element(lookup, change):
+    key = change["id"]
+    if key not in lookup:
+        raise ValueError(f"missing SVG id {key!r}; inspect original IDs before editing")
+    obj = lookup[key]
+    if obj.localName != "g" or obj.ownerDocument.documentElement.getAttribute("data-generator") != "draw-evidence-pathway":
+        return obj
+    if key.startswith("node-"):
+        if change["op"] == "attribute" and change["name"] == "fill":
+            return lookup["shape-"+key]
+        if change["op"] == "text":
+            if "label2-"+key in lookup:
+                raise ValueError(f"wrapped label: target label1-{key}, label2-{key}, ... separately")
+            return lookup["label1-"+key]
+    if change["op"] == "text" and key.startswith("edge-"):
+        return lookup["label-"+key]
+    return obj
+
+
+def sync_node(obj, lookup, change):
+    """Keep the accessible title and text contrast in sync with generated node edits."""
+    group = obj.parentNode
+    if group.nodeType != Node.ELEMENT_NODE or not group.getAttribute("id").startswith("node-"):
+        return []
+    key = group.getAttribute("id")
+    changed = []
+    if change["op"] == "text" and obj.getAttribute("id").startswith("label"):
+        labels = [t.firstChild.data for t in group.getElementsByTagName("text")
+                  if t.getAttribute("id").startswith("label") and t.firstChild]
+        title = lookup["title-"+key]
+        title.firstChild.data = " ".join(labels) + " | " + group.getAttribute("data-evidence")
+        changed.append(title.getAttribute("id"))
+    if (change["op"] == "attribute" and change["name"] == "fill" and obj.localName == "rect"
+            and re.fullmatch(r"#[0-9a-fA-F]{6}", change["new"])):
+        ink = ink_for(change["new"])
+        for text in group.getElementsByTagName("text"):
+            if text.getAttribute("fill") != ink:
+                text.setAttribute("fill", ink)
+                changed.append(text.getAttribute("id"))
+    return changed
+
+
 def patch(source, plan, sources):
     doc = minidom.parse(str(source))
     if doc.documentElement.localName != "svg":
@@ -27,7 +71,7 @@ def patch(source, plan, sources):
     for change in plan["changes"]:
         evidence(change, sources)
         lookup = elements(doc)
-        obj = lookup[change["id"]]
+        obj = target_element(lookup, change)
         op = change["op"]
         before = change.get("old")
         after = change["new"]
@@ -47,7 +91,7 @@ def patch(source, plan, sources):
                 raise ValueError("keep original IDs and namespaces")
             actual = obj.getAttribute(name) if obj.hasAttribute(name) else None
             if actual != before:
-                raise ValueError(f"old attribute mismatch for {change['id']} {name}")
+                raise ValueError(f"old attribute mismatch for {obj.getAttribute('id')} {name}: found {actual!r}")
             obj.setAttribute(name, after)
         elif op == "append":
             child = minidom.parseString(after).documentElement
@@ -56,7 +100,15 @@ def patch(source, plan, sources):
             obj.appendChild(doc.importNode(child, True))
         else:
             raise ValueError(f"unknown edit {op}")
-        changes.append(deepcopy(change))
+        entry = deepcopy(change)
+        if doc.documentElement.getAttribute("data-generator") == "draw-evidence-pathway":
+            entry["target_id"] = obj.getAttribute("id")
+            entry["synchronized"] = sync_node(obj, lookup, change)
+            if op == "text" and entry["target_id"].startswith("label-edge-"):
+                title = lookup["title-"+obj.parentNode.getAttribute("id")]
+                title.firstChild.data = after
+                entry["synchronized"].append(title.getAttribute("id"))
+        changes.append(entry)
     elements(doc)
     return doc.toxml(encoding="utf-8"), {"source_svg": Path(source).name,
                                         "original_sha256": digest(source), "changes": changes}

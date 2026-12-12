@@ -8,6 +8,7 @@ from draw import draw
 from evidence import digest, read_json, resolve_sources, write_json
 from patch_svg import patch
 from render import export
+from revision import compare
 
 
 def main():
@@ -51,6 +52,18 @@ def main():
         render_report = export(target, args.dpi)
         report["export"] = render_report
         report["artifacts"].extend(["figure.png", "figure.pdf"])
+        if args.mode == "edit":
+            try:
+                diff = compare(original, args.out/"figure.png", render_report, report["changes"])
+                report["comparison"] = diff
+                if not diff["comparable"]:
+                    report["warnings"].append(diff["reason"])
+                elif not diff["changed_pixels"]:
+                    report["warnings"].append("no visible change; check target, CSS overrides and export")
+                elif diff.get("outside_node_pixels"):
+                    report["warnings"].append("changed pixels outside target nodes; check text overflow and layout")
+            except Exception as exc:
+                report["warnings"].append(f"original preview comparison unavailable: {exc}")
         report["status"] = "review_required" if report["warnings"] else "rendered"
     except Exception as exc:
         report["error"] = f"{type(exc).__name__}: {exc}"
