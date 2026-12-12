@@ -56,6 +56,25 @@ class PathwayTests(unittest.TestCase):
         rc, report = self.run_case("edit", plan, "stale", "--original", "old.svg")
         self.assertEqual((rc, report["status"]), (1, "failed"))
 
+    def test_external_labels_without_ids_must_be_unambiguous(self):
+        from patch_svg import patch
+        original = self.root/"source.svg"
+        original.write_text('<svg xmlns="http://www.w3.org/2000/svg"><text>repeat</text>'
+                            '<g id="panel"><text><tspan>repeat</tspan></text></g><text>unique</text></svg>')
+        change = dict(op="text", old="repeat", new="changed", evidence=["s1"])
+        plan = {"changes":[change]}
+        sources = resolve_sources(self.model["sources"], self.root)
+        with self.assertRaisesRegex(ValueError, "2 matching"):
+            patch(original, plan, sources)
+        change["id"] = "panel"
+        raw, log = patch(original, plan, sources)
+        self.assertEqual(list(ET.fromstring(raw).itertext()), ["repeat","changed","unique"])
+        self.assertIn("element_index", log["changes"][0])
+        del change["id"]
+        change["old"] = "unique"
+        self.assertEqual(list(ET.fromstring(patch(original, plan, sources)[0]).itertext()),
+                         ["repeat","repeat","changed"])
+
     def test_draw_edit_round_trip_targets_real_text_and_shape(self):
         rc, audit = self.run_case("draw", self.model, "initial")
         self.assertEqual(rc, 0, audit)
@@ -76,6 +95,7 @@ class PathwayTests(unittest.TestCase):
         self.assertEqual(revised.find(".//*[@id='label1-node-r']").get("fill"), "#ffffff")
         self.assertEqual(revised.find(".//*[@id='shape-node-r']").get("fill"), "#173343")
         self.assertEqual(audit["changes"][1]["target_id"], "shape-node-r")
+        self.assertEqual(audit["original_sources"]["s1"]["file"], "notes.txt")
         self.assertEqual(hashlib.sha256(original.read_bytes()).hexdigest(), audit["original_sha256"])
 
     def test_invisible_revision_is_flagged(self):

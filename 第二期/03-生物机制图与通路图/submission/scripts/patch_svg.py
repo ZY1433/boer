@@ -19,12 +19,31 @@ def elements(doc):
     return result
 
 
-def target_element(lookup, change):
-    key = change["id"]
+def plain_label(scope, old):
+    matches = []
+    for obj in scope.getElementsByTagName("*"):
+        if obj.localName not in {"text", "tspan"}:
+            continue
+        if (len(obj.childNodes) == 1 and obj.firstChild.nodeType == Node.TEXT_NODE
+                and obj.firstChild.data == old):
+            matches.append(obj)
+    if len(matches) != 1:
+        raise ValueError(f"found {len(matches)} matching labels; supply a unique SVG id or group")
+    return matches[0]
+
+
+def target_element(doc, lookup, change):
+    key = change.get("id")
+    if key is None and change["op"] == "text":
+        return plain_label(doc, change["old"])
     if key not in lookup:
         raise ValueError(f"missing SVG id {key!r}; inspect original IDs before editing")
     obj = lookup[key]
-    if obj.localName != "g" or obj.ownerDocument.documentElement.getAttribute("data-generator") != "draw-evidence-pathway":
+    if obj.localName != "g":
+        return obj
+    if doc.documentElement.getAttribute("data-generator") != "draw-evidence-pathway":
+        if change["op"] == "text":
+            return plain_label(obj, change["old"])
         return obj
     if key.startswith("node-"):
         if change["op"] == "attribute" and change["name"] == "fill":
@@ -75,7 +94,7 @@ def patch(source, plan, sources):
     for change in plan["changes"]:
         evidence(change, sources)
         lookup = elements(doc)
-        obj = target_element(lookup, change)
+        obj = target_element(doc, lookup, change)
         op = change["op"]
         before = change.get("old")
         after = change["new"]
@@ -85,7 +104,7 @@ def patch(source, plan, sources):
             ):
                 raise ValueError("text needs a plain text element; target the innermost tspan")
             if "".join(n.data for n in obj.childNodes) != before:
-                raise ValueError(f"old text mismatch for {change['id']}")
+                raise ValueError(f"old text mismatch for {obj.getAttribute('id')}")
             while obj.firstChild:
                 obj.removeChild(obj.firstChild)
             obj.appendChild(doc.createTextNode(after))
@@ -105,10 +124,12 @@ def patch(source, plan, sources):
         else:
             raise ValueError(f"unknown edit {op}")
         entry = deepcopy(change)
+        entry["target_id"] = obj.getAttribute("id") or None
+        if not entry["target_id"]:
+            entry["element_index"] = list(doc.getElementsByTagName("*")).index(obj)
         if doc.documentElement.getAttribute("data-generator") == "draw-evidence-pathway":
-            entry["target_id"] = obj.getAttribute("id")
             entry["synchronized"] = sync_node(obj, lookup, change)
-            if op == "text" and entry["target_id"].startswith("label-edge-"):
+            if op == "text" and obj.getAttribute("id").startswith("label-edge-"):
                 title = lookup["title-"+obj.parentNode.getAttribute("id")]
                 title.firstChild.data = after
                 entry["synchronized"].append(title.getAttribute("id"))

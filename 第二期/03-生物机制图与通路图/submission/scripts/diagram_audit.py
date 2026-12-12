@@ -33,6 +33,9 @@ def inspect_diagram(path, warnings):
     nodes = {}
     for group in items["entities"].findall("{*}g"):
         name = group.get("id", "")
+        if "shape-"+name not in items or "kind-"+name not in items:
+            warnings.append(f"unmapped entity group {name}; inspect added artwork")
+            continue
         key = name.removeprefix("node-")
         labels = [el.text or "" for el in group.findall("{*}text") if el.get("id", "").startswith("label")]
         fill = items["shape-"+name].get("fill")
@@ -58,6 +61,9 @@ def inspect_diagram(path, warnings):
     edges = {}
     for group in items["interactions"].findall("{*}g"):
         name = group.get("id", "")
+        if "label-"+name not in items:
+            warnings.append(f"unmapped interaction group {name}; inspect added artwork")
+            continue
         a, b = group.get("data-from"), group.get("data-to")
         kind = group.get("data-kind")
         symbol = group.get("data-symbol")

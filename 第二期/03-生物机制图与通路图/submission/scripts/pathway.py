@@ -46,6 +46,15 @@ def main():
                 raise ValueError("original must be under input root")
             svg, edit = patch(original, model, sources)
             report.update(edit)
+            prior = original.with_name("audit.json")
+            if prior.is_file() and prior.resolve().is_relative_to(args.input_root.resolve()):
+                try:
+                    history = read_json(prior)
+                    if history.get("svg_sha256") == edit["original_sha256"]:
+                        report["original_audit_sha256"] = digest(prior)
+                        report["original_sources"] = history.get("original_sources", history.get("sources", {}))
+                except (OSError, ValueError, AttributeError):
+                    report["warnings"].append("original audit unreadable; verify source history")
         target = args.out / "figure.svg"
         target.write_bytes(svg)
         write_json(args.out / "model.json", model)
