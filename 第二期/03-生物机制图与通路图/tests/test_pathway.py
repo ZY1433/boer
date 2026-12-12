@@ -167,6 +167,20 @@ class PathwayTests(unittest.TestCase):
             e["label_at"] = [290,170]
         self.assertTrue(any("label overlaps" in w for w in draw(self.model, sources)[1]))
 
+    def test_directed_topology_excludes_binding_and_unconfirmed_links(self):
+        links = [
+            ("ab", "r", "b", "activation"), ("ba", "b", "r", "inhibition"),
+            ("as", "r", "s", "activation"), ("sb", "s", "b", "binding"),
+            ("sa", "s", "r", "activation"), ("duplicate", "r", "b", "activation")]
+        self.model["edges"] = [{"id":key, "from":a, "to":b, "kind":kind,
+                                "evidence":["s2"], "uncertain":key=="sa"} for key,a,b,kind in links]
+        rc, audit = self.run_case("draw", self.model, "network")
+        self.assertEqual(rc, 0, audit)
+        topology = audit["diagram"]["topology"]
+        self.assertEqual(topology["branches"], {"r":["b", "s"]})
+        self.assertCountEqual(topology["cycle_edges"], ["ab", "ba", "duplicate"])
+        self.assertCountEqual(topology["excluded_edges"], ["sb", "sa"])
+
     def test_nested_feedback_tracks_and_pinned_conflicts(self):
         sources = resolve_sources(self.model["sources"], self.root)
         node = self.model["nodes"][0]

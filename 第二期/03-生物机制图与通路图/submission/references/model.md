@@ -75,6 +75,8 @@ PYTHONPATH=scripts python -c "from pathlib import Path; from render import expor
 
 ### 审计与恢复
 
+`diagram.topology` 汇总实线有向关系。分支按不同靶点计数，同一对节点的平行关系只计一个靶点。`cycle_edges` 列出从靶点能沿有向边走回起点的边。`excluded_edges` 列出未参与计算的无向、待确认或端点异常的边。回路成员只说明图上的连通关系，生物学反馈及其条件须另行对照来源。
+
 `audit.json` 记录输入哈希、来源定位、警告、修改、后端、PDF 点数、PNG 像素、有效 DPI、耗时与产物哈希。成稿回读检查节点与图例填色、绑定读数、关系端点形状、线色与虚实线。图面 ID 对应 `diagram` 中的元素。rendered 表示已导出，review_required 表示存在待复核项，partial 表示源文件可用但后续步骤遇阻，failed 表示当前工序未形成可用主图。科学判断由 Agent 对照原文完成。
 
 新建不同的修订目录可以重复试画。若 PDF 文本层有连字或扫描图，渲染指定物理页复核，使用可辨认的图号、面板和位置作为视觉证据。若渲染器缺少字形，选环境中有目标字符的字体并重导出。图件多且密时优先按工单划分面板，保留跨面板指向并核对最终版面。

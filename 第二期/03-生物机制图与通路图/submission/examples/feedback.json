@@ -3,7 +3,7 @@
   "title": "Illustrative network with two feedback loops",
   "sources": [
     {"id":"location","file":"feedback.txt","locator":"line 1","lines":[1,1],"quote":"R spans the membrane"},
-    {"id":"forward","file":"feedback.txt","locator":"line 2","lines":[2,2],"quote":"R recruits A. A activates B. B binds C. C activates D. D activates E."},
+    {"id":"forward","file":"feedback.txt","locator":"line 2","lines":[2,2],"quote":"R recruits A. A activates B. B modifies C. C activates D. D activates E."},
     {"id":"return","file":"feedback.txt","locator":"line 3","lines":[3,3],"quote":"E inhibits A. D inhibits B."},
     {"id":"move","file":"feedback.txt","locator":"line 4","lines":[4,4],"quote":"E moves from cytoplasm to nucleus."},
     {"id":"types","file":"feedback.txt","locator":"line 5","lines":[5,5],"quote":"B is a complex, C is a small molecule"}
@@ -25,7 +25,7 @@
   "edges": [
     {"id":"ra","from":"r","to":"a","kind":"recruitment","evidence":["forward"]},
     {"id":"ab","from":"a","to":"b","kind":"activation","evidence":["forward"]},
-    {"id":"bc","from":"b","to":"c","kind":"binding","evidence":["forward"]},
+    {"id":"bc","from":"b","to":"c","kind":"modification","evidence":["forward"]},
     {"id":"cd","from":"c","to":"d","kind":"activation","evidence":["forward"]},
     {"id":"de","from":"d","to":"e","kind":"activation","evidence":["forward"]},
     {"id":"ea","from":"e","to":"a","kind":"inhibition","evidence":["return"]},

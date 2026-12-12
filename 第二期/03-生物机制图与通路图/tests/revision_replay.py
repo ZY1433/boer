@@ -48,6 +48,8 @@ def measure(scripts, folder):
     result = {"draw_status":initial["status"], "shared_feedback_units":overlap,
               "text_ids":sum(bool(el.get("id")) for el in texts), "text_count":len(texts),
               "edit_status":edit["status"], "error":edit.get("error")}
+    if "diagram" in initial:
+        result["topology"] = initial["diagram"]["topology"]
     if edit["status"] != "failed":
         with fitz.open(folder/"edit/figure.pdf") as doc:
             result["changed_label_in_pdf"] = bool(doc[0].search_for("B (complex)"))
@@ -68,7 +70,9 @@ def replay(out):
     result = json.dumps({"baseline_scripts":BASELINE, "before":before, "after":after}, indent=2)
     (out/"comparison.json").write_text(result+"\n", encoding="utf-8")
     print(result)
-    if (after["shared_feedback_units"] or after["text_ids"] != after["text_count"]
+    if (after["draw_status"] != "rendered" or after["shared_feedback_units"]
+            or set(after["topology"]["cycle_edges"]) != {"ab", "bc", "cd", "de", "ea", "db"}
+            or after["text_ids"] != after["text_count"]
             or after["edit_status"] != "rendered" or not after["changed_label_in_pdf"]
             or not after["changed_pixels"] or after["outside_node_pixels"]):
         sys.exit("Inspect revised drawing and audit")

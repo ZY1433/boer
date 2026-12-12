@@ -1,4 +1,5 @@
 """Read back the editable figure and check its displayed keys against the legend."""
+from collections import defaultdict
 import xml.etree.ElementTree as ET
 
 from draw import STYLES
@@ -11,6 +12,37 @@ def endpoint(shape):
     tag = shape.tag.split("}")[-1]
     return {("polyline", 2):"bar", ("polyline", 3):"open",
             ("polygon", 3):"arrow", ("polygon", 4):"diamond"}.get((tag, count), "invalid")
+
+
+def topology(edges):
+    """Report graph structure only. An undirected binding cannot close a directed loop."""
+    outgoing = defaultdict(set)
+    directed = {}
+    for key, edge in edges.items():
+        style = STYLES.get(edge["kind"])
+        if (not style or edge["dashed"] or edge["endpoint"] == "none" or
+                edge["endpoint"] != style[1] or not edge["from"] or not edge["to"]):
+            continue
+        start, end = edge["from"], edge["to"]
+        outgoing[start].add(end)
+        directed[key] = (start, end)
+
+    cycles = []
+    for key, (start, end) in directed.items():
+        # An edge is on a cycle iff its target can reach its source.
+        seen = set()
+        pending = [end]
+        while pending:
+            node = pending.pop()
+            if node == start:
+                cycles.append(key)
+                break
+            if node not in seen:
+                seen.add(node)
+                pending.extend(outgoing.get(node, ()))
+    branches = {key:sorted(targets) for key, targets in outgoing.items() if len(targets) > 1}
+    return {"branches":branches, "cycle_edges":cycles,
+            "excluded_edges":[key for key in edges if key not in directed]}
 
 
 def inspect_diagram(path, warnings):
@@ -94,4 +126,5 @@ def inspect_diagram(path, warnings):
             "from":a, "to":b, "kind":kind, "label":items["label-"+name].text,
             "endpoint":actual, "dashed":dashed, "legend":code,
             "sources":group.get("data-evidence","").split()}
-    return {"scope":"generated SVG", "nodes":nodes, "edges":edges, "legend":legend}
+    return {"scope":"generated SVG", "nodes":nodes, "edges":edges, "legend":legend,
+            "topology":topology(edges)}
