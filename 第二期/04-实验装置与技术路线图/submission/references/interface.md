@@ -12,7 +12,7 @@
 | nodes | 每项含唯一 id、shape、box、lines、ports、refs。box 是左上角 x、y、宽、高。lines 各行独立可编辑。shape 可选 vessel、pump、filter、sensor、unit、step、decision、milestone、valve、mixer、exchanger。最后三种是带独立可编辑符号的功能块，高度至少 32。条件和数量写入相应节点的实际文字。 |
 | flow_colors | 可选颜色表，例如 `{"return":"#783c85"}`。按流型指定六位十六进制色，线段、箭头和对应图例共用。 |
 | ports | 简写 `["W","in"]` 使用该侧中点。可写 `{"reject":["E","out",0.25],"filtrate":["E","out",0.75]}` 表示同一右侧的两个出口。N/S 的位置从左向右计，W/E 从上向下计，范围为 0 到 1 的开区间。角色为 in/out/both。同侧端口间至少留 9 个图面单位以容纳箭头。原文有几何约束时按原图定位，仅为示意而选的位置记为布局选择。 |
-| edges | 每项包含 id、from、to、kind、refs，可用 label 写物料名、回流条件、数据或状态。from/to 都是 node.port。图上短编号对照下方流线说明。assembly 不绘箭头，material、gas、liquid、solid、energy、signal、sequence、return 绘制方向。主序列拒绝循环，显式回流可成环。 |
+| edges | 每项包含 id、from、to、kind、refs，可用 label 写物料名、回流条件、数据或状态。from/to 都是 node.port。图上短编号对照下方流线说明。判定框的出口有空间时会就近显示短条件，或从长条件中引用明确的“是、否”等前缀。完整条件保留在图例中。assembly 不绘箭头，material、gas、liquid、solid、energy、signal、sequence、return 绘制方向。主序列拒绝循环，显式回流可成环。 |
 | via、legend | 默认按节点边界绕障布线。边上可设 via，内容为端口外侧 14 个单位之后、对端外侧 14 个单位之前的正交中间折点。legend 可重命名各流型，按工单语言填写。 |
 | connection_table | 可选原始 CSV/TSV 路径 file 与 columns 映射。必填 from、to、kind，对应原表列；可加 id、label。比较范围默认为全表，可传 where 筛选同一面板或条件。值对齐原始表格；原材料格式不能直接映射时使用引用定位和语义核对。 |
 | uncertainty | 每项描述对象、原因、依据与影响。缺材料、连接冲突、视觉未确认、软件失败用不同的说明。human_confirmation 仅填写真实发生的确认。 |

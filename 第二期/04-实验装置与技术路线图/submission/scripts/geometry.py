@@ -84,6 +84,13 @@ def outside(box, frame, slack=.8):
             or box[2] > frame[2]+slack or box[3] > frame[3]+slack)
 
 
+def diamond_extent(box, frame):
+    """Maximum normalized distance of a text corner. The diamond edge is at 1."""
+    x,y,r,b = frame
+    return (max(abs(2*v-x-r) for v in box[::2])/(r-x)
+            + max(abs(2*v-y-b) for v in box[1::2])/(b-y))
+
+
 def overlap(a, b):
     w = min(a[2], b[2])-max(a[0], b[0])
     h = min(a[3], b[3])-max(a[1], b[1])
@@ -151,8 +158,11 @@ def audit_layout(svg, pdf, page, min_font_pt=None):
         target = (owner(el) if el is not None else None) or text
         if outside(box, frame):
             issue("page_overflow", target, box)
-        if el is not None and el.getparent() in frames and outside(box, frames[el.getparent()]):
-            issue("node_text_overflow", target, box, node=owner(el.getparent()))
+        if el is not None and el.getparent() in frames:
+            node = el.getparent()
+            diamond = node.get("data-shape") == "decision"
+            if outside(box, frames[node]) or (diamond and diamond_extent(box,frames[node]) > 1):
+                issue("node_text_overflow", target, box, node=owner(node))
         for edge_id, segments in routes:
             if any(crosses(a,b,box) for a,b in segments):
                 issue("edge_through_text", target, box, edge=edge_id)

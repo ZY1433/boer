@@ -59,11 +59,17 @@ def wrap(value, usable, size):
     return lines
 
 
-def fit_lines(original, usable, room, node_id):
+def fit_lines(original, usable, room, node_id, diamond=None):
     for size in range(17,10,-1):
         lines = [line for paragraph in original for line in wrap(paragraph,usable,size)]
-        if lines and len(lines)*1.22*size <= room and max(width(s,size) for s in lines) <= usable:
-            return lines,size
+        widest = max((width(s,size) for s in lines),default=0)
+        height = len(lines)*1.22*size
+        if not lines or height > room or widest > usable:
+            continue
+        # Keep the corners of the text block away from the four sloping edges.
+        if diamond and widest/diamond[0] + height/diamond[1] > .96:
+            continue
+        return lines,size
     raise ValueError(f"{node_id}: enlarge box or split its label")
 
 
@@ -79,6 +85,7 @@ def shape(group, n):
         mark(group,"path",d=f"M{x},{y+cap} A{w/2},{cap} 0 0 1 {x+w},{y+cap} V{y+h-cap} A{w/2},{cap} 0 0 1 {x},{y+h-cap} Z",**outline)
         mark(group,"path",d=f"M{x},{y+cap} A{w/2},{cap} 0 0 0 {x+w},{y+cap}",fill="none",stroke=DARK)
     elif kind == "decision":
+        group.set("data-shape","decision")
         # Some SVG-to-PDF backends fill an open polygon but omit its closing stroke.
         mark(group,"polygon",points=f"{cx},{y} {x+w},{cy} {cx},{y+h} {x},{cy} {cx},{y}",**outline)
         usable = w*.60
@@ -107,7 +114,7 @@ def shape(group, n):
                     mark(group,"path",d=f"M{ix-7},{cy+6} l7,-9 l5,-3",stroke=DARK,fill="none")
             usable -= gutter
     room = h*(0.50 if kind=="decision" else 0.57 if kind=="vessel" else .82)
-    lines, size = fit_lines(n["lines"],usable,room,n["id"])
+    lines, size = fit_lines(n["lines"],usable,room,n["id"],(w,h) if kind=="decision" else None)
     baseline = cy + (5 if kind=="vessel" else 0) + size*.34 - (len(lines)-1)*size*.61
     for i,line in enumerate(lines):
         text(group,cx+gutter/2,baseline+i*size*1.22,line,size,"middle",
@@ -168,6 +175,41 @@ def legend_rows(legend, captions, available, small):
     return entries, top+max(0,row_height-20), notes
 
 
+def branch_caption(label):
+    """Quote short conditions verbatim. Do not infer a condition from the route."""
+    label = label.strip()
+    if width(label, 13) <= 68 and "\n" not in label:
+        return label
+    match = re.match(r"(yes|no|pass|fail|是|否|通过|未通过|合格|不合格)\s*[:：,，]",label,re.I)
+    return match[1] if match else ""
+
+
+def place_tag(labels, edge, points, occupied, bounds, tag_size, condition):
+    left, upper, right, lower = bounds
+    segments = list(pairwise(points))
+    name = edge["id"]
+    # Prefer the first segment out of a decision. Fall back to the reference
+    # alone when the longer tag would obscure a nearby unit or another line.
+    for tag in ([f"{name} {condition}",name] if condition else [name]):
+        if tag == name:
+            segments.sort(key=lambda s: -math.dist(*s))
+        tag_w = width(tag,tag_size)+4
+        for (a,b),(c,d) in segments:
+            for t in (.5,.3,.7):
+                mx,my = a+(c-a)*t,b+(d-b)*t
+                for tx,ty in ([(mx,my-5),(mx,my+tag_size+4)] if b==d else
+                              [(mx+6+tag_w/2,my+4),(mx-6-tag_w/2,my+4)]):
+                    l,r,top,bt = tx-tag_w/2,tx+tag_w/2,ty-tag_size,ty+3
+                    if not (left <= l and r <= right and upper <= top and bt <= lower):
+                        continue
+                    if any(l<x+bw and x<r and top<y+bh and y<bt for x,y,bw,bh in occupied):
+                        continue
+                    occupied.append((l,top,r-l,bt-top))
+                    text(labels,tx,ty,tag,tag_size,"middle")
+                    return
+    raise ValueError(f"{name}: widen spacing for the connection label")
+
+
 def render(spec,routes):
     boxes = [n["box"] for n in spec["nodes"]]
     coords = [(x,y) for x,y,_,_ in boxes] + [(x+w,y+h) for x,y,w,h in boxes]
@@ -222,7 +264,11 @@ def render(spec,routes):
                      data_box=" ".join(map(str,n["box"])))
         mark(group,"title").text = n["id"] + " | " + " · ".join(n["lines"])
         shape(group,n)
+    decisions = {node["id"] for node in spec["nodes"] if node["shape"] == "decision"}
     occupied = list(boxes)
+    occupied.extend((min(x,a)-1.5,min(y,b)-1.5,abs(x-a)+3,abs(y-b)+3)
+                    for path in routes.values() for (x,y),(a,b) in pairwise(path))
+    bounds = x0+2,y0+40+28*(len(title_lines)-1),x0+w-2,bottom
     for e in spec["edges"]:
         group = mark(wires,"g",id=e["id"],data_from=e["from"],data_to=e["to"],
                      data_kind=e["kind"],data_sources=" ".join(e["refs"]))
@@ -230,30 +276,9 @@ def render(spec,routes):
         stroke(group,points,e["kind"],colors.get(e["kind"]))
         mark(group,"title").text = f"{e['from']} → {e['to']}   {e.get('label','')}"
         if e["id"] in captions:
-            # A short reference sits beside a wire. Its full description stays in the key.
-            tag_w = width(e["id"],tag_size)+4
-            segments = sorted(pairwise(points), key=lambda s: -math.dist(*s))
-            placed = False
-            for (a,b),(c,d) in segments:
-                for t in (.5,.3,.7):
-                    mx,my = a+(c-a)*t,b+(d-b)*t
-                    for tx,ty in ([(mx,my-5),(mx,my+tag_size+4)] if b==d else
-                                  [(mx+6+tag_w/2,my+4),(mx-6-tag_w/2,my+4)]):
-                        l,r,top,bt = tx-tag_w/2,tx+tag_w/2,ty-tag_size,ty+3
-                        if not (x0+2 <= l and r <= x0+w-2 and y0+40+28*(len(title_lines)-1) <= top and bt <= bottom):
-                            continue
-                        if any(l<x+bw and x<r and top<y+bh and y<bt for x,y,bw,bh in occupied):
-                            continue
-                        occupied.append((l,top,r-l,bt-top))
-                        text(labels,tx,ty,e["id"],tag_size,"middle")
-                        placed = True
-                        break
-                    if placed:
-                        break
-                if placed:
-                    break
-            if not placed:
-                raise ValueError(f"{e['id']}: widen spacing for the connection label")
+            decision = e["from"].partition(".")[0] in decisions
+            condition = branch_caption(e.get("label","")) if decision else ""
+            place_tag(labels,e,points,occupied,bounds,tag_size,condition)
     mark(key,"line",x1=x0+20,x2=x0+w-20,y1=bottom,y2=bottom,stroke="#c3d2d4")
     for kind,left,top,lines in entries:
         sx, sy = x0+24+left, bottom+top+21

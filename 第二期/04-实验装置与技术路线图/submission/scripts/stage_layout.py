@@ -18,7 +18,7 @@ def stage_size(node, w=216):
         decision = node["shape"] == "decision"
         usable = w*.60 if decision else w-16
         lines = sum(len(wrap(line, usable, 14)) for line in node["lines"])
-        h = max(h, ceil(lines*1.22*14 / (.40 if decision else .82)))
+        h = max(h, ceil(lines*1.22*14 / (.36 if decision else .82)))
     return w,h
 
 

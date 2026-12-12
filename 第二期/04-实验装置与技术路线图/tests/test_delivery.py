@@ -7,6 +7,7 @@ import sys
 import tempfile
 import unittest
 from pathlib import Path
+from unittest.mock import patch
 from lxml import etree as ET
 
 BASE = Path(__file__).resolve().parents[1]/"submission"
@@ -14,7 +15,8 @@ EXAMPLE = BASE/"examples"
 sys.path.insert(0,str(BASE/"scripts"))
 from finish import finish
 from check_result import check, initial_result
-from draw import fit_lines, render
+from draw import branch_caption, fit_lines, render, width
+from geometry import audit_layout
 from model import analyze
 from routing import node_ports
 from sources import read_json, resolve_sources
@@ -156,6 +158,22 @@ class SourceTests(unittest.TestCase):
         lines,_ = fit_lines(["参考图采集之后同时计算两种校正结果"],100,70,"capture")
         self.assertGreater(len(lines),1)
         self.assertEqual("".join(lines),"参考图采集之后同时计算两种校正结果")
+
+    def test_decision_keeps_chinese_text_clear_of_slopes_and_checks_pdf(self):
+        label = "残差是否在允许范围内？"
+        lines,size = fit_lines([label],216*.6,86*.5,"check",(216,86))
+        self.assertEqual("".join(lines),label)
+        self.assertLessEqual(max(width(line,size) for line in lines)/216+len(lines)*1.22*size/86,.96)
+        self.assertEqual(branch_caption("否，超出允许范围后重新采集参考图像"),"否")
+        self.assertEqual(branch_caption("合格"),"合格")
+        self.assertEqual(branch_caption("不满足任一条件时需要人工核对"),"")
+        svg = ET.fromstring(b"""<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 100">
+          <g id="layer.units"><g id="check" data-box="0 0 200 100" data-shape="decision">
+          <text id="question">OK?</text></g></g></svg>""")
+        for box,expected in [((90,45,110,55),[]),((20,10,40,20),["node_text_overflow"])]:
+            with patch("geometry.pdf_text",return_value=("example",[("OK?",box)],9)):
+                result = audit_layout(svg,None,[200,100])
+                self.assertEqual([i["kind"] for i in result["issues"]],expected)
 
     def test_title_and_long_legend_wrap_without_losing_port_names(self):
         self.spec["title"] = "Water filtration loop with independent outlet monitoring and return regulation"
@@ -307,6 +325,9 @@ class DeliveryTests(unittest.TestCase):
                 self.assertEqual(verify(source,xml,folder)["route_review"],[])
                 diamond = xml.xpath("//*[@id='check']/*[local-name()='polygon']/@points")[0].split()
                 self.assertEqual(diamond[0],diamond[-1])
+                tags = xml.xpath("//*[@id='layer.annotations']/*/text()")
+                self.assertIn("G Yes",tags)
+                self.assertIn("R No",tags)
                 reverse_order = {**spec,"edges":list(reversed(spec["edges"]))}
                 self.assertEqual(analyze(reverse_order,evidence,folder)[0],routes)
         fixed = place_stages({**original,"width_mm":90,"fixed_ports":True})
