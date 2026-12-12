@@ -1,0 +1,49 @@
+{
+  "case_id": "recalibration",
+  "title": "Calibration review and reacquisition",
+  "font": "Helvetica",
+  "width_mm": 180,
+  "sources": {
+    "capture": {"file": "method.txt", "lines": [1, 1]},
+    "normalize": {"file": "method.txt", "lines": [2, 2]},
+    "meta": {"file": "method.txt", "lines": [3, 3]},
+    "pair": {"file": "method.txt", "lines": [4, 4]},
+    "fit": {"file": "method.txt", "lines": [5, 5]},
+    "check": {"file": "method.txt", "lines": [6, 6]},
+    "lock": {"file": "method.txt", "lines": [7, 7]},
+    "release": {"file": "method.txt", "lines": [8, 8]},
+    "A": {"file": "lines.csv", "select": ["id", "A"]},
+    "B": {"file": "lines.csv", "select": ["id", "B"]},
+    "C": {"file": "lines.csv", "select": ["id", "C"]},
+    "D": {"file": "lines.csv", "select": ["id", "D"]},
+    "E": {"file": "lines.csv", "select": ["id", "E"]},
+    "F": {"file": "lines.csv", "select": ["id", "F"]},
+    "G": {"file": "lines.csv", "select": ["id", "G"]},
+    "H": {"file": "lines.csv", "select": ["id", "H"]},
+    "R": {"file": "lines.csv", "select": ["id", "R"]}
+  },
+  "legend": {"sequence": "Required dependency", "return": "Repeat on failure"},
+  "nodes": [
+    {"id": "capture", "shape": "step", "lines": ["Acquire reference"], "ports": {"top": ["E", "out", 0.24], "bottom": ["E", "out", 0.76], "repeat": ["N", "in"]}, "refs": ["capture"]},
+    {"id": "normalize", "shape": "step", "lines": ["Correct nonuniform illumination and record the flat-field correction coefficients before pairing the reference image"], "ports": {"i": ["W", "in"], "o": ["E", "out"]}, "refs": ["normalize"]},
+    {"id": "meta", "shape": "step", "lines": ["Read exposure log"], "ports": {"i": ["W", "in"], "o": ["E", "out"]}, "refs": ["meta"]},
+    {"id": "pair", "shape": "step", "lines": ["Pair image and log"], "ports": {"ref": ["W", "in", 0.24], "info": ["W", "in", 0.76], "o": ["E", "out"]}, "refs": ["pair"]},
+    {"id": "fit", "shape": "step", "lines": ["Fit calibration curve"], "ports": {"i": ["W", "in"], "o": ["E", "out"]}, "refs": ["fit"]},
+    {"id": "check", "shape": "decision", "lines": ["Are the residuals within the allowed tolerance?"], "ports": {"i": ["W", "in"], "o": ["E", "out"], "no": ["N", "out"]}, "refs": ["check"]},
+    {"id": "lock", "shape": "step", "lines": ["Freeze parameters"], "ports": {"i": ["W", "in"], "o": ["E", "out"]}, "refs": ["lock"]},
+    {"id": "release", "shape": "milestone", "lines": ["Archive report"], "ports": {"i": ["W", "in"]}, "refs": ["release"]}
+  ],
+  "edges": [
+    {"id": "A", "from": "capture.top", "to": "normalize.i", "kind": "sequence", "label": "Reference image", "refs": ["A"]},
+    {"id": "B", "from": "capture.bottom", "to": "meta.i", "kind": "sequence", "label": "Exposure information", "refs": ["B"]},
+    {"id": "C", "from": "normalize.o", "to": "pair.ref", "kind": "sequence", "label": "Corrected reference", "refs": ["C"]},
+    {"id": "D", "from": "meta.o", "to": "pair.info", "kind": "sequence", "label": "Normalized log", "refs": ["D"]},
+    {"id": "E", "from": "pair.o", "to": "fit.i", "kind": "sequence", "label": "", "refs": ["E"]},
+    {"id": "F", "from": "fit.o", "to": "check.i", "kind": "sequence", "label": "", "refs": ["F"]},
+    {"id": "G", "from": "check.o", "to": "lock.i", "kind": "sequence", "label": "Yes", "refs": ["G"]},
+    {"id": "H", "from": "lock.o", "to": "release.i", "kind": "sequence", "label": "", "refs": ["H"]},
+    {"id": "R", "from": "check.no", "to": "capture.repeat", "kind": "return", "label": "No: acquire a new reference when residuals exceed tolerance", "refs": ["R"]}
+  ],
+  "connection_table": {"file": "lines.csv", "columns": {"id": "id", "from": "begin", "to": "end", "kind": "type", "label": "caption"}},
+  "layout": "stages"
+}

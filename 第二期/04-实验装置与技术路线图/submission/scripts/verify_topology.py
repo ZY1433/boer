@@ -3,13 +3,13 @@ import argparse
 import math
 import re
 import sys
-from itertools import pairwise
+from itertools import combinations, pairwise
 from pathlib import Path
 
 from lxml import etree as ET
 from draw import render
 from model import table_check
-from routing import SIDES, clear, node_ports
+from routing import SIDES, clear, crossing, node_ports, overlap
 from sources import read_json
 from stage_layout import place_stages
 
@@ -66,6 +66,22 @@ def check_drawing(actual, expected, owner="figure"):
         raise ValueError(f"{owner}: missing or extra drawing elements")
     for child, reference in zip(children, expected):
         check_drawing(child, reference, owner)
+
+
+def route_review(routes):
+    """Locate shared ink and crossings. A geometric crossing alone asserts no junction."""
+    findings = []
+    for left, right in combinations(routes, 2):
+        for a,b in pairwise(routes[left]):
+            for c,d in pairwise(routes[right]):
+                length = overlap(a,b,c,d)
+                if length:
+                    findings.append({"edges":[left,right],"shared_length":length})
+                else:
+                    point = crossing(a,b,c,d)
+                    if point is not None and point != b:
+                        findings.append({"edges":[left,right],"crossing":point})
+    return findings
 
 
 def verify(spec, xml, root):
@@ -127,6 +143,7 @@ def verify(spec, xml, root):
     # ink along those paths; a dashed line's non-painting polyline is not proof of ink.
     check_drawing(xml.getroot(), render(spec, routes).getroot())
     return {"checked_edges":len(edges), "checked_nodes":len(units), "source_table":table,
+            "route_review":route_review(routes),
             "drawing_check":"generated SVG shapes, labels, strokes, arrows and legend matched"}
 
 

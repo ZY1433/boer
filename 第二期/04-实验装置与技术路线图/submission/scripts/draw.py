@@ -79,7 +79,8 @@ def shape(group, n):
         mark(group,"path",d=f"M{x},{y+cap} A{w/2},{cap} 0 0 1 {x+w},{y+cap} V{y+h-cap} A{w/2},{cap} 0 0 1 {x},{y+h-cap} Z",**outline)
         mark(group,"path",d=f"M{x},{y+cap} A{w/2},{cap} 0 0 0 {x+w},{y+cap}",fill="none",stroke=DARK)
     elif kind == "decision":
-        mark(group,"polygon",points=f"{cx},{y} {x+w},{cy} {cx},{y+h} {x},{cy}",**outline)
+        # Some SVG-to-PDF backends fill an open polygon but omit its closing stroke.
+        mark(group,"polygon",points=f"{cx},{y} {x+w},{cy} {cx},{y+h} {x},{cy} {cx},{y}",**outline)
         usable = w*.60
     else:
         mark(group,"rect",x=x,y=y,width=w,height=h,rx=h/2 if kind=="milestone" else 5,**outline)

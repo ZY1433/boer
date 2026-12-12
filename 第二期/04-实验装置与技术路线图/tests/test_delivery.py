@@ -20,7 +20,7 @@ from routing import node_ports
 from sources import read_json, resolve_sources
 from svg_edit import assign, edit, verify_scope
 from stage_layout import place_stages
-from verify_topology import verify
+from verify_topology import route_review, verify
 from compare_checks import variants
 
 
@@ -286,6 +286,39 @@ class DeliveryTests(unittest.TestCase):
         recipe["edges"].append({"from":"release.image","to":"capture.a","kind":"sequence","id":"X"})
         with self.assertRaisesRegex(ValueError,"cyclic step precedence"):
             place_stages(recipe)
+
+    def test_parallel_retry_keeps_all_bindings_on_wide_and_narrow_pages(self):
+        folder = EXAMPLE/"retry"
+        original = read_json(folder/"recipe.json")
+        evidence = resolve_sources(original,folder)
+        for width in (90,130,180,240):
+            with self.subTest(width=width):
+                source = {**original,"width_mm":width}
+                spec = place_stages(source)
+                routes,_,table = analyze(spec,evidence,folder)
+                self.assertEqual(spec["edges"],original["edges"])
+                self.assertEqual(table["bindings"]["R"]["matching_refs"],{"R":[10]})
+                self.assertNotEqual(routes["A"][0],routes["B"][0])
+                self.assertNotEqual(routes["C"][-1],routes["D"][-1])
+                nodes = {n["id"]:n for n in spec["nodes"]}
+                self.assertEqual(routes["R"][-1],node_ports(nodes["capture"])["capture.repeat"].surface)
+                self.assertGreater(nodes["normalize"]["box"][3],82)
+                xml = render(spec,routes)
+                self.assertEqual(verify(source,xml,folder)["route_review"],[])
+                diamond = xml.xpath("//*[@id='check']/*[local-name()='polygon']/@points")[0].split()
+                self.assertEqual(diamond[0],diamond[-1])
+                reverse_order = {**spec,"edges":list(reversed(spec["edges"]))}
+                self.assertEqual(analyze(reverse_order,evidence,folder)[0],routes)
+        fixed = place_stages({**original,"width_mm":90,"fixed_ports":True})
+        self.assertEqual([n["ports"] for n in fixed["nodes"]],[n["ports"] for n in original["nodes"]])
+
+    def test_route_review_reports_unavoidable_crossings_and_shared_segments(self):
+        main = [(0,0),(10,0)]
+        self.assertEqual(route_review({"a":main,"b":[(5,-2),(5,2)]}),
+                         [{"edges":["a","b"],"crossing":(5,0)}])
+        self.assertEqual(route_review({"a":main,"c":[(7,0),(15,0)]}),
+                         [{"edges":["a","c"],"shared_length":3}])
+        self.assertEqual(route_review({"a":main,"b":[(10,0),(10,5)]}),[])
 
     def test_build_edit_and_finish(self):
         with tempfile.TemporaryDirectory() as tmp:

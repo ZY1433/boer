@@ -1,13 +1,72 @@
 """Place workflow nodes in dependency columns, preserving any supplied boxes."""
 from collections import defaultdict
 from graphlib import CycleError, TopologicalSorter
-from math import isfinite
+from math import ceil, isfinite
+
+from draw import wrap
+
+WORKFLOW = {"step", "milestone", "decision"}
+
+
+def stage_size(node, w=216):
+    if "size" in node:
+        return node["size"]
+    h = max(82, 24 + 24*len(node["lines"]))
+    if node["shape"] in WORKFLOW:
+        # Reserve enough height for wrapped words before routing. A diamond only
+        # has a narrow rectangular area in the middle of its bounding box.
+        decision = node["shape"] == "decision"
+        usable = w*.60 if decision else w-16
+        lines = sum(len(wrap(line, usable, 14)) for line in node["lines"])
+        h = max(h, ceil(lines*1.22*14 / (.40 if decision else .82)))
+    return w,h
+
+
+def turn_ports(node, inlet, outlet, returns, reverse):
+    ports = node.get("ports", {})
+    anchors = {port[0] for name,port in ports.items()
+               if node["id"]+"."+name in returns or port not in (["W","in"], ["E","out"])}
+    if inlet in anchors:
+        inlet = "E" if reverse else "W"
+    if outlet in anchors:
+        outlet = "W" if reverse else "E"
+    rotated = {}
+    for name, port in ports.items():
+        if node["id"]+"."+name not in returns:
+            if port == ["W","in"]:
+                port = [inlet,"in"]
+            elif port == ["E","out"]:
+                port = [outlet,"out"]
+        rotated[name] = port
+    # A reserved loop port or an explicitly positioned nozzle can occupy the
+    # desired side. Retain the original layout in that case.
+    occupied = {p[0] for name,p in ports.items() if rotated[name] == p}
+    if all(p == ports[name] or p[0] not in occupied for name,p in rotated.items()):
+        node["ports"] = rotated
+
+
+def vertical_workflow(columns, budget):
+    """Keep a narrow split and join together by transposing the dependency axis."""
+    transpose = {"W":"N", "E":"S", "N":"W", "S":"E"}
+    top = 0
+    for rank in sorted(columns):
+        group = columns[rank]
+        gaps = 60*(len(group)-1)
+        width = min(216, max(152, int((budget-28-gaps)/len(group))))
+        row = [(n,*stage_size(n,width)) for n,_,_ in group]
+        left = -(sum(w for _,w,_ in row)+gaps)/2
+        height = max(h for _,_,h in row)
+        for node,w,h in row:
+            node["box"] = [left, top+(height-h)/2, w, h]
+            node["ports"] = {name:[transpose[p[0]],*p[1:]] for name,p in node.get("ports",{}).items()}
+            left += w+60
+        top += height+64
 
 
 def fold_workflow(spec, columns, heights):
     """Wrap dependency columns as a group. Physical equipment keeps its original geometry."""
-    if (any(e["kind"] != "sequence" or "via" in e for e in spec["edges"])
-            or any(n["shape"] not in {"step", "milestone", "decision"} for n in spec["nodes"])):
+    if (any(e["kind"] not in {"sequence","return"} or "via" in e for e in spec["edges"])
+            or any(n["shape"] not in WORKFLOW for n in spec["nodes"])):
         return False
     width_pt = spec.get("width_mm", 180) * 72 / 25.4
     # Allow for both page margins and reserve the smallest legend type at print scale.
@@ -15,6 +74,14 @@ def fold_workflow(spec, columns, heights):
     widths = [max(w for _, w, _ in columns[r]) for r in range(len(columns))]
     if sum(widths) + 104 * (len(widths)-1) <= budget:
         return False
+    # A horizontal break inside a fork would put a branch behind its sibling.
+    if not spec.get("fixed_ports") and any(
+            len(columns[r]) > 1 and sum(widths[r-1:r+2])+208 > budget
+            for r in range(1,len(widths)-1)):
+        vertical_workflow(columns, budget)
+        return True
+    returns = {edge[key] for edge in spec["edges"] if edge["kind"] == "return"
+               for key in ("from","to")}
     bands = [[]]
     used = 0
     for r, width in enumerate(widths):
@@ -36,16 +103,10 @@ def fold_workflow(spec, columns, heights):
             for node, w, h in columns[r]:
                 node["box"] = [x-w if reverse else x, y, w, h]
                 y += h + 64
-                ports = node.get("ports", {})
-                # Only rotate conventional logical ports. Preserve named physical sides,
-                # fractional positions, and any explicitly fixed port arrangement.
-                if (spec.get("fixed_ports") or len(ports) > 2
-                        or any(p not in (["W","in"], ["E","out"]) for p in ports.values())):
-                    continue
-                inlet = "N" if index and r == row[0] else ("E" if reverse else "W")
-                outlet = "S" if index+1 < len(bands) and r == row[-1] else ("W" if reverse else "E")
-                node["ports"] = {name: [inlet if role == "in" else outlet, role]
-                                 for name, (_, role) in ports.items()}
+                if not spec.get("fixed_ports"):
+                    inlet = "N" if index and r == row[0] else ("E" if reverse else "W")
+                    outlet = "S" if index+1 < len(bands) and r == row[-1] else ("W" if reverse else "E")
+                    turn_ports(node, inlet, outlet, returns, reverse)
             x += (-1 if reverse else 1) * (widths[r] + 104)
         top += height + 104
     return True
@@ -76,7 +137,7 @@ def place_stages(spec):
             x,y,w,h = node["box"]
             occupied.append((x,y,w,h))
         else:
-            w,h = node.get("size",[216,max(82,24+24*len(node["lines"]))])
+            w,h = stage_size(node)
         if not all(isfinite(v) and v > 0 for v in (w,h)):
             raise ValueError(f"{node['id']}: invalid stage size")
         columns[rank[node["id"]]].append((node,w,h))

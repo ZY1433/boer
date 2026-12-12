@@ -99,7 +99,12 @@ def analyze(spec, evidence, root):
             raise ValueError(f"overlapping units {a} and {b}")
     independent = table_check(spec, root)
     routes, used = {}, []
-    for e in spec["edges"]:
+    # Reserve manual routes first. Draw feedback after the main paths, regardless
+    # of how rows were ordered in the source table.
+    def routing_order(edge):
+        return (edge.get("via") is None, edge["kind"] == "return", edge["id"])
+
+    for e in sorted(spec["edges"], key=routing_order):
         key, kind = e["id"], e["kind"]
         if kind not in STYLES or e["from"] not in ports or e["to"] not in ports or e["from"] == e["to"]:
             raise ValueError(f"{key}: invalid flow type or endpoint")
@@ -116,4 +121,4 @@ def analyze(spec, evidence, root):
         tuple(graph.static_order())
     except CycleError as exc:
         raise ValueError("cyclic step precedence: check sequence vs explicit return") from exc
-    return routes, checks, independent
+    return {edge["id"]:routes[edge["id"]] for edge in spec["edges"]}, checks, independent

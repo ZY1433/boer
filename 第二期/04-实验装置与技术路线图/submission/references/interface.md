@@ -7,7 +7,7 @@
 | 字段 | 填法 |
 | --- | --- |
 | title、width_mm、font | 可见图名、物理宽度（缺省 180 mm）、已安装且覆盖所用字符的字体。标题、流型图例和逐线说明按印刷宽度换行，续行与说明对齐。长英文标识请使用简洁的边 ID，将释义放在 label。指定印刷高宽时按要求调整布局与 SVG 物理尺寸后重新导出。 |
-| layout | 材料只规定步骤依赖时可用 `"layout":"stages"`。此时 nodes 可省略 box，用可选 size 指定宽高。按 sequence 分层，同层按节点原顺序分行。纯步骤、判定及里程碑图在没有固定 box、via 或其他流型时可按印刷宽度蛇形折行。同层并行节点保持同列。仅对至多两个常规 W 入、E 出的逻辑端口自动调向，`"fixed_ports":true` 保留方向。输出 recipe.json 保存最终框和端口。 |
+| layout | 仅有步骤依赖时可用 `"layout":"stages"`，省略 box，可选 size 指定宽高。先按 sequence 分层，另画 return 回路。步骤、判定及里程碑图只有这两种流型且未固定 box 或 via 时，程序按印刷宽度折行，转弯处调整常规 W 入、E 出的逻辑端口。窄页放不下并行段时整体纵排，端口随坐标轴转置，保留名称、角色和比例。`"fixed_ports":true` 可固定方向，物理设备请按原图指定 box。输出 recipe.json 保存实际几何。 |
 | sources | ID 对应 file 与定位。文本用 1 起始闭区间 lines 和可选 quote。CSV/TSV 用 select 的列名与原始键值。PDF 用 1 起始 page 与唯一的 quote。图上位置可用 locator，脚本记录文件哈希，位置和含义需看原图复核。 |
 | nodes | 每项含唯一 id、shape、box、lines、ports、refs。box 是左上角 x、y、宽、高。lines 各行独立可编辑。shape 可选 vessel、pump、filter、sensor、unit、step、decision、milestone、valve、mixer、exchanger。最后三种是带独立可编辑符号的功能块，高度至少 32。条件和数量写入相应节点的实际文字。 |
 | flow_colors | 可选颜色表，例如 `{"return":"#783c85"}`。按流型指定六位十六进制色，线段、箭头和对应图例共用。 |
@@ -22,6 +22,8 @@
 ## 逐线核对原表
 
 从原连接表复查某条线时，在 topology-check.json 的 source_table.bindings 中按边 ID 查 candidate_line_ends（原始 CSV/TSV 的物理结束行，表头计第 1 行）和 matching_refs（能支持此连接的表行引用）。重复记录会列出所有候选行。原表有唯一管线编号时把 id 列纳入映射。若 refs 包含来自该表的 select 引用，其中至少一个应指向该边的实际记录。
+
+查看 topology-check.json 的 route_review。crossing 给出两条正交线内部相交的坐标，shared_length 给出共线段长度，均用 SVG 图面单位。逐项查原图确认是否有汇合点，必要时加 via 或移动框。几何交叉本身不能证明两路连通。
 
 ## 局部编辑
 
@@ -47,6 +49,8 @@
 PDF 文字测量使用 PyMuPDF。默认低于 7 磅或无法测量时在 layout.warnings 提醒，7 磅是本工具的可读性提示值。原工单要求字体下限时传 `--min-font-pt 7` 或实际指定值，字号不足或无法测量会保留预览并标记 needs_layout_fix。检查生成图时，verify_topology.py 按已核对端口的路径重建绘图元素，核查设备、可见虚线、箭头和图例。该检查针对本工具的 SVG 结构，手工重排请先更新规格。外部样式、遮挡和文字含义仍须看实际预览。
 
 仅给出方法原文与依赖的技术路线示例在 examples/stages。用 `python -B scripts/run.py examples/stages/case.json examples/stages/recipe.json examples/stages /tmp/calibration-route` 重绘。检查中间两步是否并行，以及最终记录是否收到了两个分支的结果。
+
+需要分流、汇合和条件重试时，用 `python -B scripts/run.py examples/retry/case.json examples/retry/recipe.json examples/retry /tmp/retry --min-font-pt 7`。这个合成校准示例包含九条表记录。确认校正图像和曝光记录都进入配对步骤，残差不合格才返回采集。将 width_mm 改为 90 可复核纵排。
 
 实图复核完成后，写一份本案的 review.json，含同一个 case_id、记录具体核验结论的 checks 数组与 fields 对象。fields 中写工单约定的 status 及需要补充或改成指定类型的字段。执行 `python -B scripts/finish.py /input/case.json /app/work/review.json /app/output`，它从实际成品校验三个文件的 SHA-256，合并审阅结果并校验合同，通过后原子替换 result.json。自定义原生格式、无法导出的部分结果可直接按原合同整理并说明限制。
 

@@ -25,7 +25,7 @@ description: 从实验装置清单、方法段、连接表或原图生成和局�
 5. 打开 PNG，沿线追到箭头尖端，核对两台同名设备、每条回流、条件、数值单位、图例及印刷尺寸下的文字。确认字体能显示实际中文和科学符号，检查 export-check.json 的版面问题、物理尺寸、DPI、PDF 字体与嵌入状态。需要自动强制验证字体时传 --require-font 和 --require-embedded-fonts。记录实际检查方式、结论和修正，说明哪些项仍需人工确认。
 6. **完成 /app/output/result.json。** 脚本初稿保留 partial。根据真实工单补上原 output_contract 每个字段及指定类型，写入科学解释、证据位置、可编辑源与导出相对路径、此次变更、未解决项及真实状态。可在保持契约的前提下引用 provenance.json。材料缺失、科学判断不确定、执行失败分别说明。当档案与工单相符后依其约定更新状态。用 check_result.py 加所有实际交付件路径复核，文件检查之后再逐条核对工单要求。
 
-长步骤图可自动折行。原工单有最小字号时加 `--min-font-pt 数值`。检查导出报告 layout.warnings 与实际 PDF，文字过小时改布局或拆面板。成图复核会按原规格核对可见线条、图例和标注。局部修订本工具生成的图时，按整类流线改色用 flow-color，参考 examples/edit.json。核对 provenance.json 的 scope_check、原件与新图，确认未涉及的文字和对象保持原意。
+带回路的长步骤图可按画幅折行或纵排，分支示例见 examples/retry。对照 topology-check.json 的 route_review 查看交叉和共线位置，查清实际分流、汇合与折返条件。原工单有最小字号时加 `--min-font-pt 数值`。检查导出报告 layout.warnings 与实际 PDF，文字过小时改布局或拆面板。成图复核会按原规格核对可见线条、图例和标注。局部修订本工具生成的图时，按整类流线改色用 flow-color，参考 examples/edit.json。核对 provenance.json 的 scope_check、原件与新图，确认未涉及的文字和对象保持原意。
 
 已渲染的图用 scripts/finish.py 合并本次复核的 fields、验证文件哈希与原始合同，再写最终结果。先查看 draft-check.json 的 pending_fields，逐项补上有依据的内容。调用见 [字段与命令](references/interface.md)。
 

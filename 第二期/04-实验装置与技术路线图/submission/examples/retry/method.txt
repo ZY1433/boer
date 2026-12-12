@@ -1,0 +1,8 @@
+Capture a reference image after sensor warm-up.
+In one branch, correct the reference image for nonuniform illumination and record the flat-field correction coefficients before pairing.
+In parallel, read and normalize the exposure metadata.
+Join the corrected reference and log into a paired record only after both branches finish.
+Fit a calibration curve to the paired record.
+Check residuals. Above tolerance, return to image acquisition. Otherwise freeze the parameters.
+Freeze the accepted fit.
+Archive the curve and its traceable calibration report.

@@ -85,6 +85,18 @@ def overlap(a, b, c, d):
     return 0
 
 
+def crossing(a, b, c, d):
+    """Locate an orthogonal intersection in the interior of the existing segment c-d."""
+    axis = 0 if a[1] == b[1] else 1
+    other = 1-axis
+    if c[axis] != d[axis] or not min(c[other],d[other]) < a[other] < max(c[other],d[other]):
+        return None
+    # A grid vertex can split an otherwise straight segment. Count that vertex once.
+    if c[axis] == a[axis] or not min(a[axis],b[axis]) <= c[axis] <= max(a[axis],b[axis]):
+        return None
+    return (c[0],a[1]) if axis == 0 else (a[0],c[1])
+
+
 def route(start, start_side, end, end_side, boxes, used, via=None):
     first, last = stub(start, start_side), stub(end, end_side)
     if not clear(start, first, boxes) or not clear(last, end, boxes):
@@ -99,14 +111,23 @@ def route(start, start_side, end, end_side, boxes, used, via=None):
         for x, y, w, h in boxes:
             xs.update((x-14, x+w+14))
             ys.update((y-14, y+h+14))
+        # Supply a second lane around earlier routes, including perimeter loops.
+        for a,b in used:
+            if a[0] == b[0]:
+                xs.update((a[0]-14,a[0]+14))
+            else:
+                ys.update((a[1]-14,a[1]+14))
         xs, ys = sorted(xs), sorted(ys)
         nodes = {(x, y) for x in xs for y in ys if not any(
             bx < x < bx+bw and by < y < by+bh for bx, by, bw, bh in boxes)}
         ix, iy = {v:i for i,v in enumerate(xs)}, {v:i for i,v in enumerate(ys)}
+        padded = [(a-2,b-2,w+4,h+4) for a,b,w,h in boxes]
         initial = (first, "v" if start_side in "NS" else "h")
-        dist, parent, queue = {initial: 0}, {}, [(0, initial)]
+        # The remaining Manhattan distance underestimates the cost even with
+        # bends and crossings. Avoid exploring the whole grid for short links.
+        dist, parent, queue = {initial: 0}, {}, [(0, 0, initial)]
         while queue:
-            cost, state = heappop(queue)
+            _, cost, state = heappop(queue)
             if cost != dist[state]:
                 continue
             (x, y), direction = state
@@ -120,15 +141,18 @@ def route(start, start_side, end, end_side, boxes, used, via=None):
                 if dest not in nodes or not clear((x,y), dest, boxes):
                     continue
                 # Stay off the equipment outline, including unrelated port boundaries.
-                if not clear((x,y), dest, [(a-2,b-2,w+4,h+4) for a,b,w,h in boxes]):
+                if not clear((x,y), dest, padded):
                     continue
                 axis = "h" if dx else "v"
                 reuse = sum(overlap((x,y), dest, a,b) for a,b in used)
-                score = cost + abs(x-dest[0]) + abs(y-dest[1]) + 24*(axis != direction) + 4*reuse
+                crossings = sum(crossing((x,y), dest, a,b) is not None for a,b in used)
+                # Prefer a clear detour around a workflow column to cutting through a fork.
+                score = cost + abs(x-dest[0]) + abs(y-dest[1]) + 24*(axis != direction) + 4*reuse + 240*crossings
                 next_state = (dest, axis)
                 if score < dist.get(next_state, float("inf")):
                     dist[next_state], parent[next_state] = score, state
-                    heappush(queue, (score, next_state))
+                    remaining = abs(last[0]-dest[0]) + abs(last[1]-dest[1])
+                    heappush(queue, (score+remaining, score, next_state))
         else:
             raise ValueError("no clear orthogonal route; increase node spacing")
         path = []

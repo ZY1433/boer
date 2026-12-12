@@ -1,0 +1,10 @@
+id,begin,end,type,caption
+A,capture.top,normalize.i,sequence,Reference image
+B,capture.bottom,meta.i,sequence,Exposure information
+C,normalize.o,pair.ref,sequence,Corrected reference
+D,meta.o,pair.info,sequence,Normalized log
+E,pair.o,fit.i,sequence,
+F,fit.o,check.i,sequence,
+G,check.o,lock.i,sequence,Yes
+H,lock.o,release.i,sequence,
+R,check.no,capture.repeat,return,No: acquire a new reference when residuals exceed tolerance
