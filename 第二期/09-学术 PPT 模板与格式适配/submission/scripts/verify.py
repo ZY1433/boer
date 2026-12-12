@@ -8,6 +8,7 @@ from pptx.opc.constants import RELATIONSHIP_TYPE as RT
 from native import fingerprint, shape_at, visible_box_pt, xml_hash
 from pagination import number_blocks
 from sources import digest, open_template, read, write
+from template_marks import mark_key, static_marks
 
 
 def lineage(layout):
@@ -30,6 +31,7 @@ def verify(plan_path, folder):
     if digest(plan_path.parent / plan["template"]["path"]) != plan["template"]["sha256"]:
         raise ValueError("template hash differs")
     deck = Presentation(folder / "presentation.pptx")
+    marks = dict(static_marks(template)) if plan.get("mode")!="fill" and plan.get("preserve_template_marks",True) else {}
     evidence = read(folder / "evidence.json")
     pages = evidence["pages"]
     observed = []
@@ -47,6 +49,11 @@ def verify(plan_path, folder):
         if len(ids) != len(set(ids)):
             raise ValueError(f"slide {i}: duplicate shape IDs")
         shapes = {s.shape_id: s for s in slide.shapes}
+        if {r["hash"] for r in page.get("template_marks",[])} != set(marks):
+            raise ValueError(f"slide {i}: missing repeated template artwork")
+        for record in page.get("template_marks",[]):
+            if record["shape_id"] not in shapes or mark_key(shapes[record["shape_id"]]) != record["hash"]:
+                raise ValueError(f"slide {i}: template artwork changed on reopening")
         blocks = number_blocks(template, {**plan, "page_numbers": evidence.get("page_numbers", plan.get("page_numbers"))}, spec, i-1)
         for block, record in zip([spec["title"], *blocks], page["objects"], strict=True):
             dest = shapes[record["shape_id"]]
@@ -92,7 +99,8 @@ def verify(plan_path, folder):
                     raise ValueError(f"slide {i}, {dest.name}: original group slot geometry changed")
             elif "slot" in block and (not dest.is_placeholder or dest.placeholder_format.idx != block["slot"]):
                 raise ValueError(f"slide {i}, {dest.name}: placeholder binding changed")
-        observed.append({"slide": i, "layout_name": slide.slide_layout.name, **actual, "native": checks})
+        observed.append({"slide": i, "layout_name": slide.slide_layout.name, **actual, "native": checks,
+                         "verified_marks":len(marks)})
     actual_digest = digest(folder/"presentation.pptx")
     if actual_digest != evidence["deck_sha256"]:
         raise ValueError("PPTX changed since the evidence map was built; rebuild from the revised plan")

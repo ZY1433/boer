@@ -6,14 +6,12 @@ from pathlib import Path
 
 from deck import build
 from render import render
-from result import field_names, install
-from sources import read, write
+from result import case_view, field_names, install, output_schema, page_map
+from sources import case_constraints, read, write
 
 
 def check_constraints(case, plan):
-    constraints = case.get("constraints", {})
-    if not isinstance(constraints, dict):
-        return
+    constraints = case_constraints(case)
     for key in ("slide_count", "duration_seconds", "audience"):
         actual = constraints.get(key)
         scalar = isinstance(actual, str) if key == "audience" else type(actual) in (int, float)
@@ -26,6 +24,24 @@ def check_constraints(case, plan):
         raise ValueError("page_numbers differs from fixed case constraint")
 
 
+def keep_checked_revision(out, previous, revision):
+    if previous is None:
+        return False
+    # A strict schema may rename or omit the public status and the asset paths.
+    # Locate the same published payload, then verify the canonical internal record.
+    for i in range(revision-1, 0, -1):
+        folder = out/f"v{i}"
+        candidate, checkpoint = folder/"candidate.json", folder/"checkpoint.json"
+        if not candidate.is_file() or not checkpoint.is_file() or read(candidate) != previous:
+            continue
+        prior = read(checkpoint)
+        if prior.get("status") == "render_checked" and all(
+            isinstance(prior.get(key), str) and (out/prior[key]).is_file() for key in ("main_result", "pdf")
+        ):
+            return True
+    return False
+
+
 def deliver(case_path, plan_path, out, office, draft_path=None):
     case = read(case_path)
     plan = read(plan_path)
@@ -36,12 +52,12 @@ def deliver(case_path, plan_path, out, office, draft_path=None):
     previous = read(prior) if prior.is_file() else None
     if previous is not None and previous.get("case_id") != case["case_id"]:
         raise ValueError("output contains a result for a different case")
-    contract = case["output_contract"]
-    schema = contract.get("json_schema", contract.get("schema", contract)) if isinstance(contract, dict) else contract
+    schema = output_schema(case["output_contract"])
     required = field_names(schema)
-    result = {name: None for name in required}
-    if draft_path:
-        result.update(read(draft_path))
+    authored = read(draft_path) if draft_path else {}
+    if not isinstance(authored, dict) or authored.get("case_id", case["case_id"]) != case["case_id"]:
+        raise ValueError("result draft must be an object for the same case")
+    result = {name: None for name in required if name not in authored}
     sources = {key: {**spec, "path": str((plan_path.parent / spec["path"]).resolve())}
                for key, spec in plan["sources"].items()}
     result.update(case_id=case["case_id"], status="partial", sources=sources,
@@ -56,14 +72,16 @@ def deliver(case_path, plan_path, out, office, draft_path=None):
     def save():
         write(checkpoint, result)
         # Keep the last delivered result usable while a new revision is in flight.
-        if previous is None:
-            write(prior, result)
+        if previous is None and result.get("status") == "partial":
+            write(prior, case_view(result, schema, authored))
     save()
     try:
         check_constraints(case, plan)
-        constraints = case.get("constraints")
-        policy = constraints.get("page_numbers") if isinstance(constraints, dict) else None
-        build(plan_path, folder/"deck", policy if isinstance(policy, bool) else None)
+        constraints = case_constraints(case)
+        policy = constraints.get("page_numbers")
+        floor = constraints.get("min_font_pt")
+        build(plan_path, folder/"deck", policy if isinstance(policy, bool) else None,
+              floor if type(floor) in (int,float) else None, constraints.get("footer"))
         prefix = folder.name + "/deck/"
         result.update(main_result=prefix+"presentation.pptx", evidence=prefix+"evidence.json",
                       inheritance=prefix+"inheritance.json")
@@ -76,29 +94,36 @@ def deliver(case_path, plan_path, out, office, draft_path=None):
             files.append(result["pdf"])
         result["status"] = report["status"] if not report["issues"] else "partial"
         result["uncertainty"] = [*result["uncertainty"], *report["issues"]]
-        for page in read(folder/"deck"/"evidence.json")["pages"]:
+        mapping = read(folder/"deck"/"evidence.json")
+        result["changes"] = mapping["changes"]
+        result["page_map"] = page_map(mapping, report, prefix)
+        for row in result["page_map"]:
+            if "preview" in row:
+                files.append(row["preview"])
+            for kind in ("chart", "table"):
+                for visual in row.get(kind+"_checks", []):
+                    for issue in visual["issues"]:
+                        result["status"] = "partial"
+                        result["uncertainty"].append(f"Slide {row['slide']}, {kind} {visual['shape_id']}: {issue}. "
+                                                     "Original data retained. Reconcile with the source before use.")
+        for page in mapping["pages"]:
             for issue in page["notes_issues"]:
                 result["status"] = "partial"
-                result["uncertainty"].append(
-                    f"Slide {page['slide']} speaker notes: {issue['unsupported']} absent from "
-                    f"{issue['refs']}. Withheld sentence: {issue['sentence']}")
+                reason = (" / ".join(issue["unsupported"]) if issue.get("reason") == "comparison" else
+                          f"{issue['unsupported']} absent from cited excerpts")
+                result["uncertainty"].append(f"Slide {page['slide']} speaker notes, refs {issue['refs']}: "
+                                             f"{reason}. Withheld sentence: {issue['sentence']}")
         if report["status"] == "render_checked":
             result["uncertainty"].append("Automated render checks passed; confirm scientific interpretation and visual quality page by page.")
-        missing = [k for k in sorted(required) if result.get(k) is None]
+        final = case_view(result, schema, authored)
+        missing = [k for k in sorted(required) if final.get(k) is None]
         if missing:
             result["status"] = "partial"
             result["uncertainty"].append("Original contract fields need case-specific content: " + ", ".join(missing))
+            final = case_view(result, schema, authored)
         save()
-        final = dict(result)
-        if isinstance(schema, dict) and schema.get("additionalProperties") is False:
-            final = {k: v for k, v in result.items() if k in schema.get("properties", {})}
         write(folder/"candidate.json", final)
-        keep_previous = False
-        if result["status"] == "partial" and previous and previous.get("status") == "render_checked":
-            path = previous.get("main_result")
-            if isinstance(path, str):
-                editable = out/path
-                keep_previous = editable.is_file() and editable.with_suffix(".pdf").is_file()
+        keep_previous = result["status"] == "partial" and keep_checked_revision(out, previous, revision)
         install(case_path, folder/"candidate.json", out, files, publish=not keep_previous)
         if keep_previous:
             print(f"Previous checked result retained. New partial delivery: {checkpoint}", file=sys.stderr)

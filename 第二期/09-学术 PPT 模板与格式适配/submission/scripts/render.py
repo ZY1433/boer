@@ -12,7 +12,8 @@ from sources import digest, normalized, read, write
 
 
 def inspect_pdf(pdf, mapping, previews):
-    report = {"pages": [], "issues": []}
+    floor = mapping.get("min_font_pt")
+    report = {"pages": [], "issues": [], "min_font_pt": floor}
     previews.mkdir(parents=True, exist_ok=True)
     with fitz.open(pdf) as document:
         if len(document) != len(mapping["pages"]):
@@ -21,9 +22,31 @@ def inspect_pdf(pdf, mapping, previews):
             issues, rects = [], []
             typography = []
             textpage = page.get_textpage()
+            for mark in planned.get("template_marks", []):
+                x,y,w,h = mark["box_pt"]
+                region = fitz.Rect(x-2,y-2,x+w+2,y+h+2)
+                if mark["text"] and normalized(mark["text"]) not in normalized(page.get_textbox(region,textpage=textpage)):
+                    issues.append(f"template mark {mark['shape_id']} missing from its original region")
+            footer = mapping.get("footer")
+            if isinstance(footer, str) and footer.strip():
+                locations = []
+                for obj in planned["objects"]:
+                    if obj["kind"] == "template_text" and footer.strip() in obj["texts"]:
+                        x, y, w, h = obj["box_pt"]
+                        locations.append(fitz.Rect(x-2, y-2, x+w+2, y+h+2))
+                if not locations:
+                    locations = [fitz.Rect(0, .75*page.rect.height, page.rect.width, page.rect.height)]
+                if not any(normalized(footer) in normalized(page.get_textbox(loc, textpage=textpage))
+                           for loc in locations):
+                    issues.append(f"required footer {footer!r} missing; choose a template_text location")
             spans = [s for block in page.get_text("dict", flags=fitz.TEXTFLAGS_DICT & ~fitz.TEXT_PRESERVE_IMAGES)["blocks"]
                      for line in block.get("lines", []) for s in line["spans"] if s["text"].strip()]
-            for obj in planned["objects"]:
+            too_small = [{"pt":round(s["size"],2), "text":s["text"], "box_pt":list(s["bbox"])}
+                         for s in spans if floor and s["size"] + .1 < floor]
+            if too_small:
+                smallest = min(too_small, key=lambda s: (s["pt"], -len(s["text"])))
+                issues.append(f"exported text below {floor} pt: {smallest['pt']} pt for {smallest['text']!r}")
+            for position,obj in enumerate(planned["objects"]):
                 x, y, w, h = obj["box_pt"]
                 region = fitz.Rect(x, y, x+w, y+h)
                 if any((region & prior).get_area() > 0.07 * min(region.get_area(), prior.get_area()) for prior in rects):
@@ -34,14 +57,29 @@ def inspect_pdf(pdf, mapping, previews):
                 found = normalized(page.get_textbox(clipped, textpage=textpage))
                 visible = [s for s in spans if region.contains((fitz.Rect(s["bbox"]).tl + fitz.Rect(s["bbox"]).br) / 2)]
                 minimum = min((round(s["size"], 2) for s in visible), default=None)
+                if position==0 and planned.get("claim") and visible:
+                    title = normalized(planned["claim"]["text"])
+                    actual = normalized("".join(s["text"] for s in visible))
+                    if actual == title:
+                        bounds = fitz.Rect(visible[0]["bbox"])
+                        for span in visible[1:]:
+                            bounds |= fitz.Rect(span["bbox"])
+                        if not clipped.contains(bounds):
+                            issues.append("title exceeds its template slot; shorten it or use a wider layout")
                 typography.append({"object_id": obj["shape_id"], "min_rendered_pt": minimum,
                                    "fonts": sorted({s["font"] for s in visible})})
-                floor = obj["binding"].get("min_render_pt")
-                if floor and (minimum is None or minimum + 0.1 < floor):
-                    issues.append(f"object {obj['shape_id']}: minimum rendered size {minimum} pt, required {floor}")
+                local_floor = obj["binding"].get("min_render_pt")
+                if local_floor and (minimum is None or minimum + 0.1 < local_floor):
+                    issues.append(f"object {obj['shape_id']}: minimum rendered size {minimum} pt, required {local_floor}")
                 for expected in obj["texts"]:
-                    if normalized(expected) not in found:
-                        issues.append(f"text missing in assigned region: {expected}")
+                    cursor = 0
+                    for paragraph in expected.splitlines():
+                        phrase = normalized(paragraph)
+                        offset = found.find(phrase, cursor)
+                        if offset < 0:
+                            issues.append(f"text missing in assigned region: {paragraph}")
+                            break
+                        cursor = offset + len(phrase)
                 for cell in obj.get("cells", []):
                     left, top, width, height = cell["box_pt"]
                     cell_rect = fitz.Rect(left, top, left+width, top+height) + (-1, -1, 1, 1)
@@ -50,15 +88,19 @@ def inspect_pdf(pdf, mapping, previews):
                         issues.append(f"cell ({cell['row']}, {cell['column']}) expected "
                                       f"{cell['text']!r}, rendered {actual!r}")
                 if obj["kind"] == "figure":
-                    if not any((fitz.Rect(info["bbox"]) & region).get_area() > 0.02 * region.get_area()
-                               for info in page.get_image_info()):
+                    images = [fitz.Rect(info["bbox"]) & region for info in page.get_image_info()]
+                    visible_images = [area for area in images if area.get_area() > 0.02 * region.get_area()]
+                    if not visible_images:
                         issues.append("source figure not detected in its assigned region")
+                    elif all(page.get_pixmap(clip=(r + (1,1,-1,-1) if min(r.width, r.height)>3 else r),
+                                             alpha=False).is_unicolor for r in visible_images):
+                        issues.append(f"object {obj['shape_id']}: blank or solid-color image in exported PDF")
             name = f"slide-{page.number+1:02}.png"
             pix = page.get_pixmap(matrix=fitz.Matrix(1.4, 1.4), alpha=False)
             pix.save(previews/name)
             report["pages"].append({"slide": page.number+1, "preview": "previews/"+name,
                                     "fonts_in_pdf": sorted({font[3] for font in page.get_fonts()}),
-                                    "typography": typography,
+                                    "typography": typography, "below_min_font": too_small,
                                     "issues": issues})
             report["issues"].extend(f"slide {page.number+1}: {issue}" for issue in issues)
     return report
