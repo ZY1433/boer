@@ -1,0 +1,5 @@
+{
+  "case_id": "demo-water-conditioning",
+  "output_contract": {"fields": {"case_id": "string", "status": "string", "editable_source": "string",
+                                 "exports": "array", "sources": "string", "uncertainty": "array"}}
+}

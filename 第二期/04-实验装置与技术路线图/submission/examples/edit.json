@@ -1,0 +1,12 @@
+{
+  "case_id": "demo-water-loop",
+  "original": "figure.svg",
+  "sources": {
+    "rename": {"file": "change.txt", "lines": [2, 2]},
+    "palette": {"file": "change.txt", "lines": [3, 3]}
+  },
+  "changes": [
+    {"id": "pump.text.1", "field": "#text", "before": "Loop pump", "after": "Feed pump", "refs": ["rename"]},
+    {"kind": "return", "field": "flow-color", "before": "#9d5426", "after": "#783c85", "refs": ["palette"]}
+  ]
+}

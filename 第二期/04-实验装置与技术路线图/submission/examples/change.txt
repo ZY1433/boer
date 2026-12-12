@@ -1,0 +1,3 @@
+Synthetic revision request for the water filtration figure.
+Rename Loop pump to Feed pump. Keep the specified flow rate and all other equipment labels.
+Change the return-flow line, arrow and matching legend swatch to #783c85. Keep the dashed pattern.

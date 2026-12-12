@@ -1,0 +1,3 @@
+Synthetic teaching example. Water enters the mixing vessel from the inlet valve.
+The mixer outlet carries the blended liquid to the heat exchanger inlet.
+These are functional blocks. The source does not specify the other heat exchange circuit.

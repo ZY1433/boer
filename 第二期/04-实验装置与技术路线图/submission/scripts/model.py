@@ -21,7 +21,8 @@ STYLES = {
     "return": ("#9d5426", "9 3 2 3", "Return"),
     "assembly": ("#4a555d", "4 3", "Assembly"),
 }
-SHAPES = {"vessel", "filter", "pump", "sensor", "step", "decision", "unit", "milestone"}
+SHAPES = {"vessel", "filter", "pump", "sensor", "valve", "mixer", "exchanger",
+          "step", "decision", "unit", "milestone"}
 
 
 def table_check(spec, root):

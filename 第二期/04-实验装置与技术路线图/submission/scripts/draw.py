@@ -12,6 +12,12 @@ SVG = "http://www.w3.org/2000/svg"
 INK = "http://www.inkscape.org/namespaces/inkscape"
 DARK = "#233c47"
 FILL = "#edf4f3"
+# Schematic, editable symbols centred on the local origin inside a labelled unit.
+SYMBOLS = {
+    "valve": "M-12,-8 L12,8 V-8 L-12,8 Z M0,0 V-12 M-6,-12 H6",
+    "mixer": "M-12,-9 V9 Q-12,13 -8,13 H8 Q12,13 12,9 V-9 M0,-13 V6 M-8,3 L8,9 M-8,9 L8,3",
+    "exchanger": "M-12,0 A12,12 0 1 0 12,0 A12,12 0 1 0 -12,0 M-14,0 H-8 L-4,-6 L4,6 L8,0 H14",
+}
 
 
 def mark(parent, tag, **attrs):
@@ -73,7 +79,15 @@ def shape(group, n):
         usable = w*.60
     else:
         mark(group,"rect",x=x,y=y,width=w,height=h,rx=h/2 if kind=="milestone" else 5,**outline)
-        if kind in ("pump","sensor","filter"):
+        if kind in SYMBOLS:
+            if h < 32:
+                raise ValueError(f"{n['id']}: increase symbol box height to at least 32")
+            gutter = 38
+            mark(group,"path",id=n["id"]+".symbol",d=SYMBOLS[kind],
+                 transform=f"translate({x+23} {cy})",stroke=DARK,stroke_width=1.8,
+                 stroke_linejoin="round",fill="none")
+            usable -= gutter
+        elif kind in ("pump","sensor","filter"):
             gutter = 35
             ix = x+21
             if kind == "filter":

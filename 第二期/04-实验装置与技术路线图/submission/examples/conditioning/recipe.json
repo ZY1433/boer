@@ -1,0 +1,23 @@
+{
+  "case_id": "demo-water-conditioning",
+  "title": "Water conditioning",
+  "font": "Helvetica",
+  "width_mm": 180,
+  "sources": {
+    "inlet": {"file": "method.txt", "lines": [1, 1]},
+    "outlet": {"file": "method.txt", "lines": [2, 3]}
+  },
+  "nodes": [
+    {"id": "feed", "shape": "valve", "box": [0, 0, 188, 82], "lines": ["Inlet valve"],
+     "ports": {"out": ["E", "out"]}, "refs": ["inlet"]},
+    {"id": "mix", "shape": "mixer", "box": [288, 0, 188, 82], "lines": ["Mixer"],
+     "ports": {"in": ["W", "in"], "out": ["E", "out"]}, "refs": ["inlet", "outlet"]},
+    {"id": "cool", "shape": "exchanger", "box": [576, 0, 200, 82], "lines": ["Heat exchanger"],
+     "ports": {"in": ["W", "in"]}, "refs": ["outlet"]}
+  ],
+  "edges": [
+    {"id": "A", "from": "feed.out", "to": "mix.in", "kind": "liquid", "label": "Water", "refs": ["inlet"]},
+    {"id": "B", "from": "mix.out", "to": "cool.in", "kind": "liquid", "label": "Blended liquid", "refs": ["outlet"]}
+  ],
+  "uncertainty": ["The second circuit is unspecified and omitted."]
+}
