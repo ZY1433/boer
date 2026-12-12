@@ -390,6 +390,31 @@ class PathwayTests(unittest.TestCase):
         for expected in ("node-r: displayed value", "node-b: fill differs", "edge-bs: line colour", "ND"):
             self.assertTrue(any(expected in w for w in audit["warnings"]), audit["warnings"])
 
+    def test_relation_and_legend_edits_checked_against_visible_geometry(self):
+        self.model["nodes"][0]["class"] = "blue"
+        self.model["palette"] = [dict(id="blue", fill="#DEF1FF", label="Input", evidence=["s1"])]
+        self.model["edges"][0]["kind"] = "activation"
+        rc, audit = self.run_case("draw", self.model, "key")
+        self.assertEqual((rc, audit["status"]), (0, "rendered"), audit)
+        svg = ET.parse(self.root/"key/figure.svg")
+        tip = svg.find(".//*[@id='tip-edge-rb']")
+        positions = tip.get("points")
+        changes = [
+            dict(op="attribute", id="tip-edge-rb", name="fill", old="#176454", new="#cc2200"),
+            dict(op="attribute", id="tip-legend-edge-activation", name="fill", old="#176454", new="none"),
+            dict(op="attribute", id="swatch-class-blue", name="style", old=None, new="fill:#ff0000"),
+            dict(op="text", id="label-edge-rb", old="activation", new="Inhibition"),
+            dict(op="attribute", id="tip-edge-rb", name="points", old=positions, new="80,70 90,75 80,80")]
+        plan = dict(case_id="audit", sources=self.model["sources"],
+                    changes=[dict(change, evidence=["s1"]) for change in changes])
+        rc, audit = self.run_case("edit", plan, "bad-key", "--original", "key/figure.svg")
+        self.assertEqual((rc, audit["status"]), (0, "review_required"), audit)
+        for issue in ("endpoint fill differs", "legend endpoint fill differs", "node-r: fill differs",
+                      "label contradicts", "endpoint geometry"):
+            self.assertTrue(any(issue in w for w in audit["warnings"]), audit["warnings"])
+        self.assertIn("rb", audit["diagram"]["topology"]["excluded_edges"])
+        self.assertEqual(audit["diagram"]["legend"]["class-blue"]["fill"], "#ff0000")
+
     def test_copy_errors_fail_before_export(self):
         model = self.table_model()
         model["nodes"][0]["measurement"] = 2.50
