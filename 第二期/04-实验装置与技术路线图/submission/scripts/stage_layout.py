@@ -60,7 +60,8 @@ def vertical_workflow(columns, budget):
             node["box"] = [left, top+(height-h)/2, w, h]
             node["ports"] = {name:[transpose[p[0]],*p[1:]] for name,p in node.get("ports",{}).items()}
             left += w+60
-        top += height+64
+        # Two 14-unit terminal stubs plus space for a turn between ranks.
+        top += height+44
 
 
 def fold_workflow(spec, columns, heights):
@@ -74,25 +75,29 @@ def fold_workflow(spec, columns, heights):
     widths = [max(w for _, w, _ in columns[r]) for r in range(len(columns))]
     if sum(widths) + 104 * (len(widths)-1) <= budget:
         return False
-    # A horizontal break inside a fork would put a branch behind its sibling.
-    if not spec.get("fixed_ports") and any(
-            len(columns[r]) > 1 and sum(widths[r-1:r+2])+208 > budget
-            for r in range(1,len(widths)-1)):
-        vertical_workflow(columns, budget)
-        return True
+    # Try a smaller column gap before turning the whole workflow vertically.
+    # Keep room for terminal stubs, a short label and an outer return lane.
+    gap = 104
+    forks = [sum(widths[r-1:r+2]) for r in range(1,len(widths)-1) if len(columns[r]) > 1]
+    if forks and not spec.get("fixed_ports"):
+        lane = 14 if any(e["kind"] == "return" for e in spec["edges"]) else 0
+        gap = min(gap,int((budget-lane-max(forks))/2))
+        if gap < 60:
+            vertical_workflow(columns, budget)
+            return True
     returns = {edge[key] for edge in spec["edges"] if edge["kind"] == "return"
                for key in ("from","to")}
     bands = [[]]
     used = 0
     for r, width in enumerate(widths):
-        if bands[-1] and used + 104 + width > budget:
+        if bands[-1] and used + gap + width > budget:
             bands.append([])
             used = 0
         if bands[-1]:
-            used += 104
+            used += gap
         bands[-1].append(r)
         used += width
-    band_width = max(sum(widths[r] for r in row) + 104*(len(row)-1) for row in bands)
+    band_width = max(sum(widths[r] for r in row) + gap*(len(row)-1) for row in bands)
     top = 0
     for index, row in enumerate(bands):
         reverse = index % 2 == 1
@@ -107,7 +112,7 @@ def fold_workflow(spec, columns, heights):
                     inlet = "N" if index and r == row[0] else ("E" if reverse else "W")
                     outlet = "S" if index+1 < len(bands) and r == row[-1] else ("W" if reverse else "E")
                     turn_ports(node, inlet, outlet, returns, reverse)
-            x += (-1 if reverse else 1) * (widths[r] + 104)
+            x += (-1 if reverse else 1) * (widths[r] + gap)
         top += height + 104
     return True
 

@@ -309,7 +309,7 @@ class DeliveryTests(unittest.TestCase):
         folder = EXAMPLE/"retry"
         original = read_json(folder/"recipe.json")
         evidence = resolve_sources(original,folder)
-        for width in (90,130,180,240):
+        for width in (90,130,160,180,210,240):
             with self.subTest(width=width):
                 source = {**original,"width_mm":width}
                 spec = place_stages(source)
@@ -323,6 +323,12 @@ class DeliveryTests(unittest.TestCase):
                 self.assertGreater(nodes["normalize"]["box"][3],82)
                 xml = render(spec,routes)
                 self.assertEqual(verify(source,xml,folder)["route_review"],[])
+                height_mm = float(xml.getroot().get("height").removesuffix("mm"))
+                self.assertLess(height_mm,297)  # This example used to exceed 380 mm at width 160.
+                if width == 160:
+                    self.assertLess(nodes["capture"]["box"][0],nodes["normalize"]["box"][0])
+                    self.assertLess(nodes["normalize"]["box"][0],nodes["pair"]["box"][0])
+                    self.assertLess(height_mm,230)
                 diamond = xml.xpath("//*[@id='check']/*[local-name()='polygon']/@points")[0].split()
                 self.assertEqual(diamond[0],diamond[-1])
                 tags = xml.xpath("//*[@id='layer.annotations']/*/text()")

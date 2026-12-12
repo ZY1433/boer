@@ -50,7 +50,7 @@ PDF 文字测量使用 PyMuPDF。默认低于 7 磅或无法测量时在 layout.
 
 仅给出方法原文与依赖的技术路线示例在 examples/stages。用 `python -B scripts/run.py examples/stages/case.json examples/stages/recipe.json examples/stages /tmp/calibration-route` 重绘。检查中间两步是否并行，以及最终记录是否收到了两个分支的结果。
 
-需要分流、汇合和条件重试时，用 `python -B scripts/run.py examples/retry/case.json examples/retry/recipe.json examples/retry /tmp/retry --min-font-pt 7`。这个合成校准示例包含九条表记录。确认校正图像和曝光记录都进入配对步骤，残差不合格才返回采集。将 width_mm 改为 90 可复核纵排。
+需要分流、汇合和条件重试时，用 `python -B scripts/run.py examples/retry/case.json examples/retry/recipe.json examples/retry /tmp/retry --min-font-pt 7`。这个合成校准示例包含九条表记录。确认校正图像和曝光记录都进入配对步骤，残差不合格才返回采集。将 width_mm 改为 160 可复核缩小列间距后的三列分支，改为 90 可复核纵排。固定页高时请用报告中的 page_pt 乘 25.4/72 确认实际毫米数，超高可按步骤拆图。
 
 实图复核完成后，写一份本案的 review.json，含同一个 case_id、记录具体核验结论的 checks 数组与 fields 对象。fields 中写工单约定的 status 及需要补充或改成指定类型的字段。执行 `python -B scripts/finish.py /input/case.json /app/work/review.json /app/output`，合并审阅结果并校验合同，通过后原子替换 result.json。自定义原生格式、无法导出的部分结果可直接按原合同整理并说明限制。
 
