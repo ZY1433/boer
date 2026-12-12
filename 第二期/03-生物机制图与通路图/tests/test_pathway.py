@@ -167,6 +167,48 @@ class PathwayTests(unittest.TestCase):
             e["label_at"] = [290,170]
         self.assertTrue(any("label overlaps" in w for w in draw(self.model, sources)[1]))
 
+    def test_branch_labels_clear_nodes_in_exported_pdf(self):
+        import fitz
+        (self.root/"branches.txt").write_text(
+            "Synthetic graph. A feeds parallel rows B1 to B5, which merge at C. C inhibits A.")
+        source = dict(id="spec", file="branches.txt", locator="synthetic work order")
+        node = dict(kind="protein", lane="panel", evidence=["spec"])
+        for count in (2, 3, 4, 5):
+            with self.subTest(count=count):
+                nodes = [dict(node, id="a", label="A input", column=0),
+                         dict(node, id="c", label="C output", column=2)]
+                # The return path must work even when it is listed before all branches.
+                edges = [{"id":"back", "from":"c", "to":"a", "kind":"inhibition",
+                          "label":"Feedback inhibition", "evidence":["spec"]}]
+                for i in range(1, count+1):
+                    key = f"b{i}"
+                    nodes.append(dict(node, id=key, label=f"Parallel branch B{i}", column=1))
+                    edges.extend([
+                        {"id":f"feed{i}", "from":"a", "to":key, "kind":"activation",
+                         "label":f"Signal transfer {i}", "evidence":["spec"]},
+                        {"id":f"merge{i}", "from":key, "to":"c", "kind":"conversion",
+                         "label":f"Output channel {i}", "evidence":["spec"]}])
+                plan = dict(self.model, nodes=nodes, edges=edges, sources=[source], uncertainty=[])
+                name = f"branches{count}"
+                rc, audit = self.run_case("draw", plan, name)
+                self.assertEqual((rc, audit["status"]), (0, "rendered"), audit["warnings"])
+                svg = ET.parse(self.root/name/"figure.svg")
+                with fitz.open(self.root/name/"figure.pdf") as pdf:
+                    scale = pdf[0].rect.width / float(svg.getroot().get("width"))
+                    boxes = []
+                    for item in nodes:
+                        rect = svg.find(f".//*[@id='shape-node-{item['id']}']")
+                        x, y, w, h = [float(rect.get(k))*scale for k in ("x","y","width","height")]
+                        boxes.append(fitz.Rect(x, y, x+w, y+h))
+                    for edge in edges:
+                        [label] = pdf[0].search_for(edge["label"])
+                        self.assertFalse(any(label.intersects(b) for b in boxes), edge["label"])
+                        boxes.append(label)
+                back = svg.find(".//*[@id='path-edge-back']").get("points").split()
+                level = float(back[1].split(",")[1])*scale
+                self.assertTrue(level < min(b.y0 for b in boxes[:len(nodes)]) or
+                                level > max(b.y1 for b in boxes[:len(nodes)]))
+
     def test_directed_topology_excludes_binding_and_unconfirmed_links(self):
         links = [
             ("ab", "r", "b", "activation"), ("ba", "b", "r", "inhibition"),

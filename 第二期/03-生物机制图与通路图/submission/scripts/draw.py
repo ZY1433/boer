@@ -6,7 +6,7 @@ import unicodedata
 import xml.etree.ElementTree as ET
 
 from evidence import unique, evidence
-from routing import parallel_slots, place_label, route_edge
+from routing import branch_path, branch_ports, parallel_slots, place_label, route_edge
 from table_evidence import measurement
 
 # Labels, end geometry and colour are shared by plot and legend.
@@ -144,6 +144,28 @@ def transport_route(edge, nodes, lanes):
     return None
 
 
+def column_layout(edges, positions, ports):
+    """Reserve space for the actual label in each inter-column gap."""
+    gaps = {}
+    for key, edge in edges.items():
+        lane, a = positions[edge["from"]]
+        other_lane, b = positions[edge["to"]]
+        if lane != other_lane or abs(a-b) != 1:
+            continue
+        text = edge.get("label", STYLES[edge["kind"]][0])
+        turn = ports[key][3] if key in ports else 0
+        spacing = W + turn + ceil(units(text)*7.1) + 12
+        index = min(a,b)
+        gaps[index] = max(gaps.get(index, DX), spacing)
+    columns = sorted({col for lane, col in positions.values()})
+    offsets = {}
+    extra = 0
+    for col in columns:
+        offsets[col] = 154 + DX*col + extra
+        extra += gaps.get(col, DX) - DX
+    return offsets, max(760, 140 + DX*(columns[-1]+1) + extra)
+
+
 def draw(model, sources):
     nodes, edges = unique(model["nodes"]), unique(model["edges"])
     lanes = unique(model["lanes"])
@@ -190,8 +212,12 @@ def draw(model, sources):
         cells[n["lane"], col].append(key)
         lines[key] = wrap(n["label"], 17)
         heights[key] = H + 22 * (len(lines[key]) - 1)
-    columns = max(col for lane, col in cells) + 1
-    width = max(760, 140 + DX * columns)
+    for key, edge in edges.items():
+        if edge["kind"] not in STYLES:
+            raise ValueError(f"{key}: unknown relation type")
+    slots = parallel_slots(edges)
+    positions, ports = branch_ports(cells, edges, slots, heights)
+    offsets, width = column_layout(edges, positions, ports)
     svg = ET.Element("svg", {"xmlns": "http://www.w3.org/2000/svg", "font-family": model.get("font", "sans-serif")})
     svg.set("data-generator", "draw-evidence-pathway")
     el(svg, "title", id="drawing-title").text = model["title"]
@@ -207,7 +233,9 @@ def draw(model, sources):
     centers = {}
     for i, (key, lane) in enumerate(lanes.items()):
         columns_here = [(c, ids) for (k, c), ids in cells.items() if k == key]
-        lane_height = 94 + max((sum(heights[n] + 40 for n in ids) for _, ids in columns_here), default=40)
+        stacks = {c:sum(heights[n] + 40 for n in ids) for c, ids in columns_here}
+        tallest_stack = max(stacks.values(), default=40)
+        lane_height = 94 + tallest_stack
         is_membrane = lane.get("kind") == "membrane"
         if is_membrane:
             tallest = max((heights[n] for _, ids in columns_here for n in ids), default=H)
@@ -224,7 +252,7 @@ def draw(model, sources):
                 el(group, "line", x1=36, x2=width-36, y1=mid_y+off, y2=mid_y+off,
                    stroke="#628480", stroke_width=2)
         for col, ids in columns_here:
-            top = y + 70
+            top = y + 70 + (tallest_stack-stacks[col])/2
             for n in ids:
                 node_y = top + heights[n]/2
                 if is_membrane:
@@ -236,7 +264,7 @@ def draw(model, sources):
                     else:
                         # A gap avoids asserting membrane contact if topology is unresolved.
                         node_y = mid_y - (6 if pos == "upper-face" else 18) - heights[n]/2
-                centers[n] = (154 + DX*col, node_y)
+                centers[n] = (offsets[col], node_y)
                 top += heights[n] + 40
         y += lane_height + 12
     for key, n in nodes.items():
@@ -279,7 +307,6 @@ def draw(model, sources):
         if value is not None:
             label(g, x, cy+h/2-8, value, 13, id="value-node-"+key, text_anchor="middle", fill=color)
     used = {}
-    slots = parallel_slots(edges)
     label_obstacles = [(k, (x-W/2, cy-heights[k]/2, x+W/2, cy+heights[k]/2))
                        for k, (x, cy) in centers.items()]
     for group in compartments:
@@ -294,11 +321,11 @@ def draw(model, sources):
             label_obstacles.append((group.get("id")+"-boundary", (24, level-2, width-24, level+2)))
     annotations = []
     strokes = []
-    # Reserve explicit bends before routing the remaining edges around them.
-    for key, e in sorted(edges.items(), key=lambda item: not item[1].get("via")):
+    # Lay out fixed bends and branch rails before choosing routes for long returns.
+    order = sorted(edges, key=lambda k: (not edges[k].get("via"), k not in ports))
+    for key in order:
+        e = edges[key]
         a, b, kind = e["from"], e["to"], e["kind"]
-        if kind not in STYLES or a not in centers or b not in centers:
-            raise ValueError(f"{key}: unknown endpoint or relation type")
         g = el(arcs, "g", id="edge-" + key, data_from=a, data_to=b, data_kind=kind,
                data_evidence=evidence(e, sources))
         location_issue = transport_route(e, nodes, lanes) if kind == "transport" else None
@@ -307,7 +334,9 @@ def draw(model, sources):
             g.set("data-review", "location-unresolved")
             g.set("data-review-note", location_issue)
         shown_kind = "unknown" if location_issue else kind
-        route, hits, overlaps = route_edge(e, slots[key], centers, heights, W, (width, y), crosses, port, strokes)
+        preferred = branch_path(ports[key], a, centers, W) if key in ports else None
+        route, hits, overlaps = route_edge(e, slots[key], centers, heights, W, (width, y),
+                                          crosses, port, strokes, preferred)
         for other, length in overlaps.items():
             warnings.append(f"{key} shares {length:.2f} SVG units with edge {other}; adjust via or columns")
         g.set("data-symbol", shown_kind)

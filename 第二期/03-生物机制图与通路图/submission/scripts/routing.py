@@ -11,6 +11,49 @@ def parallel_slots(edges):
             for group in groups.values() for i, key in enumerate(group)}
 
 
+def branch_ports(cells, edges, slots, heights):
+    """Allocate separate side ports where a single node meets a stacked column."""
+    positions = {node:(lane, col) for (lane, col), ids in cells.items() for node in ids}
+    ports = {}
+    for key, edge in edges.items():
+        a, b = edge["from"], edge["to"]
+        if a not in positions or b not in positions:
+            raise ValueError(f"{key}: unknown endpoint")
+        if slots[key][1] > 1:
+            continue
+        lane, col = positions[a]
+        other_lane, other_col = positions[b]
+        if lane != other_lane or abs(col-other_col) != 1:
+            continue
+        if len(cells[positions[a]]) > len(cells[positions[b]]):
+            a, b = b, a
+        stack = cells[positions[b]]
+        if len(cells[positions[a]]) != 1 or len(stack) < 2:
+            continue
+        # The outermost row turns first, so inner branches don't cross its rail.
+        i = stack.index(b)
+        offset = (i - (len(stack)-1)/2)*20
+        turn = 24 + 16*min(i, len(stack)-1-i)
+        heights[a] = max(heights[a], 2*abs(offset)+32)
+        ports[key] = (a, b, offset, turn)
+    return positions, ports
+
+
+def branch_path(spec, start, centers, node_width):
+    hub, leaf, offset, turn = spec
+    x, y = centers[hub]
+    end_x, end_y = centers[leaf]
+    direction = 1 if end_x > x else -1
+    inset = direction*(node_width/2 + 2)
+    side = x + inset
+    rail = side + direction*turn
+    route = [(side, y+offset)]
+    if y+offset != end_y:
+        route.extend([(rail, y+offset), (rail, end_y)])
+    route.append((end_x-inset, end_y))
+    return route if start == hub else route[::-1]
+
+
 def clipped(start, end, bends, ha, hb, port):
     route = [start, *bends, end]
     route[0] = port(start, route[1], ha)
@@ -34,7 +77,16 @@ def shared_length(p, q, a, b):
     return max(0, min(length, max(ends)) - max(0, min(ends)))
 
 
-def route_edge(edge, slot, centers, heights, node_width, canvas, crosses, port, strokes=()):
+def intersects(p, q, a, b):
+    """Proper crossings only. Collinear track sharing is measured separately."""
+    def side(start, end, point):
+        dx, dy = end[0]-start[0], end[1]-start[1]
+        return dx*(point[1]-start[1]) - dy*(point[0]-start[0])
+
+    return side(p,q,a)*side(p,q,b) < 0 and side(a,b,p)*side(a,b,q) < 0
+
+
+def route_edge(edge, slot, centers, heights, node_width, canvas, crosses, port, strokes=(), preferred=None):
     a, b = edge["from"], edge["to"]
     start, end = centers[a], centers[b]
     ha, hb = heights[a], heights[b]
@@ -51,6 +103,8 @@ def route_edge(edge, slot, centers, heights, node_width, canvas, crosses, port, 
         bends = [(ax+40+index*4, ay+side*lift), (ax-40-index*4, ay+side*lift)]
         routes.append(clipped(start, end, bends, ha, hb, port))
     else:
+        if preferred:
+            routes.append(preferred)
         dx, dy = bx-ax, by-ay
         length = hypot(dx, dy)
         # A canonical normal keeps A→B and B→A in separate tracks.
@@ -82,16 +136,18 @@ def route_edge(edge, slot, centers, heights, node_width, canvas, crosses, port, 
                         for p, q in zip(route, route[1:]))]
         # A geometrically clear route can still erase an earlier feedback edge.
         overlaps = defaultdict(float)
+        crossings = 0
         for p, q in zip(route, route[1:]):
             for key, r, s in strokes:
+                crossings += intersects(p, q, r, s)
                 length = shared_length(p, q, r, s)
                 if length > 0.01:
                     overlaps[key] += length
-        cost = (len(hits), sum(overlaps.values()))
+        cost = (len(hits), sum(overlaps.values()), crossings)
         if best is None or cost < best_cost:
             best_cost = cost
             best = route, hits, dict(overlaps)
-        if not hits and not overlaps:
+        if not hits and not overlaps and not crossings:
             break
     if best is None:
         raise ValueError(f"{edge['id']}: route outside drawing; inspect via points")
@@ -104,8 +160,11 @@ def place_label(edge, route, text_width, boxes, strokes, crosses, canvas):
     if "label_at" in edge:
         candidates.append(edge["label_at"])
     else:
-        segments = sorted(zip(route, route[1:]),
-                          key=lambda pq: -hypot(pq[1][0]-pq[0][0], pq[1][1]-pq[0][1]))
+        def priority(segment):
+            (x1, y1), (x2, y2) = segment
+            return (y1 != y2 or abs(x1-x2) < text_width+6, -hypot(x2-x1, y2-y1))
+
+        segments = sorted(zip(route, route[1:]), key=priority)
         for off, pad in ((0,-7), (0,17), (0,-24), (0,34),
                          (text_width/2+8,-7), (-text_width/2-8,-7),
                          (text_width/2+8,17), (-text_width/2-8,17)):
