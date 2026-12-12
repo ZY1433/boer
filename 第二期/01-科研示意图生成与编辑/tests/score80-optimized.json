@@ -1,0 +1,264 @@
+{
+  "control": {
+    "exit": 0,
+    "status": "complete",
+    "layout": "checked",
+    "backend": "pymupdf",
+    "connections": 2
+  },
+  "wrong_visible_entity": {
+    "exit": 1,
+    "export": "failed",
+    "connection_error": "detector.text.1: visible label ['Detecotr'] differs from source 'Detector'",
+    "layout": null,
+    "before": "Detector",
+    "after": "Detecotr"
+  },
+  "mistyped_entity": {
+    "exit": 1,
+    "status": "partial",
+    "diagnosis": "figure: detector: label 'Detecotr' differs from cited names ['Detector']; bind the label column or cite the displayed alias"
+  },
+  "duplicate_colors": {
+    "exit": 1,
+    "status": "partial",
+    "diagnosis": "figure: legend color shared by 'Source' and 'Specimen'; choose distinct fills"
+  },
+  "legend_recolored": {
+    "exit": 1,
+    "export": "failed",
+    "connection_error": "visible legend differs from category colors: {'Source': (203, 217, 242), 'Specimen': (194, 229, 223), 'Readout': (203, 217, 242)} vs {'Source': (255, 223, 163), 'Specimen': (194, 229, 223), 'Readout': (203, 217, 242)}",
+    "layout": null,
+    "before": "#ffdfa3",
+    "after": "#cbd9f2"
+  },
+  "correct_sign": {
+    "exit": 0,
+    "status": "complete",
+    "layout": "checked",
+    "backend": "pymupdf",
+    "connections": 1
+  },
+  "wrong_sign": {
+    "exit": 1,
+    "status": "partial",
+    "diagnosis": "figure: command: label 'inhibits' conflicts with activate terminal"
+  },
+  "correct_sign_bound": {
+    "exit": 0,
+    "status": "complete",
+    "layout": "checked",
+    "backend": "pymupdf",
+    "connections": 1
+  },
+  "wrong_sign_bound": {
+    "exit": 1,
+    "status": "partial",
+    "diagnosis": "figure: command: kind differs from row.kind"
+  },
+  "panel_control": {
+    "exit": 0,
+    "status": "complete",
+    "layout": "checked",
+    "backend": "pymupdf",
+    "connections": 1
+  },
+  "wrong_visible_category": {
+    "exit": 1,
+    "export": "failed",
+    "connection_error": "p2.row1: visible category or value differs from 'Idle', '2'",
+    "layout": null,
+    "before": "Idle",
+    "after": "Active"
+  },
+  "wrong_bar_height": {
+    "exit": 1,
+    "export": "failed",
+    "connection_error": "bar geometry or row binding differs from source",
+    "layout": null,
+    "before": "42.85714285714286",
+    "after": "100"
+  },
+  "wrong_edit_target": {
+    "exit": 1,
+    "status": "partial",
+    "diagnosis": "figure: requested visible title was not set to 'Lamp test'"
+  },
+  "correct_edit_target": {
+    "exit": 0,
+    "status": "complete",
+    "layout": "checked",
+    "backend": "pymupdf",
+    "connections": 1,
+    "requested_title_present": true,
+    "original_labels_unchanged": true
+  },
+  "auto_2_85mm": {
+    "exit": 0,
+    "status": "complete",
+    "layout": "checked",
+    "backend": "pymupdf",
+    "connections": 1,
+    "width_mm": 85.0,
+    "height_mm": 25.88,
+    "png_dpi": 300,
+    "minimum_label_pt": 7.56,
+    "target_width_mm": 85,
+    "pt_at_target": 7.56,
+    "nodes_below_threshold_at_target": 0
+  },
+  "auto_3_85mm": {
+    "exit": 0,
+    "status": "complete",
+    "layout": "checked",
+    "backend": "pymupdf",
+    "connections": 2,
+    "width_mm": 85.0,
+    "height_mm": 19.83,
+    "png_dpi": 300,
+    "minimum_label_pt": 11.38,
+    "target_width_mm": 85,
+    "pt_at_target": 11.38,
+    "nodes_below_threshold_at_target": 0
+  },
+  "auto_4_85mm": {
+    "exit": 0,
+    "status": "complete",
+    "layout": "checked",
+    "backend": "pymupdf",
+    "connections": 3,
+    "width_mm": 85.0,
+    "height_mm": 15.8,
+    "png_dpi": 300,
+    "minimum_label_pt": 9.06,
+    "target_width_mm": 85,
+    "pt_at_target": 9.06,
+    "nodes_below_threshold_at_target": 0
+  },
+  "auto_5_85mm": {
+    "exit": 0,
+    "status": "complete",
+    "layout": "checked",
+    "backend": "pymupdf",
+    "connections": 4,
+    "width_mm": 85.0,
+    "height_mm": 12.64,
+    "png_dpi": 300,
+    "minimum_label_pt": 7.25,
+    "target_width_mm": 85,
+    "pt_at_target": 7.25,
+    "nodes_below_threshold_at_target": 0
+  },
+  "auto_2_170mm": {
+    "exit": 0,
+    "status": "complete",
+    "layout": "checked",
+    "backend": "pymupdf",
+    "connections": 1,
+    "width_mm": 170.0,
+    "height_mm": 51.75,
+    "png_dpi": 300,
+    "minimum_label_pt": 15.11,
+    "target_width_mm": 170,
+    "pt_at_target": 15.11,
+    "nodes_below_threshold_at_target": 0
+  },
+  "auto_3_170mm": {
+    "exit": 0,
+    "status": "complete",
+    "layout": "checked",
+    "backend": "pymupdf",
+    "connections": 2,
+    "width_mm": 170.0,
+    "height_mm": 32.47,
+    "png_dpi": 300,
+    "minimum_label_pt": 9.48,
+    "target_width_mm": 170,
+    "pt_at_target": 9.48,
+    "nodes_below_threshold_at_target": 0
+  },
+  "auto_4_170mm": {
+    "exit": 0,
+    "status": "complete",
+    "layout": "checked",
+    "backend": "pymupdf",
+    "connections": 3,
+    "width_mm": 170.0,
+    "height_mm": 23.65,
+    "png_dpi": 300,
+    "minimum_label_pt": 6.91,
+    "target_width_mm": 170,
+    "pt_at_target": 6.91,
+    "nodes_below_threshold_at_target": 0
+  },
+  "auto_5_170mm": {
+    "exit": 0,
+    "status": "complete",
+    "layout": "checked",
+    "backend": "pymupdf",
+    "connections": 4,
+    "width_mm": 170.0,
+    "height_mm": 25.27,
+    "png_dpi": 300,
+    "minimum_label_pt": 14.5,
+    "target_width_mm": 170,
+    "pt_at_target": 14.5,
+    "nodes_below_threshold_at_target": 0
+  },
+  "peer": {
+    "width_mm": 372.24,
+    "height_mm": 88.24,
+    "png_dpi": 240,
+    "minimum_label_pt": 12.0,
+    "target_width_mm": 85,
+    "pt_at_target": 2.74,
+    "nodes_below_threshold_at_target": 5
+  },
+  "folded_85mm": {
+    "exit": 0,
+    "status": "complete",
+    "layout": "checked",
+    "backend": "pymupdf",
+    "connections": 4,
+    "width_mm": 85.0,
+    "height_mm": 43.44,
+    "png_dpi": 300,
+    "minimum_label_pt": 9.1,
+    "target_width_mm": 85,
+    "pt_at_target": 9.1,
+    "nodes_below_threshold_at_target": 0
+  },
+  "tight_85mm": {
+    "exit": 0,
+    "status": "complete",
+    "layout": "checked",
+    "backend": "pymupdf",
+    "connections": 4,
+    "width_mm": 85.0,
+    "height_mm": 9.3,
+    "png_dpi": 300,
+    "minimum_label_pt": 7.19,
+    "target_width_mm": 85,
+    "pt_at_target": 7.19,
+    "nodes_below_threshold_at_target": 0
+  },
+  "first_failure": {
+    "exit": 1,
+    "status": "partial",
+    "diagnosis": "export.py: error: dpi must be positive"
+  },
+  "same_dir_retry": {
+    "exit": 0,
+    "status": "complete",
+    "layout": "checked",
+    "backend": "pymupdf",
+    "connections": 2
+  },
+  "new_dir_retry": {
+    "exit": 0,
+    "status": "complete",
+    "layout": "checked",
+    "backend": "pymupdf",
+    "connections": 2
+  }
+}

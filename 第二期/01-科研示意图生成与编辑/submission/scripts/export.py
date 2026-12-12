@@ -1,5 +1,6 @@
 """Render the SVG to a physical-size PDF and derive the PNG from that PDF."""
 import argparse
+import math
 import re
 import shutil
 import subprocess
@@ -12,20 +13,16 @@ from PIL import Image, ImageChops
 from geometry import audit_layout
 from connections import verify
 from panels import expected_edges, verify_panels
-from sources import digest, read_json, write_json
-
-
-def parts_in_points(length):
-    match = re.fullmatch(r"\s*([0-9.]+)\s*(mm|cm|in|pt|pc|px)?\s*", length or "")
-    if match:
-        return float(match[1]) * {"mm": 72/25.4, "cm": 72/2.54, "in": 72,
-                                  "pt": 1, "pc": 12, "px": .75, None: .75}[match[2]]
-    return None
+from sources import digest, read_json, resolve_sources, write_json
+from visible import verify_content
+from svg_print import parts_in_points, print_view, render_source
 
 
 def font_declarations(svg):
     declared = set()
     for node in svg.iter():
+        if not isinstance(node.tag,str):
+            continue
         value = node.get("font-family")
         if value:
             declared.add(value)
@@ -86,12 +83,17 @@ def main():
     parser.add_argument("svg", type=Path)
     parser.add_argument("out", type=Path, help="new exports directory")
     parser.add_argument("--dpi", type=int, default=300)
+    parser.add_argument("--min-font-pt", type=float, help="minimum physical text size in the PDF")
+    parser.add_argument("--language",help="select a systemLanguage branch in the print copy")
+    parser.add_argument("--edit-ledger",type=Path,help="check revised visible text against provenance.json")
     parser.add_argument("--recipe", type=Path, help="compare native edge IDs and direction to a build recipe")
     parser.add_argument("--sources", type=Path, help="original materials for verifying chart panels")
     parser.add_argument("--require-font", help="require this PDF face, e.g. Helvetica")
     parser.add_argument("--require-embedded-fonts", action="store_true")
     parser.add_argument("--backend", choices=("auto", "inkscape", "cairosvg", "pymupdf"), default="auto")
     args = parser.parse_args()
+    if args.min_font_pt is not None and (not math.isfinite(args.min_font_pt) or args.min_font_pt<=0):
+        parser.error("min-font-pt must be positive")
     if args.dpi <= 0:
         parser.error("dpi must be positive")
     src = args.svg.resolve()
@@ -100,12 +102,28 @@ def main():
     args.out.mkdir(parents=True, exist_ok=False)
     log = {"svg_sha256": digest(src), "dpi": args.dpi, "attempts": [], "status": "failed"}
     try:
+        minimum = args.min_font_pt
+        edits = []
+        if args.edit_ledger:
+            ledger = read_json(args.edit_ledger)
+            if ledger.get("mode")!="edit" or ledger["svg_sha256"] != log["svg_sha256"]:
+                raise ValueError("edit ledger does not match this SVG")
+            edits = ledger["record"]["changes"]
+        view, switches, targets = print_view(svg,args.language,edits)
+        if switches:
+            log["print_language"] = {"requested":args.language,"switches":switches}
         expected_connections = None
         if args.recipe:
             plan = read_json(args.recipe)
             expected_connections = expected_edges(plan)
             if "panels" in plan:
                 log["panels_checked"] = verify_panels(svg, plan, args.sources or args.recipe.parent)
+            if "nodes" in plan or "panels" in plan:
+                minimum = max(plan.get("min_font_pt", 6.5), minimum or 0)
+                evidence = resolve_sources(plan, args.sources or args.recipe.parent)
+                log["content_checked"] = verify_content(svg, plan, evidence)
+        if minimum is not None and (not math.isfinite(minimum) or minimum<=0):
+            raise ValueError("min_font_pt must be positive")
         log["native_connections_checked"] = verify(svg, expected_connections)
     except (ValueError, TypeError, OSError, KeyError) as exc:
         log["connection_error"] = str(exc)
@@ -116,7 +134,8 @@ def main():
         try:
             with TemporaryDirectory(dir=args.out) as work:
                 pdf, png = Path(work)/"figure.pdf", Path(work)/"figure.png"
-                convert(src, pdf, backend)
+                render_src = render_source(view,src,Path(work),backend,switches)
+                convert(render_src, pdf, backend)
                 size, fonts = inspect_pdf(pdf, png, args.dpi)
                 faces = {font_key(f["name"]) for f in fonts}
                 if args.require_font and font_key(args.require_font) not in faces:
@@ -135,7 +154,7 @@ def main():
                     if any(abs(px-pt*args.dpi/72) > 2 for px, pt in zip(pixels, size)):
                         raise ValueError("raster size differs from PDF scale")
                     rgb.save(png.with_name("print.png"), dpi=(args.dpi, args.dpi))
-                requested_fonts = font_declarations(svg)
+                requested_fonts = font_declarations(view)
                 unconfirmed = []
                 for declaration in requested_fonts:
                     families = [font_key(f.strip(" '\"")) for f in declaration.split(",")]
@@ -143,7 +162,11 @@ def main():
                         continue
                     if not any(face.startswith(f) for f in families for face in faces):
                         unconfirmed.append(declaration)
-                layout = audit_layout(svg, pdf, size)
+                layout = audit_layout(view, pdf, size, minimum, "content_checked" in log,targets)
+                if minimum is not None and layout["minimum_pdf_font_pt"] is None and "content_checked" not in log:
+                    raise ValueError("cannot measure required PDF font sizes; inspect with PyMuPDF")
+                if any(i["kind"] in {"pdf_glyph_mismatch","missing_edited_text"} for i in layout["issues"]) and backend!=backends[-1]:
+                    raise ValueError(f"PDF glyphs differ from editable text: {layout['issues'][0]}")
                 # Create final files in the delivery directory so its access rules apply.
                 shutil.copyfile(pdf, args.out/"figure.pdf")
                 shutil.copyfile(png.with_name("print.png"), args.out/"figure.png")

@@ -8,8 +8,8 @@ IDENTITY = (1, 0, 0, 1, 0, 0)
 
 def mul(m, n):
     a,b,c,d,e,f = m
-    g,h,i,j,k,l = n
-    return a*g+c*h, b*g+d*h, a*i+c*j, b*i+d*j, a*k+c*l+e, b*k+d*l+f
+    g,h,i,j,tx,ty = n
+    return a*g+c*h, b*g+d*h, a*i+c*j, b*i+d*j, a*tx+c*ty+e, b*tx+d*ty+f
 
 
 def apply(m, point):
@@ -97,19 +97,48 @@ def native_edges(root):
 
 def node_frames(root):
     frames = {}
-    for edge in native_edges(root):
+    edges = native_edges(root)
+    # A box can obstruct a route even when it has no edges of its own.
+    if edges:
+        for node in root.xpath("//*[@data-native-layer='entities']/*[local-name()='g']"):
+            key = node.get("id")
+            boxes = node.findall(SVG+"rect")
+            if not key or key in frames or len(boxes)!=1:
+                raise ValueError(f"missing or ambiguous node box: {key}")
+            frames[key] = frame_matrix(boxes[0],key)
+    for edge in edges:
         for key in (edge.get("data-from"),edge.get("data-to")):
             if key in frames:
                 continue
             box = root.xpath("//*[@id=$key]/*[local-name()='rect']",key=key or "")
             if len(box)!=1:
                 raise ValueError(f"{edge.get('id')}: missing or ambiguous node {key}")
-            rect = box[0]
-            x,y,w,h = (float(rect.get(k,"0")) for k in ("x","y","width","height"))
-            if w <= 0 or h <= 0:
-                raise ValueError(f"invalid node box: {key}")
-            frames[key] = mul(transform(rect),(w,0,0,h,x,y))
+            frames[key] = frame_matrix(box[0],key)
     return frames
+
+
+def frame_matrix(rect,key):
+    x,y,w,h = (float(rect.get(k,"0")) for k in ("x","y","width","height"))
+    if not all(map(math.isfinite,(x,y,w,h))) or w <= 0 or h <= 0:
+        raise ValueError(f"invalid node box: {key}")
+    return mul(transform(rect),(w,0,0,h,x,y))
+
+
+def crosses(a, b, box, margin=1):
+    """Clip a segment to the interior of an axis-aligned frame."""
+    lo, hi = 0., 1.
+    for i in (0, 1):
+        lower, upper = box[i]+margin, box[i+2]-margin
+        delta = b[i]-a[i]
+        if lower >= upper:
+            return False
+        if abs(delta) < 1e-9:
+            if not lower < a[i] < upper:
+                return False
+            continue
+        t1, t2 = sorted(((lower-a[i])/delta, (upper-a[i])/delta))
+        lo, hi = max(lo, min(t1, t2)), min(hi, max(t1, t2))
+    return lo < hi
 
 
 def marker(edge, kind):
@@ -120,6 +149,20 @@ def marker(edge, kind):
     if kind=="associate" or len(caps)!=1 or caps[0].tag!=expected:
         raise ValueError(f"{edge.get('id')}: wrong terminal for {kind}")
     return caps[0]
+
+
+def require_visible(node, key, paint):
+    """Reject explicitly hidden native marks; do not try to interpret external stylesheets."""
+    for current in [node, *node.iterancestors()]:
+        style = {k.strip().lower():v.strip().lower() for k,v in
+                 (item.split(":",1) for item in current.get("style","").split(";") if ":" in item)}
+        def prop(name):
+            return style.get(name,current.get(name,"")).strip().lower()
+        if (prop("display")=="none" or prop("visibility") in {"hidden","collapse"}
+                or any(re.fullmatch(r"(?:0+(?:\.0*)?|\.0+)%?",prop(k))
+                       for k in ("opacity",paint+"-opacity"))
+                or current is node and prop(paint) in {"none","transparent"}):
+            raise ValueError(f"{key}: hidden native {paint}")
 
 
 def verify(root, expected=None):
@@ -133,6 +176,7 @@ def verify(root, expected=None):
         line = edge.find(SVG+"polyline")
         if line is None:
             raise ValueError(f"{key}: missing editable route")
+        require_visible(line,key,"stroke")
         path = points(line)
         matrix = transform(line)
         for field,pt in (("data-from",path[0]),("data-to",path[-1])):
@@ -140,8 +184,17 @@ def verify(root, expected=None):
             x,y = apply(mul(inverse(frame),matrix), pt)
             if not (-.0002<=x<=1.0002 and -.0002<=y<=1.0002 and min(abs(x),abs(y),abs(x-1),abs(y-1))<.0002):
                 raise ValueError(f"{key}: detached or reversed {field} endpoint")
+        for node,frame in frames.items():
+            if node in (edge.get("data-from"),edge.get("data-to")):
+                continue
+            # Project the actual route into this node's local unit square.
+            relative = mul(inverse(frame),matrix)
+            local = [apply(relative,p) for p in path]
+            if any(crosses(a,b,(0,0,1,1),.0002) for a,b in zip(local,local[1:])):
+                raise ValueError(f"{key}: route passes through unrelated node {node}; adjust via or node placement")
         cap = marker(edge,kind)
         if cap is not None:
+            require_visible(cap,key,"stroke" if kind=="inhibit" else "fill")
             coords = (points(cap) if kind!="inhibit" else
                       [(float(cap.get("x"+i)),float(cap.get("y"+i))) for i in ("1","2")])
             actual = [apply(mul(inverse(matrix),transform(cap)),p) for p in coords]

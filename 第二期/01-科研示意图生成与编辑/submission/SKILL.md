@@ -17,6 +17,8 @@ description: 从论文、数据表、草图或已有矢量图生成和局部编�
 
 ## 生成与编辑
 
+先用原始材料独立列出验收项，完成图稿后拿这份清单逐项复核。表格给出名称、类别、关系时优先绑定真实列，直接用短引句时按关系分开引用。共用起点或终点的两条边分别核对角色。工具会提示相互串用引文、明确正负作用冲突、名称与所选行不一致。遇到 `effect_check.status=review` 回原页核对作用和适用条件。复杂否定或跨语言指代不能只凭词形定性。
+
 对容易画反的边，先从原文独立记下“谁提供什么、流向谁”，再对照绘图方案。若图中文字和已定位的原文使用同一术语，可为边填写 `"evidence_terms":{"ref":"对应引句","from":["源节点术语"],"label":["关系术语"]}`；工具核对术语同时出现在原文和对应的可见图元。若原表直接给出两端及角色，使用 evidence_row（见调用参考）。跨语言、代词指代、否定句和仅由图形表达的关系仍要回原页核对上下文。
 
 关系图可用 `"layout":"topology"`，提供 width_mm、title、sources、nodes、edges。引擎按关系安排位置，把反馈边沿画布外侧绕回原目标。同一对实体同时出现激活和抑制时，分别填写有来源支持的 condition；这些条件会显示在图上。推断关系加 `"certainty":"inferred"`，label 写出“可能”等限定词，图中显示虚线。空间隔室或具有固定位置的装置使用显式坐标。
@@ -25,7 +27,7 @@ description: 从论文、数据表、草图或已有矢量图生成和局部编�
 
 简单关系图用 scripts/figure.py build，编写本案的 recipe.json。显式指定坐标便于匹配原图参照系，脚本负责边界端点、线型、图层和图例。示例格式及命令见 [调用参考](references/interface.md)。多面板、比例结构或不规则装置可按原图编写专用 SVG/原生绘图代码，保留文本、独立路径、稳定 ID 和分组。用路径或形状表达实际结构，避免用同形方框代替需要辨识的几何部件。
 
-原 SVG 优先用 scripts/figure.py edit 按真实 ID 或唯一 XPath 定点修改。每个操作带旧值与证据。图形重排、增加路径等超出该接口时，直接在原文档树副本上就地修改，记录受影响的 ID；复核所有未要求改变的对象和关联引用。嵌套 SVG、CSS 外链、特殊字体或渐变需在目标后端复查。自定义作者脚本和重绘所需的 recipe 随产物保存。
+原 SVG 优先用 scripts/figure.py edit 按真实 ID 或唯一 XPath 定点修改。先从工单独立抄录必须修改和必须保留的对象到 edit_contract（见调用参考），再编写 changes，逐项带旧值与证据。先核原图与成品差异，再核修改版预览。图形重排、增加路径等超出该接口时，直接在原文档树副本上就地修改，记录受影响的 ID；复核所有未要求改变的对象和关联引用。嵌套 SVG、CSS 外链、特殊字体或渐变需在目标后端复查。自定义作者脚本和重绘所需的 recipe 随产物保存。
 
 每完成一版便保存 SVG 和来源账本。provenance.json 里的文件哈希定位版本，行号、表格键、图页或面板定位内容。单有哈希或原句并不能证明图画对。补一段本案的科学核对，逐条回答“这个实体是谁”“关系从哪里到哪里”“为什么使用这个符号”“依据限定在哪个条件”。缺少材料、证据不足、工具故障分别记录，写明对哪个元素有影响。人工确认仅填写实际发生的情况。
 
@@ -33,11 +35,11 @@ description: 从论文、数据表、草图或已有矢量图生成和局部编�
 
 ## 检查交付物
 
-使用内置生成或编辑器时，优先运行 `python scripts/deliver.py build /input/case.json /app/work/recipe.json /app/work/delivery.json /app/output`（原图编辑改用 edit）。由它串起来源核对、SVG、印刷导出和 result.json。delivery.json 的写法见 [调用参考](references/interface.md)。脚本会先写入本案的阶段性结果，全部文件可读取且通过导出时才发布完整结果。第一次可用已有空输出目录，返工先在新的工作目录验收。对自绘面板仍可单独使用 export 和 check_result。
+使用内置生成或编辑器时，优先运行 `python scripts/deliver.py build /input/case.json /app/work/recipe.json /app/work/delivery.json /app/output`（原图编辑改用 edit）。由它串起来源核对、SVG、印刷导出和 result.json。delivery.json 的写法见 [调用参考](references/interface.md)。先写入阶段结果，通过导出后再交付。同一工单首次运行失败时，保持 partial 字段不变，在工作区修正输入后重跑。旧产物在新版本验收成功后归档。已成功交付或原目录有人工改动时另用新目录。
 
 1. 按工单尺寸设置 SVG 物理宽高和 viewBox。运行 scripts/export.py，从同一 SVG 生成物理尺寸 PDF，再按目标 DPI 渲染 PNG。正式字体要求用 --require-font 和 --require-embedded-fonts 核对。若需 EPS、TIFF、CMYK 或指定 ICC，使用现场相应转换器并检查成品的模式、配置、印刷尺寸；将检查结果存档。
 2. 打开最终预览，按印刷尺寸核对全文字、图例、正负号、希腊字母、上下标及端点。检查越界、遮挡、跨框误连、缩小后不可读、字体替换。有关联方向时，逐条从起点沿线走到终点，与原图同面板对照。检查数据值与颜色映射。修复后重新生成导出件和校验记录。
 3. 将 /app/output/result.json 填成当前 case 指定的结构，保留原始全部字段和 case_id。列出实际产物的相对路径、主要科学结论、输入来源和版本、修改记录、已做的检查、未解决项及真实状态。可把详细账本链接到文件。某个字段的值无法获得时遵循合同允许的空值/状态并说明原因。先落盘可用部分，迭代时更新。
 4. 用 scripts/check_result.py 核对 case_id、合同字段及逐个点名的真实文件。自定义合同结构按工单逐项验收。对照和正式增益分由平台运行，记录本次实际执行与返工情况即可。
 
-export-check.json 的 layout 列出实测 PDF 文字范围（单位 pt）及出问题的图元。遇到 needs_layout_fix，打开保留下来的 PDF/PNG，按目标 ID 修正原稿并导出新版本。优先改局部换行、节点宽度或路径中间点，保持其他对象位置稳定。layout 为 review 时应记录文字测量缺失并检查预览。
+工单给出印刷宽度和最小字号时，分别写入 width_mm 和 min_font_pt。原图编辑也要填写。多语言 SVG 在 delivery.json 指定印刷语言，如 `"language":"en"`，核对 PDF 中的目标文字。渐变图用 CairoSVG 或 Inkscape 并检查色带。自动布局会先缩短空白，简单长链可折行，窄幅分支图可按层纵排，图高会改变。固定图高或有明确空间结构时使用显式坐标。检查 export-check.json 的 content_checked、layout.minimum_pdf_font_pt、issues 和 layout_retry。仍有 needs_layout_fix 时，打开保留的 PDF/PNG，按目标 ID 修正原稿再导出。layout 为 review 时记录文字测量缺失并核对实际预览。

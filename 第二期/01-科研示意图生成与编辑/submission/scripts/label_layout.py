@@ -49,7 +49,10 @@ def fit_label(item, lines, family, min_size):
     size = item.get("size", 17)
     if not math.isfinite(size) or size <= 0:
         raise ValueError(f"{item['id']}: invalid text size")
-    floor = min(size, min_size)
+    if not math.isfinite(min_size) or min_size <= 0:
+        raise ValueError("min_font_pt must be finite and positive")
+    floor = min_size
+    size = max(size, floor)
     font = metric_font(family)
     while True:
         rows = [(i, j, part) for i, line in enumerate(lines, 1)

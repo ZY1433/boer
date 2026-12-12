@@ -215,11 +215,13 @@ def main():
     for edge in plan["edges"]:
         edge.pop("evidence_terms")
     write(out/"swapped-unbound.json",plan)
-    run_local("build",CURRENT,out/"swapped-unbound.json",out/"swapped")
-    wrong = ET.parse(str(out/"swapped/figure.svg"))
-    swapped = {(g.get("data-from"), g.get("data-to"), "".join(g.xpath("./*[local-name()='text']/text()")))
-               for g in wrong.xpath("//*[@data-from]")}
+    rejected = run_local("build",CURRENT,out/"swapped-unbound.json",out/"swapped",ok=False)
+    assert "possible swapped roles" in rejected.stderr
+    swapped = {(e["from"],e["to"],e["label"]) for e in plan["edges"]}
     assert len(expected - swapped) == 2
+    plan["edges"][0]["label"],plan["edges"][1]["label"] = plan["edges"][1]["label"],plan["edges"][0]["label"]
+    write(out/"correct-unbound.json",plan)
+    run_local("build",CURRENT,out/"correct-unbound.json",out/"correct-unbound")
     report = {"paper_sha256":PAPER_SHA,"peer_blob":PEER_BLOB,"old_submission_tree":OLD_TREE,
               "edit":edit_external(out,args.edit_pythonpath),
               "source_figure": "PDF page 3, Figure 1","source_roles":"PDF page 5, section 3.2.3",
@@ -233,7 +235,8 @@ def main():
                      "wrong_pdf_page_rejected":True,"wrapped_contract_validated":True,
                      "final_artifact_references_checked":len(delivered["figure"]),
                      "layout_issues":check["layout"]["issues"],"dpi":check["dpi"],
-                     "role_swap_rejected_with_source_terms":True,"role_swap_rejected_without_terms":False,
+                     "role_swap_rejected_with_source_terms":True,"role_swap_rejected_without_terms":True,
+                     "correct_unbound_roles_accepted":True,
                      "swapped_roles_detected_by_independent_paper_key":len(expected-swapped)}}
     write(out/"comparison.json",report)
     print(json.dumps(report,ensure_ascii=False))

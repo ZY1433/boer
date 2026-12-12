@@ -22,6 +22,28 @@
 
 无环关系图可加 `"caption":{"text":"仅说明此条件下的输入关系。","refs":["method"]}`，输出可编辑的可见标题与图注。对于原始 TSV/CSV 直接列出关系的工单，在边的 refs 中引用选中行，另加 `"evidence_row":{"ref":"r1","columns":{"from":"source_id","to":"target_id","label":"role"}}`。用原表的实体键作为节点 ID，可显示其它名称。脚本逐字段比较方向和角色。正文或图中读出的关系须回原页检查；在账本中写下为何判定，不要自造表格充当独立证据。
 
+对含 `from` 和 `to` 的选中行，工具按节点 ID 或可见名称核对方向。若 `kind` 采用下方关系类型，还核对作用。其它列名用 evidence_row 显式映射。核对原文中的主语、宾语、动作及条件，尤其注意被动语态和同名节点。
+
+## 独立核对原图修改
+
+保留原件，只读工单。先根据请求填写验收约束，再写操作列表。下例可在示例 revision.json 中加入顶层字段 edit_contract。它与 changes 分别表示应有的结果和执行步骤。若工单 case.json 已提供 edit_contract，deliver.py 优先使用工单值。单独运行 figure.py edit 时可附加 `--case /input/case.json`。
+
+```json
+{
+  "edit_contract": {
+    "required": [{"id":"sample","field":"opacity","before":null,"after":"0.75"}],
+    "preserve": [{"id":"lamp"},{"id":"detector"}],
+    "only_listed": true
+  }
+}
+```
+
+required 每项按原图唯一 id 或 xpath 定位（SVG 命名空间前缀 s），field 为属性名或 #text，after 为目标字符串。preserve 可指定整个子树或单个 field。only_listed 同时拦截额外改动，允许移动节点后的必要连线更新。若只要求改标题，工具能对照部分中英文带引号的标题指令；多标题、跨行文字和其他复杂请求要显式列出约束。provenance.json 的 record.edit_verification 记录覆盖范围。仅核对操作旧值时，仍需人工逐项对照原请求。
+
+要求对象整体不变时使用 `{"id":"indicator"}`。工具还会查祖先变换、共享图元及其引用和样式表改动。只保护一个字段可写 `{"id":"indicator","field":"fill"}`。复杂样式的最终外观、遮挡和外部依赖仍需对照预览确认。
+
+编辑多语言图时在 delivery.json 或 recipe.json 填写 `"language":"en"` 等语言标记，交付配置优先。渲染副本仅保留匹配的 switch 分支，原 SVG 各语言仍可编辑。选错语言导致新文字不可见时检查目标 ID 和语言标记。单独导出可运行 `python scripts/export.py edit/figure.svg print --edit-ledger edit/provenance.json --language en --min-font-pt 7 --dpi 300`，检查版本及修改的可见文字。deliver.py edit 会自动传递修改记录。
+
 ## 按本案合同交付
 
 编辑外部 SVG 时先查看原图声明的字体和原始 PDF 的实际字形。若要保持原字体，在 delivery.json 设置 require_font 和 require_embedded_fonts，核对 export-check.json 的 fonts 和 font_declarations_unconfirmed。字体名在 SVG 的内联 style 中也会被读取。PyMuPDF 可能替换外部字体；有硬性要求时选择环境中能嵌入目标字形的后端，例如 CairoSVG 或 Inkscape。
@@ -43,9 +65,9 @@
 
 case_id 自动使用 case.json 原值。文件占位符可嵌入对象和数组，支持 svg、pdf、png、recipe、provenance、export 六种角色。工单的自定义文件名写入 files；省略时使用默认名。partial 应按当前工单填写真实阶段状态和已知字段；没有依据的结果不要写成通过。可用 require_font、require_embedded_fonts 传递硬性字体限制。若需要真人复核或工单要求其它格式，在完成额外步骤前使用合同允许的阶段状态。工具不会代填科学结论。
 
-Python 3.10+。优先使用评测环境已有的 Python 和工具。核心依赖 lxml，导出另需 Pillow；安装 PyMuPDF 即可完成 PDF/PNG 渲染与检查。机器已有 Inkscape 或 CairoSVG 时优先使用它们处理复杂 SVG。缺少 PyMuPDF 时提供 Poppler 的 pdfinfo、pdftoppm、pdffonts 也能检查并渲染 PDF，仍需一个 SVG→PDF 后端。JSON Schema 校验另需 jsonschema。图中文字涉及中文、希腊字母时以实际 glyph 覆盖和 PDF 预览选字体，可用 fc-list、fc-match 发现字体。需要安装指定字体时按该字体许可将文件安装到用户字体目录，再刷新 fc-cache。
+Python 3.10+。优先使用评测环境已有的 Python 和工具。核心依赖 lxml、Pillow。安装 PyMuPDF 即可完成 PDF/PNG 渲染与检查。机器已有 Inkscape 或 CairoSVG 时优先使用它们处理复杂 SVG。缺少 PyMuPDF 时提供 Poppler 的 pdfinfo、pdftoppm、pdffonts 也能检查并渲染 PDF，仍需一个 SVG→PDF 后端。JSON Schema 校验另需 jsonschema。图中文字涉及中文、希腊字母时以实际 glyph 覆盖和 PDF 预览选字体，可用 fc-list、fc-match 发现字体。需要安装指定字体时按该字体许可将文件安装到用户字体目录，再刷新 fc-cache。
 
-本地可用 uv venv 创建环境，执行 `uv pip install lxml pillow pymupdf jsonschema`。本地验证版本为 Python 3.14.4、lxml 6.1.1、Pillow 12.2.0、PyMuPDF 1.27.2.3。脚本导出次序为 Inkscape、CairoSVG、PyMuPDF；用 --backend 选择已安装的后端。每次命令写入新版本目录，已存在同名目录时报错，换目录后重试。Harbor 里无需联网下载示例或访问 GitHub。
+本地可用 uv venv 创建环境，执行 `uv pip install lxml pillow pymupdf jsonschema`。本地验证版本为 Python 3.14.4、lxml 6.1.1、Pillow 12.2.0、PyMuPDF 1.27.2.3。脚本导出次序为 Inkscape、CairoSVG、PyMuPDF；用 --backend 选择已安装的后端。原图含渐变填色时，PyMuPDF 独立转换可能丢色，工具会保留阶段结果。使用 Inkscape 或安装 Cairo 运行库和 CairoSVG 后重试。每次单独导出写入新目录。Harbor 里无需联网下载示例或访问 GitHub。
 
 ## 可运行的最小示例
 
@@ -93,4 +115,8 @@ python /skills/weekly-skill/scripts/check_result.py /input/case.json /app/output
 - **引文粒度。** 文本可用 `{"file":"notes.txt","lines":[3,3],"quote":"The lamp operates at 520 nm."}`，PDF 可用 `{"file":"paper.pdf","page":3,"quote":"…"}`。PDF 页码从 1 起，引句在所标页经空白归一化后须唯一。表格支持自带单位的单元格、列头里的单位（如 wavelength_nm、value (nm)）及所选行的 value/unit 列。给不同条件分配不同证据键。
 - **读数核对。** 拒绝无法在图元引用中找到的数值或常用单位组合。程序支持科学计数法、千分位和常见长度、时间、质量、体积、摩尔浓度的等值换算。换算记录同时保留原读数。原文仅有图像区域时，报告标为 review。复杂推导、自定义单位、一个引句里的多个量与变量的对应关系，需要作者核对并给出依据。
 - **其他编辑器的 SVG。** 准备映射文件，例如 `{"case_id":"example","original":"rev.svg","sources":{"s":{"file":"notes.txt","lines":[3,3]}},"elements":{"lamp":["s"]}}`。执行 `python scripts/audit_svg.py map.json materials reports/quantity-audit.json`。elements 使用 SVG 中真实的文字或父级 ID；已有 data-sources 的元素可沿层级继承。脚本检查原生文字（含 tspan），输出 checked、review 或 issues。遇到后两者时会返回非零。位图或转曲文字须在原始图层或原文中核对。
-- **字框与连线。** build 为长节点标签选择换行及字号，min_font_pt 设置自动缩字号的下限（默认 6.5 pt，以初始字号为上限）。图元 ID 和排版后各行记在账本或 SVG。若空间不足，命令会指出应扩宽的节点。export 使用 PyMuPDF 字形范围或 Poppler 的 pdftotext -bbox-layout，核对文字与页面边界及文字间重叠。对本生成器的简单节点框和折线路径，还检查文字超框与连线穿字。带变换的复杂对象需要查看最终渲染图。非零退出时仍保留已渲染的预览和问题坐标。缺少 PyMuPDF 的环境也需安装 pdftotext。
+- 印刷要求可写在 case.json、recipe.json 或 delivery.json 顶层，如 `{"width_mm":85,"min_font_pt":7}`。deliver.py 要求各处指定的宽度一致，字号取最高下限。内置生成默认 6.5 磅。按指定宽度编辑时等比设置根元素的物理尺寸，必要时补 viewBox，保留原图坐标。未指定时保留原图尺寸，px 按每英寸 96 个像素换算。单独审查外来 SVG 可给 export.py 增加 `--min-font-pt 7`，需要 PyMuPDF 实测。Poppler 的 pdftotext 只报告文字范围，内置图在这种环境下按 SVG 变换和实际 PDF 页宽换算字号。
+- 简单有向链会压缩间距或折行。相邻层之间连接的无环分支图在横向无法容纳时尝试纵排。遇到固定路径、跨层或高度限制时按需分面板或显式排版。直接连线遇到无关节点会尝试绕行，显式 via 由作者控制。按导出报告检查线段与实际节点位置，路径冲突时调整 via 或节点后重新导出。
+- 对内置图导出务必同时传入 --recipe 和 --sources。检查会读取数据源，核对实体、条件、图例、色块、柱形、可见类别、坐标轴和数值，再对照 PDF 文字字符及页面范围。类别仅靠颜色区分时，每种已用类别都应提供不同的实色。共享颜色、纹理或复杂图例用专用绘图代码核验。PDF 字符计数只能提示缺字或替换，还需检查位置、阅读顺序和科学含义。
+- 单幅自动拓扑图仅出现连线穿字或文字重叠，且没有固定路径、端口间隔或画布约束时，deliver.py 会增大 port_spacing 重绘一次。仅在复验成功后使用新方案。export-check.json 的 layout_retry 保留首轮问题。其余失败先看问题坐标，再修正图源。复杂嵌套变换应查看成品。
+- 同目录重试适用于同一 case_id、相同的阶段结果（含 partial 等未完成状态）且先前文件未被改动的情况。只修改工作区的方案或导出参数，保留原输出中的 .retry.json 与产物。成功后 previous-* 子目录保存旧文件，失败时原结果保留。更换交付文件名、已有完成版本或已人工修改文件时另选新目录。

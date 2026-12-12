@@ -1,10 +1,12 @@
 """Inspect PDF text extents and the corresponding editable SVG geometry."""
-from collections import defaultdict
+from collections import Counter, defaultdict
 import math
 import subprocess
+import unicodedata
 
 from lxml import etree as ET
-from connections import apply, transform
+from connections import apply, crosses, transform
+from svg_print import compact
 
 SVG = "{http://www.w3.org/2000/svg}"
 
@@ -19,7 +21,7 @@ def pdf_text(pdf):
         for line in root.xpath("//*[local-name()='line']"):
             words = line.xpath("./*[local-name()='word']")
             rows.append((" ".join(w.text or "" for w in words),
-                         tuple(float(line.get(k)) for k in ("xMin", "yMin", "xMax", "yMax"))))
+                         tuple(float(line.get(k)) for k in ("xMin", "yMin", "xMax", "yMax")), None))
         return "pdftotext", rows
     with fitz.open(pdf) as doc:
         rows = []
@@ -27,7 +29,7 @@ def pdf_text(pdf):
             if run["type"] == 3 or run.get("opacity", 1) == 0:
                 continue
             if abs(run["dir"][1]) > .01 or run["dir"][0] < 0:
-                rows.append(("".join(chr(c[0]) for c in run["chars"]), run["bbox"]))
+                rows.append(("".join(chr(c[0]) for c in run["chars"]), run["bbox"], run["size"]))
                 continue
             # A PDF span can hold several independently positioned text runs.
             previous = None
@@ -35,12 +37,12 @@ def pdf_text(pdf):
             for glyph, _, origin, bounds in run["chars"]:
                 if previous and (abs(origin[1]-previous[1]) > run["size"]*.35
                                  or abs(origin[0]-previous[2]) > run["size"]*.8):
-                    rows.append(join_chars(chars))
+                    rows.append((*join_chars(chars),run["size"]))
                     chars = []
                 chars.append((chr(glyph), bounds))
                 previous = (origin[0], origin[1], bounds[2])
             if chars:
-                rows.append(join_chars(chars))
+                rows.append((*join_chars(chars),run["size"]))
         return "PyMuPDF", rows
 
 
@@ -89,24 +91,7 @@ def overlap(a, b):
     return w > 1 and h > 1 and w*h > .15*area
 
 
-def crosses(a, b, box):
-    # Clip the segment to the interior of the label, allowing a 1 pt margin.
-    lo, hi = 0., 1.
-    for i in (0, 1):
-        lower, upper = box[i]+1, box[i+2]-1
-        delta = b[i]-a[i]
-        if lower >= upper:
-            return False
-        if abs(delta) < 1e-9:
-            if not lower < a[i] < upper:
-                return False
-            continue
-        t1, t2 = sorted(((lower-a[i])/delta, (upper-a[i])/delta))
-        lo, hi = max(lo, t1), min(hi, t2)
-    return lo < hi
-
-
-def audit_layout(svg, pdf, page):
+def audit_layout(svg, pdf, page, minimum=None, native=False, targets=()):
     reader, runs = pdf_text(pdf)
     project = svg_projection(svg, page)
     labels = defaultdict(list)
@@ -142,7 +127,20 @@ def audit_layout(svg, pdf, page):
     def issue(kind, target, box, **details):
         issues.append({"kind": kind, "target": target, "bbox_pt": [round(a,2) for a in box], **details})
 
-    for text, box in runs:
+    if targets:
+        rendered = compact("".join(text for text,_,_ in runs))
+        for target, value in targets:
+            if compact(value) not in rendered:
+                issue("missing_edited_text", target, frame, expected=value)
+    if native:
+        def glyphs(strings):
+            return Counter(c for s in strings for c in unicodedata.normalize("NFKC",s) if not c.isspace())
+        expected = glyphs(s for s, nodes in labels.items() for _ in nodes)
+        actual = glyphs(text for text, _, _ in runs)
+        if expected != actual:
+            issue("pdf_glyph_mismatch", "page", frame, missing=dict(expected-actual), extra=dict(actual-expected))
+    sizes = []
+    for text, box, size in runs:
         text = " ".join(text.split())
         if not text:
             continue
@@ -156,6 +154,10 @@ def audit_layout(svg, pdf, page):
             except (TypeError, ValueError):
                 pass
         target = (owner(el) if el is not None else None) or text
+        if size is not None:
+            sizes.append(size)
+            if minimum is not None and size+.01 < minimum:
+                issue("font_below_minimum", target, box, observed_pt=round(size,3), required_pt=minimum)
         if outside(box, frame):
             issue("page_overflow", target, box)
         if el is not None and el.getparent() in frames and outside(box, frames[el.getparent()]):
@@ -172,6 +174,16 @@ def audit_layout(svg, pdf, page):
             if overlap(box, other):
                 issue("text_overlap", target, box, other=name, other_bbox_pt=[round(a,2) for a in other])
         active.append((box, target))
+    if minimum is not None and not sizes and project and native:
+        # Poppler's bbox output omits font sizes. Native SVG uses numeric font sizes.
+        for el in svg.iter(SVG+"text"):
+            matrix = transform(el)
+            size = float(el.get("font-size"))
+            measured = math.dist(project(*apply(matrix,(0,0))),project(*apply(matrix,(0,size))))
+            if measured+.01 < minimum:
+                issue("font_below_minimum", owner(el), frame, projected_pt=round(measured,3), required_pt=minimum)
     return {"status": "issues" if issues else "checked" if placed else "review",
-            "reader": reader, "pdf_text_runs": len(placed), "node_frames": len(frames),
+            "minimum_pdf_font_pt": round(min(sizes),3) if sizes else None, "required_minimum_pt": minimum,
+            "reader": reader, "edited_labels_checked":len(targets),
+            "pdf_text_runs": len(placed), "node_frames": len(frames),
             "polyline_routes": len(routes), "issues": issues}

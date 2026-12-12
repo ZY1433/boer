@@ -3,6 +3,7 @@ import csv
 import math
 
 from lxml import etree as ET
+from connections import require_visible
 from label_layout import metric_font, wrap
 from sources import digest, input_path
 
@@ -134,7 +135,7 @@ def bar_panel(group, prefix, chart, root, width, sources):
 
 def compose(plan, sources, checks, source_root, build):
     panels = panel_specs(plan)
-    width = (plan.get("canvas") or [600])[0]
+    width = panel_width(plan)
     mm = plan["width_mm"]
     if not all(math.isfinite(v) and v>0 for v in (width,mm)) or width<=100:
         raise ValueError("invalid multi-panel canvas width")
@@ -194,6 +195,14 @@ def verify_panels(svg, plan, source_root, sources=None):
             scale = 150/(high-low or 1)
             zero = 220+low*scale
             bars = group.xpath(".//*[@data-category]")
+            body = group.find(SVG+"g")
+            chart = sub["chart"]
+            if body is None or [t.text for t in body.findall(SVG+"text")] != [
+                    chart.get("ylabel",y), chart.get("xlabel",x)]:
+                raise ValueError(f"panel {label}: visible axis label or unit differs from recipe")
+            width = panel_width(plan)
+            span = (width-56)/len(rows)
+            font = metric_font(plan.get("font", "sans-serif"))
             if len(bars)!=len(rows):
                 raise ValueError("missing or extra bars in rendered panel")
             for i,(bar,(category,value,row,line)) in enumerate(zip(bars,rows),1):
@@ -203,9 +212,32 @@ def verify_panels(svg, plan, source_root, sources=None):
                 if (bar.get("data-category"),bar.get("data-value"))!=(category,row[y]):
                     raise ValueError("chart categories or values differ from source")
                 rect = bar.find(SVG+"rect")
-                if rect is None or row[y] not in [n.text for n in bar.iter(SVG+"text")]:
-                    raise ValueError("chart is missing the editable bar or visible source value")
+                center = 28+span*(i-.5)
+                texts = bar.findall(SVG+"text")
+                if [n.text for n in texts] != [row[y], *wrap(category,span-8,15,font)]:
+                    raise ValueError(f"{ref}: visible category or value differs from {category!r}, {row[y]!r}")
+                ys = [zero-value*scale + (-6 if value>=0 else 16), *[260+j*20 for j in range(len(texts)-1)]]
+                if rect is None or bar.get("transform") or any(n.get("transform") for n in [rect,*texts]):
+                    raise ValueError(f"{ref}: missing or transformed bar or labels")
+                require_visible(rect,ref,"fill")
+                if any(not math.isfinite(float(n.get(k))) for n in [rect,*texts]
+                       for k in (("x","y","width","height") if n is rect else ("x","y"))):
+                    raise ValueError(f"{ref}: non-finite bar geometry")
+                if (abs(float(rect.get("x"))-(center-span*.28))>.001
+                        or abs(float(rect.get("width"))-span*.56)>.001
+                        or any(abs(float(n.get("x"))-center)>.001 or abs(float(n.get("y"))-pos)>.001
+                               for n,pos in zip(texts,ys))):
+                    raise ValueError(f"{ref}: visible bar or label position differs from source row")
                 if (bar.get("data-sources")!=ref or abs(float(rect.get("height"))-abs(value)*scale)>.001
                         or abs(float(rect.get("y"))-min(zero,zero-value*scale))>.001):
                     raise ValueError("bar geometry or row binding differs from source")
     return len(actual)
+
+
+def panel_width(plan):
+    if plan.get("canvas"):
+        return plan["canvas"][0]
+    minimum = plan.get("min_font_pt", 6.5)
+    if not math.isfinite(minimum) or minimum <= 0:
+        raise ValueError("positive min_font_pt required")
+    return min(600, math.floor(plan["width_mm"] * 72 * 15 / (25.4 * minimum) * .995))

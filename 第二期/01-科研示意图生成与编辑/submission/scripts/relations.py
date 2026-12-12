@@ -46,6 +46,20 @@ def has_term(value, term):
     return re.search(left + re.escape(term) + right, normalized(value)) is not None
 
 
+def check_row(item, sources):
+    binding = item["evidence_row"]
+    ref = binding["ref"]
+    if ref not in item["refs"] or "row" not in sources[ref]:
+        raise ValueError(f"{item['id']}: cite the selected relation row")
+    columns = binding["columns"]
+    if not {"from", "to"} <= columns.keys() <= {"from", "to", "kind", "label", "condition"}:
+        raise ValueError(f"{item['id']}: bind both endpoints and optionally kind, label or condition")
+    for field, column in columns.items():
+        if item[field] != sources[ref]["row"][column]:
+            raise ValueError(f"{item['id']}: {field} differs from {ref}.{column}")
+    return "matched source row"
+
+
 def check_terms(edge, sources, records):
     anchors = edge["evidence_terms"]
     ref = anchors["ref"]

@@ -5,6 +5,7 @@ import math
 import mimetypes
 import re
 import sys
+from copy import deepcopy
 from pathlib import Path
 
 from lxml import etree as ET
@@ -12,8 +13,12 @@ from quantities import audit_label
 from label_layout import fit_label
 from topology import arrange
 from panels import compose
-from relations import check_terms, conditioned_edges
-from connections import cap_points, relative_frames, reconnect, verify
+from relations import check_row, check_terms, conditioned_edges
+from meaning import check_name, check_role_pairs, signed_evidence
+from edit_guard import verify_edit
+from svg_print import size_page
+from visible import distinct_colors
+from connections import cap_points, crosses, relative_frames, reconnect, verify
 from sources import digest, input_path, read_json, resolve_sources, resolve_value, source_ids, write_json
 
 SVG = "http://www.w3.org/2000/svg"
@@ -73,6 +78,37 @@ def center(box):
     return (x+w/2, y+h/2)
 
 
+def detour(item, boxes, width, height, start, end):
+    """Keep fixed boxes in place and find a clear two-bend route if the direct segment is blocked."""
+    frames = {k:(x,y,x+w,y+h) for k,(x,y,w,h) in boxes.items()}
+    a,b = item["from"],item["to"]
+    if not any(crosses(start,end,box,.01) for key,box in frames.items() if key not in (a,b)):
+        return None
+    possible = []
+    for axis,extent in ((1,height),(0,width)):
+        tracks = {v for box in frames.values() for v in (box[axis]-18,box[axis+2]+18)}
+        for coordinate in sorted(tracks):
+            if not 6<=coordinate<=extent-6:
+                continue
+            turns = []
+            for key in (a,b):
+                p = list(center(boxes[key]))
+                p[axis] = coordinate
+                turns.append(p)
+            if any(frames[key][axis]-12 < coordinate < frames[key][axis+2]+12 for key in (a,b)):
+                continue
+            if math.dist(*turns)<12:
+                continue
+            path = [port(boxes[a],turns[0]),*turns,port(boxes[b],turns[1])]
+            segments = list(zip(path,path[1:]))
+            if any(crosses(p,q,box,.01) for p,q in segments for box in frames.values()):
+                continue
+            possible.append((sum(math.dist(p,q) for p,q in segments),path))
+    if not possible:
+        raise ValueError(f"{item['id']}: no clear two-bend path; supply via points")
+    return min(possible,key=lambda option:option[0])[1]
+
+
 def checked_value(value, item, sources):
     if isinstance(value, dict) and value["source"] not in item["refs"]:
         raise ValueError("bound data must be listed in refs")
@@ -80,7 +116,7 @@ def checked_value(value, item, sources):
 
 
 def build(spec, sources, checks):
-    spec = arrange(dict(spec, edges=conditioned_edges(spec.get("edges", []), sources)))
+    spec = arrange(dict(spec, edges=conditioned_edges(spec.get("edges", []), sources)), sources)
     width, height = spec["canvas"]
     mm = spec["width_mm"]
     if not all(math.isfinite(n) and n > 0 for n in (width, height, mm)):
@@ -108,7 +144,7 @@ def build(spec, sources, checks):
     used = {}
     if spec.get("layout") == "topology":
         for i, row in enumerate(spec["heading_lines"]):
-            label(groups, 24, 28+i*26, row, 21).set("font-weight", "bold")
+            label(groups, min(n["box"][0] for n in spec["nodes"]), 28+i*26, row, 21).set("font-weight", "bold")
         if spec["caption_lines"]:
             caption = spec["caption"]
             g = element(legend, dict(caption, id="figure-caption"))
@@ -142,6 +178,7 @@ def build(spec, sources, checks):
             index[item["id"]]["resolved_category"] = cat
         tag(g, "rect", x=x, y=y, width=w, height=h, rx=5, fill=fill, stroke=LINE, stroke_width=1.5)
         lines = [checked_value(v, item, sources) for v in item["lines"]]
+        check_name(item, lines, sources)
         for line in lines:
             audit_label(item["id"], line, item["refs"], sources, checks)
         min_size = spec.get("min_font_pt", 6.5) * width * 25.4 / (mm*72)
@@ -158,6 +195,7 @@ def build(spec, sources, checks):
             reserved.add(text.get("id"))
     for item in spec.get("edges", []):
         a, b = boxes[item["from"]], boxes[item["to"]]
+        route = None
         via = item.get("via", [])
         label_pos = item.get("label_xy")
         if spec.get("layout") != "topology" and item.get("condition") and not via:
@@ -177,24 +215,26 @@ def build(spec, sources, checks):
             start, end = item["ports"]
         else:
             start, end = port(a, via[0] if via else center(b)), port(b, via[-1] if via else center(a))
+            if not via and "via" not in item:
+                route = detour(item,boxes,width,height,start,end)
+                if route:
+                    start,*via,end = route
+                    if label_pos is None:
+                        x,y = ((p+q)/2 for p,q in zip(*via))
+                        label_pos = [x,y-8] if via[0][1]==via[1][1] else [x+12+len(item.get("label",""))*4.5,y]
         points = [start, *via, end]
         g = element(edges, item)
+        if route:
+            index[item["id"]]["auto_detour"] = True
         if via:
             index[item["id"]]["via"] = via
         if "evidence_terms" in item:
             index[item["id"]]["term_check"] = check_terms(item, sources, index)
         if "evidence_row" in item:
-            binding = item["evidence_row"]
-            ref = binding["ref"]
-            if ref not in item["refs"] or "row" not in sources[ref]:
-                raise ValueError(f"{item['id']}: cite the selected relation row")
-            columns = binding["columns"]
-            if not {"from", "to"} <= columns.keys() <= {"from", "to", "kind", "label"}:
-                raise ValueError(f"{item['id']}: bind both endpoints and optionally kind or label")
-            for field, column in columns.items():
-                if item[field] != sources[ref]["row"][column]:
-                    raise ValueError(f"{item['id']}: {field} differs from {ref}.{column}")
-            index[item["id"]]["relation_check"] = "matched source row"
+            index[item["id"]]["relation_check"] = check_row(item,sources)
+        sign = signed_evidence(item, index, sources)
+        if sign:
+            index[item["id"]]["effect_check"] = sign
         g.set("data-from", item["from"])
         g.set("data-to", item["to"])
         g.set("data-kind", item["kind"])
@@ -210,7 +250,9 @@ def build(spec, sources, checks):
             if pos is None:
                 pos = [(start[0]+end[0])/2, (start[1]+end[1])/2-9]
             label(g, *pos, display, 15, "middle")
+    check_role_pairs(spec.get("edges", []), sources)
     if used:
+        distinct_colors(spec["palette"], used)
         x, y = spec["legend_xy"]
         for cat, refs in used.items():
             g = tag(legend, "g", data_sources=" ".join(sorted(refs)))
@@ -222,12 +264,14 @@ def build(spec, sources, checks):
     return ET.ElementTree(svg), index
 
 
-def edit(spec, sources, root, checks):
+def edit(spec, sources, root, checks, case):
     original = input_path(root, spec["original"])
     xml = ET.parse(str(original), ET.XMLParser(resolve_entities=False, no_network=True, remove_blank_text=False))
     if xml.getroot().tag != f"{{{SVG}}}svg":
         raise ValueError("expected an SVG source")
     original_frames = relative_frames(xml)
+    before_tree = deepcopy(xml)
+    text_order = {n:i for i,n in enumerate(xml.iter(f"{{{SVG}}}text",f"{{{SVG}}}tspan"))}
     changes = []
     for op in spec["changes"]:
         refs = source_ids(op, sources)
@@ -252,8 +296,27 @@ def edit(spec, sources, root, checks):
         else:
             node.set(field, value)
         changes.append(dict(target=target, field=field, before=before, after=value, refs=refs))
+        if field=="#text" and node in text_order:
+            changes[-1]["text_index"] = text_order[node]
+    page_changes = {}
+    if "width_mm" in spec:
+        page = xml.getroot()
+        size_page(page,spec["width_mm"])
+        for name in ("width","height","viewBox"):
+            old = before_tree.getroot().get(name)
+            if page.get(name)!=old:
+                page_changes[name] = {"before":old,"after":page.get(name)}
     reconnected = reconnect(xml, original_frames)
     verify(xml)
+    task = case.get("task", "")
+    if not isinstance(task,str):
+        task = ""
+    if (root/"task.md").is_file():
+        task += "\n"+input_path(root,"task.md").read_text(encoding="utf-8-sig")
+    if not task.strip():
+        task = "\n".join(sources[ref].get("excerpt","") for op in spec["changes"] for ref in op["refs"])
+    contract = case.get("edit_contract", spec.get("edit_contract", {}))
+    acceptance = verify_edit(before_tree,xml,contract,task,reconnected,page_changes)
     assets = []
     for node in xml.iter(f"{{{SVG}}}image"):
         key = "href" if "href" in node.attrib else "{http://www.w3.org/1999/xlink}href"
@@ -266,12 +329,14 @@ def edit(spec, sources, root, checks):
             node.set(key, f"data:{mime};base64," + base64.b64encode(asset.read_bytes()).decode("ascii"))
             assets.append({"href": href, "sha256": digest(asset), "action": "embedded original bytes"})
     return xml, {"original": spec["original"], "original_sha256": digest(original),
-                 "changes": changes, "reconnected_edges": reconnected, "packaged_images": assets}
+                 "changes": changes, "reconnected_edges": reconnected, "packaged_images": assets,
+                 "edit_verification": acceptance, "print_viewport":page_changes}
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("mode", choices=("build", "edit"))
+    parser.add_argument("--case",type=Path,help="independent work order for an edit")
     parser.add_argument("spec", type=Path)
     parser.add_argument("sources", type=Path)
     parser.add_argument("out", type=Path, help="new version directory")
@@ -282,7 +347,10 @@ def main():
     if args.mode == "edit":
         if "panels" in spec:
             raise ValueError("edit existing panel objects by ID or XPath")
-        xml, record = edit(spec, evidence, args.sources, checks)
+        case = read_json(args.case) if args.case else {}
+        if case and case["case_id"] != spec["case_id"]:
+            raise ValueError("edit case_id differs from work order")
+        xml, record = edit(spec, evidence, args.sources, checks, case)
     elif "panels" in spec:
         xml, record = compose(spec, evidence, checks, args.sources, build)
     else:

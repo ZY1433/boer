@@ -113,6 +113,12 @@ class Workflow(unittest.TestCase):
         self.save("bench.json", plan)
         self.build()
         self.assertEqual(self.recipe("v1/provenance.json")["record"]["beam"]["relation_check"], "matched source row")
+        table = self.root/"edges.tsv"
+        original = table.read_text()
+        table.write_text(original.replace("illuminates","reflects"))
+        self.run_command("export.py","v1/figure.svg","stale","--recipe","bench.json","--sources",".",success=False)
+        self.assertIn("label differs",self.recipe("stale/export-check.json")["connection_error"])
+        table.write_text(original)
         edge.update({"from":"sample","to":"lamp"})
         self.save("bench.json", plan)
         self.build("reversed", success=False)
@@ -133,6 +139,92 @@ class Workflow(unittest.TestCase):
             plan["edges"][0] = bad
             self.save("bench.json", plan)
             self.build("bad", success=False)
+
+    def test_signed_evidence_distinguishes_passive_reversal_and_negation(self):
+        plan = self.recipe("bench.json")
+        edge = plan["edges"][0]
+        edge.update(kind="inhibit", label="inhibits", refs=["claim"])
+        plan["sources"]["claim"] = {"file":"claim.txt", "lines":[1,1]}
+        self.save("bench.json",plan)
+        for i,(claim, valid) in enumerate([
+                ("The sample is inhibited by the lamp.", True), ("The lamp activates the sample.", False),
+                ("The sample inhibits the lamp.", False), ("The lamp does not inhibit the sample.", False)]):
+            (self.root/"claim.txt").write_text(claim, encoding="utf-8")
+            self.build(f"sign{i}", success=valid)
+        self.assertEqual(self.recipe("sign0/provenance.json")["record"]["beam"]["effect_check"]["status"], "matched")
+        edge.update(kind="activate")
+        self.save("bench.json",plan)
+        self.build("wrong_label",success=False)
+
+    def test_literal_name_requires_source_or_alias(self):
+        plan = self.recipe("bench.json")
+        plan["nodes"][2]["lines"] = ["Detecotr"]
+        self.save("bench.json",plan)
+        self.build("typo",success=False)
+        (self.root/"alias.txt").write_text("Detector alias: Sensor")
+        plan["sources"]["alias"] = {"file":"alias.txt","lines":[1,1]}
+        plan["nodes"][2]["refs"].append("alias")
+        plan["nodes"][2]["lines"] = ["Sensor"]
+        self.save("bench.json",plan)
+        self.build("alias")
+
+    def test_role_cross_check_uses_two_distinct_records(self):
+        plan = self.recipe("bench.json")
+        filename = "sensors.txt"
+        (self.root/filename).write_text("Input reports pressure.\nOutput reports voltage.")
+        plan["sources"].update(primary={"file":filename,"lines":[1,1]},second={"file":filename,"lines":[2,2]})
+        a,b = plan["edges"]
+        a.update(label="pressure",refs=["primary"])
+        b.update({"label":"voltage", "from":"detector", "to":"sample", "refs":["second"]})
+        self.save("bench.json",plan)
+        self.build("valid")
+        a["label"],b["label"] = b["label"],a["label"]
+        self.save("bench.json",plan)
+        self.build("swapped",success=False)
+        a["refs"].append("second")
+        b["refs"].append("primary")
+        self.save("bench.json",plan)
+        self.build("ambiguous")
+
+    def test_directed_flow_cannot_disagree_with_cited_row_or_text(self):
+        spec = self.recipe("bench.json")
+        edge = spec["edges"][0]
+        spec["sources"]["semantic"] = {"file":"claims.txt","lines":[1,1]}
+        edge["refs"] = ["semantic"]
+        edge.pop("label")
+        self.save("bench.json",spec)
+        for i,(claim,ok) in enumerate([
+            ("The lamp sends a pulse to the sample.",True),
+            ("The sample receives a pulse from the lamp.",True),
+            ("The sample sends data to the lamp.",False),
+            ("The lamp receives a signal from the sample.",False),
+            ("The sample is inhibited by the lamp.",False)]):
+            (self.root/"claims.txt").write_text(claim,encoding="utf-8")
+            self.build("claim"+str(i),success=ok)
+        spec["sources"]["semantic"] = {"file":"routes.csv","select":["k","a"]}
+        self.save("bench.json",spec)
+        for i,(row,ok) in enumerate([("Lamp,Sample,flow",True),("sample,lamp,flow",False),
+                                     ("lamp,sample,inhibit",False),("lamp,detector,flow",False)]):
+            (self.root/"routes.csv").write_text("k,from,to,kind\na,"+row+"\n",encoding="utf-8")
+            self.build("row"+str(i),success=ok)
+
+    def test_route_avoids_unrelated_box_and_rechecks_after_transform(self):
+        spec = self.recipe("bench.json")
+        spec["groups"] = []
+        for node,box in zip(spec["nodes"],([20,78,110,44],[175,84,100,80],[340,78,110,44])):
+            node["box"]=box
+            node.pop("group",None)
+        spec["edges"]=[{"id":"long","from":"lamp","to":"detector","refs":["path"],"kind":"flow"}]
+        self.save("bench.json",spec)
+        self.build()
+        self.assertTrue(self.recipe("v1/provenance.json")["record"]["long"]["auto_detour"])
+        self.run_command("export.py","v1/figure.svg","print","--dpi","80")
+        doc=ET.parse(str(self.root/"v1/figure.svg"))
+        middle=doc.xpath("//*[@id='sample']")[0]
+        middle.set("transform","translate(0 -42)")
+        doc.write(str(self.root/"moved.svg"))
+        self.run_command("export.py","moved.svg","obstructed",success=False)
+        self.assertIn("unrelated node sample",self.recipe("obstructed/export-check.json")["connection_error"])
 
     def test_edit_preserves_other_elements(self):
         self.build()
@@ -259,6 +351,47 @@ class Workflow(unittest.TestCase):
         self.assertIn("node_text_overflow", issues)
         self.assertIn("edge_through_text", issues)
         self.assertTrue((self.root/"broken/figure.png").is_file())
+
+    def test_long_chain_folds_without_reversing_flow_and_preserves_print_size(self):
+        names = ["Input","Gate","Lens","Filter","Mirror","Screen","Output","Camera","Signal"]
+        plan = dict(case_id="fold", title="Signal path", width_mm=85, min_font_pt=7.5,
+                    font="Helvetica", layout="topology", sources={"s":{"file":"notes.txt","lines":[1,1]}},
+                    nodes=[dict(id=n, lines=[n], refs=["s"]) for n in reversed(names)],
+                    edges=[{"id":f"step{i}", "from":a, "to":b, "kind":"flow", "label":"via", "refs":["s"]}
+                           for i,(a,b) in enumerate(zip(names,names[1:]))])
+        (self.root/"notes.txt").write_text(" via ".join(names))
+        self.save("bench.json",plan)
+        self.build()
+        self.run_command("export.py","v1/figure.svg","render","--recipe","bench.json","--sources",".")
+        report = self.recipe("render/export-check.json")
+        self.assertEqual(report["native_connections_checked"],len(names)-1)
+        self.assertGreaterEqual(report["layout"]["minimum_pdf_font_pt"],7.49)
+        svg = ET.parse(str(self.root/"v1/figure.svg"))
+        self.assertGreater(len(set(svg.xpath("//*[@id='layer-entities']/*/*[local-name()='rect']/@y"))),1)
+        self.assertEqual(svg.xpath("//@data-to"),names[1:])
+        self.run_command("export.py","v1/figure.svg","tiny","--min-font-pt","20",success=False)
+        self.assertIn("font_below_minimum",{i["kind"] for i in self.recipe("tiny/export-check.json")["layout"]["issues"]})
+
+    def test_fixed_width_branching_graph_keeps_ports_and_label_sizes(self):
+        names=["Source","Gate","Left","Right","Merge","Readout"]
+        links=[(0,1),(1,2),(1,3),(2,4),(3,4),(4,5)]
+        spec=dict(case_id="narrow",title="Signal branches",layout="topology",width_mm=85,min_font_pt=7,
+                  font="Helvetica",sources={"q":{"file":"path.txt","lines":[1,1]}},
+                  nodes=[{"id":n,"lines":[n],"refs":["q"]} for n in names],
+                  edges=[{"id":f"p{i}","from":names[a],"to":names[b],"kind":"flow","refs":["q"],
+                          "label":"path"} for i,(a,b) in enumerate(links)])
+        (self.root/"path.txt").write_text("Source to gate, left and right path, merge to readout.")
+        self.save("bench.json",spec)
+        self.build()
+        self.run_command("export.py","v1/figure.svg","print","--recipe","bench.json","--sources",".")
+        report=self.recipe("print/export-check.json")
+        self.assertAlmostEqual(report["page_pt"][0]*25.4/72,85,places=2)
+        self.assertGreaterEqual(report["layout"]["minimum_pdf_font_pt"],6.99)
+        self.assertEqual(report["native_connections_checked"],len(links))
+        doc=ET.parse(str(self.root/"v1/figure.svg"))
+        for line in doc.xpath("//*[local-name()='polyline']"):
+            path = [tuple(map(float,p.split(","))) for p in line.get("points").split()]
+            self.assertGreater(path[-1][1],path[0][1])
 
     def test_overlapping_labels_on_generic_svg(self):
         svg = '<svg xmlns="http://www.w3.org/2000/svg" width="100mm" height="50mm" viewBox="0 0 200 100">'

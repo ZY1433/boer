@@ -6,6 +6,7 @@ import sys
 from lxml import etree as ET
 from quantities import audit_label
 from connections import verify
+from visible import verify_content
 from panels import expected_edges, verify_panels
 from sources import digest, input_path, read_json, resolve_sources, source_ids, write_json
 
@@ -31,7 +32,9 @@ def inspect(spec, root):
         if "panels" in spec:
             verify_panels(xml, spec, root, sources)
         verify(xml, expected)
-    except (ValueError, TypeError) as exc:
+        if "nodes" in spec or "panels" in spec:
+            verify_content(xml, spec, sources)
+    except (ValueError, TypeError, KeyError) as exc:
         errors.append({"issue":str(exc), "kind":"connection"})
     for label in xml.iter(SVG+"text"):
         chain = [label, *label.iterancestors()]

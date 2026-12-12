@@ -1,0 +1,118 @@
+{
+  "2-92-bare": {
+    "before": {
+      "status": "partial",
+      "exit": 1,
+      "cause": "exceeds print width"
+    },
+    "final": {
+      "status": "complete",
+      "exit": 0,
+      "edges": 6,
+      "width_mm": 92.0,
+      "min_font_pt": 10.813
+    }
+  },
+  "2-92-labels": {
+    "before": {
+      "status": "partial",
+      "exit": 1,
+      "cause": "exceeds print width"
+    },
+    "final": {
+      "status": "complete",
+      "exit": 0,
+      "edges": 6,
+      "width_mm": 92.0,
+      "min_font_pt": 9.541
+    }
+  },
+  "2-150-bare": {
+    "before": {
+      "status": "complete",
+      "exit": 0,
+      "edges": 6,
+      "width_mm": 150.0,
+      "min_font_pt": 7.066
+    },
+    "final": {
+      "status": "complete",
+      "exit": 0,
+      "edges": 6,
+      "width_mm": 150.0,
+      "min_font_pt": 7.066
+    }
+  },
+  "2-150-labels": {
+    "before": {
+      "status": "partial",
+      "exit": 1,
+      "cause": "text_overlap"
+    },
+    "final": {
+      "status": "complete",
+      "exit": 0,
+      "edges": 6,
+      "width_mm": 150.0,
+      "min_font_pt": 7.055
+    }
+  },
+  "3-92-bare": {
+    "before": {
+      "status": "partial",
+      "exit": 1,
+      "cause": "exceeds print width"
+    },
+    "final": {
+      "status": "complete",
+      "exit": 0,
+      "edges": 8,
+      "width_mm": 92.0,
+      "min_font_pt": 8.592
+    }
+  },
+  "3-92-labels": {
+    "before": {
+      "status": "partial",
+      "exit": 1,
+      "cause": "exceeds print width"
+    },
+    "final": {
+      "status": "complete",
+      "exit": 0,
+      "edges": 8,
+      "width_mm": 92.0,
+      "min_font_pt": 7.581
+    }
+  },
+  "3-150-bare": {
+    "before": {
+      "status": "complete",
+      "exit": 0,
+      "edges": 8,
+      "width_mm": 150.0,
+      "min_font_pt": 7.066
+    },
+    "final": {
+      "status": "complete",
+      "exit": 0,
+      "edges": 8,
+      "width_mm": 150.0,
+      "min_font_pt": 7.066
+    }
+  },
+  "3-150-labels": {
+    "before": {
+      "status": "partial",
+      "exit": 1,
+      "cause": "text_overlap"
+    },
+    "final": {
+      "status": "complete",
+      "exit": 0,
+      "edges": 8,
+      "width_mm": 150.0,
+      "min_font_pt": 7.055
+    }
+  }
+}

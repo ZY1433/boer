@@ -1,0 +1,153 @@
+{
+  "network": {
+    "status": "complete",
+    "exit": 0,
+    "backend": "pymupdf",
+    "issues": [],
+    "width_mm": 85.0,
+    "minimum_pt": 13.768,
+    "physical_pass": true,
+    "new_text_found": true,
+    "png_dpi": 120,
+    "switch_count": 3,
+    "editable_text_count": 9,
+    "other_xml_unchanged": true,
+    "pass": true
+  },
+  "spectrum": {
+    "status": "partial",
+    "exit": 1,
+    "backend": null,
+    "issues": [],
+    "reason": "not rendered or layout rejected",
+    "switch_count": 57,
+    "editable_text_count": 85,
+    "other_xml_unchanged": true,
+    "pass": false
+  },
+  "rotate": {
+    "status": "complete",
+    "exit": 0,
+    "backend": "pymupdf",
+    "issues": [],
+    "width_mm": 120.0,
+    "minimum_pt": 17.008,
+    "physical_pass": true,
+    "new_text_found": true,
+    "png_dpi": 120,
+    "switch_count": 0,
+    "editable_text_count": 2,
+    "other_xml_unchanged": true,
+    "pass": true
+  },
+  "protected_clean": {
+    "status": "complete",
+    "exit": 0,
+    "backend": "pymupdf",
+    "issues": [],
+    "width_mm": 100.0,
+    "minimum_pt": 14.173,
+    "physical_pass": true,
+    "new_text_found": true,
+    "png_dpi": 120,
+    "pass": true
+  },
+  "moved_parent": {
+    "status": "partial",
+    "exit": 1,
+    "reason": "figure: protected SVG object inherits change from mount: ['transform']",
+    "pass": true
+  },
+  "changed_reference": {
+    "status": "partial",
+    "exit": 1,
+    "reason": "figure: protected SVG object or dependency changed: symbol",
+    "pass": true
+  },
+  "csv_flow": {
+    "status": "complete",
+    "exit": 0,
+    "backend": "pymupdf",
+    "issues": [],
+    "width_mm": 120.0,
+    "minimum_pt": 10.669,
+    "physical_pass": true,
+    "png_dpi": 120,
+    "correct_terminals": true,
+    "pass": true
+  },
+  "csv_reverse": {
+    "status": "partial",
+    "exit": 1,
+    "reason": "figure: r1: direction or effect flow contradicts [(True, 'flow', 'r')]",
+    "pass": true
+  },
+  "csv_wrong_sign": {
+    "status": "partial",
+    "exit": 1,
+    "reason": "figure: r1: direction or effect flow contradicts [(False, 'inhibit', 'r')]",
+    "pass": true
+  },
+  "csv_inhibition": {
+    "status": "complete",
+    "exit": 0,
+    "backend": "pymupdf",
+    "issues": [],
+    "width_mm": 120.0,
+    "minimum_pt": 10.669,
+    "physical_pass": true,
+    "png_dpi": 120,
+    "correct_terminals": true,
+    "pass": true
+  },
+  "obstacle": {
+    "status": "complete",
+    "exit": 0,
+    "backend": "pymupdf",
+    "issues": [],
+    "width_mm": 100.0,
+    "minimum_pt": 10.253,
+    "physical_pass": true,
+    "png_dpi": 120,
+    "route_points": 4,
+    "clock_crossed": false,
+    "pass": true
+  },
+  "clear": {
+    "status": "complete",
+    "exit": 0,
+    "backend": "pymupdf",
+    "issues": [],
+    "width_mm": 100.0,
+    "minimum_pt": 10.253,
+    "physical_pass": true,
+    "png_dpi": 120,
+    "route_points": 2,
+    "clock_crossed": false,
+    "pass": true
+  },
+  "branch_85": {
+    "status": "complete",
+    "exit": 0,
+    "backend": "pymupdf",
+    "issues": [],
+    "width_mm": 85.0,
+    "minimum_pt": 9.99,
+    "physical_pass": true,
+    "png_dpi": 120,
+    "edges": 6,
+    "pass": true
+  },
+  "branch_170": {
+    "status": "complete",
+    "exit": 0,
+    "backend": "pymupdf",
+    "issues": [],
+    "width_mm": 170.0,
+    "minimum_pt": 7.671,
+    "physical_pass": true,
+    "png_dpi": 120,
+    "edges": 6,
+    "pass": true
+  }
+}
