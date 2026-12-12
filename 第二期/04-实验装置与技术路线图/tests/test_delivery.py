@@ -320,6 +320,45 @@ class DeliveryTests(unittest.TestCase):
                          [{"edges":["a","c"],"shared_length":3}])
         self.assertEqual(route_review({"a":main,"b":[(10,0),(10,5)]}),[])
 
+    def test_finish_checks_reviewed_paths_and_evidence_before_replacing_result(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            out = Path(tmp)
+            case = read_json(EXAMPLE/"case.json")
+            subprocess.run([sys.executable,"-B",str(BASE/"scripts/run.py"),str(EXAMPLE/"case.json"),
+                            str(EXAMPLE/"loop.json"),str(EXAMPLE),str(out),"--dpi","144"],
+                           capture_output=True,check=True)
+            review = {"case_id":case["case_id"],"checks":["Checked four connections against the table"],
+                      "fields":{"status":"complete","editable_source":"panel.svg","exports":["panel.pdf"]}}
+            (out/"panel.svg").write_bytes((out/"figure.svg").read_bytes())
+            (out/"panel.pdf").write_bytes((out/"exports/figure.pdf").read_bytes())
+            finish(case,review,out)
+            saved = (out/"result.json").read_bytes()
+            self.assertEqual(read_json(out/"result.json")["exports"],["panel.pdf"])
+            (out/"wrong.pdf").write_bytes((out/"exports/figure.png").read_bytes())
+            for change in ({"editable_source":"exports/figure.png"},{"exports":["missing.pdf"]},
+                           {"exports":["wrong.pdf"]},{"exports":[{"path":"absent.png"}]},
+                           {"artifacts":{"pdf":"exports/figure.png"}}):
+                with self.subTest(change=change), self.assertRaises(ValueError):
+                    finish(case,{**review,"fields":{**review["fields"],**change}},out)
+                self.assertEqual((out/"result.json").read_bytes(),saved)
+                self.assertEqual(read_json(out/"case-review.json"),review)
+            for filename in ("provenance.json","recipe.json","topology-check.json","exports/export-check.json"):
+                path = out/filename
+                original = path.read_bytes()
+                path.write_bytes(original+b" ")
+                with self.subTest(filename=filename), self.assertRaisesRegex(ValueError,"changed"):
+                    finish(case,review,out)
+                self.assertEqual((out/"result.json").read_bytes(),saved)
+                path.write_bytes(original)
+            # The previous candidate wrote a checkpoint without sidecar hashes.
+            checkpoint = read_json(out/"draft-check.json")
+            checkpoint.pop("artifact_sha256",None)
+            (out/"draft-check.json").write_text(json.dumps(checkpoint),encoding="utf8")
+            finish(case,review,out)
+            (out/"provenance.json").write_text("{}",encoding="utf8")
+            with self.assertRaisesRegex(ValueError,"provenance"):
+                finish(case,review,out)
+
     def test_build_edit_and_finish(self):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)

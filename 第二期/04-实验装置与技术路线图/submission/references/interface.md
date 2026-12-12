@@ -52,7 +52,9 @@ PDF 文字测量使用 PyMuPDF。默认低于 7 磅或无法测量时在 layout.
 
 需要分流、汇合和条件重试时，用 `python -B scripts/run.py examples/retry/case.json examples/retry/recipe.json examples/retry /tmp/retry --min-font-pt 7`。这个合成校准示例包含九条表记录。确认校正图像和曝光记录都进入配对步骤，残差不合格才返回采集。将 width_mm 改为 90 可复核纵排。
 
-实图复核完成后，写一份本案的 review.json，含同一个 case_id、记录具体核验结论的 checks 数组与 fields 对象。fields 中写工单约定的 status 及需要补充或改成指定类型的字段。执行 `python -B scripts/finish.py /input/case.json /app/work/review.json /app/output`，它从实际成品校验三个文件的 SHA-256，合并审阅结果并校验合同，通过后原子替换 result.json。自定义原生格式、无法导出的部分结果可直接按原合同整理并说明限制。
+实图复核完成后，写一份本案的 review.json，含同一个 case_id、记录具体核验结论的 checks 数组与 fields 对象。fields 中写工单约定的 status 及需要补充或改成指定类型的字段。执行 `python -B scripts/finish.py /input/case.json /app/work/review.json /app/output`，合并审阅结果并校验合同，通过后原子替换 result.json。自定义原生格式、无法导出的部分结果可直接按原合同整理并说明限制。
+
+finish.py 检查 SVG、PDF、PNG 及 draft-check.json 记录的规格、来源账本、拓扑与导出报告的 SHA-256。若工单指定文件名，保留生成的原件，按要求另存相同内容的副本。editable_source、exports 和 artifacts 中对应成品的路径相对 result.json 填写。脚本会核实路径，防止误交旧版图、把预览当成源图或引用缺失的文件。修改图或规格后须重新生成对应记录。另行核对自定义字段的科学含义及原材料版本。
 
 从提交包根路径运行。输出位置选择空目录。
 

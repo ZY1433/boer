@@ -18,9 +18,13 @@ from verify_topology import verify, verify_references
 def checkpoint(case, progress, path):
     result, pending = partial_fields(case,progress)
     write_json(path, result)
+    # The renderer already records SVG, PDF and PNG hashes in the export report.
+    files = progress["artifacts"]
+    hashes = {key:digest(path.parent/files[key])
+              for key in ("recipe","provenance","topology_check","export_check") if key in files}
     write_json(path.with_name("draft-check.json"),
                {"case_id":case["case_id"], "pending_fields":pending,
-                "artifacts":progress["artifacts"], "uncertainty":progress["uncertainty"]})
+                "artifacts":files, "artifact_sha256":hashes, "uncertainty":progress["uncertainty"]})
 
 
 def run(args):
