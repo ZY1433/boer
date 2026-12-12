@@ -5,6 +5,7 @@ from tempfile import TemporaryDirectory
 import xml.etree.ElementTree as ET
 
 from evidence import digest
+from patch_svg import patch
 from render import external_assets, render
 
 
@@ -41,14 +42,40 @@ def node_regions(original, changes, width, height):
     return [] if targets else regions
 
 
-def compare(original, revised_png, export, changes):
+def check_each_change(original, changes, sources, work, export, final):
+    """Omit one requested edit at a time to test its effect in the final drawing."""
+    checks = []
+    for index, change in enumerate(changes):
+        check = {"change":index+1, "target":change.get("target_id"), "visible":None}
+        checks.append(check)
+        remaining = changes[:index] + changes[index+1:]
+        try:
+            content, _ = patch(original, {"changes":remaining}, sources)
+            variant = work/f"omit-{index}.svg"
+            variant.write_bytes(content)
+            external_assets(variant)
+            png = variant.with_suffix(".png")
+            render(export["backend"], variant, png, variant.with_suffix(".pdf"), export["requested_dpi"])
+            check["visible"] = pixels(png) != final
+        except Exception as exc:
+            # A later edit may need the ID or value introduced by the omitted one.
+            check["reason"] = str(exc)
+    return checks
+
+
+def compare(original, revised_png, export, changes, sources):
     external_assets(original)
     with TemporaryDirectory(dir=revised_png.parent) as work:
         before = Path(work)/"original.png"
         render(export["backend"], original, before, Path(work)/"original.pdf", export["requested_dpi"])
         w, h, channels, old = pixels(before)
-        width, height, depth, new = pixels(revised_png)
+        final = pixels(revised_png)
+        width, height, depth, new = final
         result = {"original_png_sha256": digest(before), "original_pixels": [w, h]}
+        if 1 < len(changes) <= 8:
+            result["change_checks"] = check_each_change(original, changes, sources, Path(work), export, final)
+        elif len(changes) > 8:
+            result["batch_review"] = "more than 8 changes; inspect each requested change in the preview"
     if (w, h, channels) != (width, height, depth):
         return dict(result, comparable=False, reason="preview dimensions or channels changed")
     regions = node_regions(original, changes, w, h)

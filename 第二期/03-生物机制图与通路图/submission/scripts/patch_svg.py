@@ -84,6 +84,55 @@ def sync_node(obj, lookup, change):
     return changed
 
 
+INHERITED_PAINT = {"fill", "stroke", "stroke-width", "fill-opacity", "stroke-opacity"}
+
+
+def paint_declarations(style, name):
+    """Locate simple inline paint declarations without reformatting neighbouring styles."""
+    return list(re.finditer(rf"(?:^|;)\s*{re.escape(name)}\s*:\s*([^;!]+)", style, re.I))
+
+
+def group_overrides(group, name):
+    overrides = []
+    for child in group.getElementsByTagName("*"):
+        inline = paint_declarations(child.getAttribute("style"), name)
+        value = inline[-1][1].strip() if inline else child.getAttribute(name)
+        if value and value.lower() not in {"inherit", "unset"}:
+            overrides.append(child.getAttribute("id") or f"<{child.localName}>")
+    return overrides
+
+
+def update_attribute(obj, name, before, after):
+    if name == "id" or name.startswith("xmlns"):
+        raise ValueError("keep original IDs and namespaces")
+    actual = obj.getAttribute(name) if obj.hasAttribute(name) else None
+    style = obj.getAttribute("style")
+    inline = None
+    if name in INHERITED_PAINT or name == "opacity":
+        declarations = paint_declarations(style, name)
+        if len(declarations) > 1 or (declarations and ("/*" in style or "data:" in style.lower())):
+            raise ValueError(f"ambiguous inline {name}; edit the complete style using its exact old value")
+        if declarations:
+            inline = declarations[0]
+    # Both XML attributes and inline paint can be present. Keep the two in sync
+    # so the browser and the export backend cannot choose different colours.
+    if inline:
+        previous = inline[1].rstrip()
+        if previous != before:
+            raise ValueError(f"old inline {name} mismatch for {obj.getAttribute('id')}: found {previous!r}")
+        start = inline.start(1)
+        obj.setAttribute("style", style[:start] + after + style[start+len(previous):])
+    elif actual != before:
+        raise ValueError(f"old attribute mismatch for {obj.getAttribute('id')} {name}: found {actual!r}")
+    obj.setAttribute(name, after)
+    log = {"old_style":style, "old_attribute":actual} if inline else {}
+    if obj.localName == "g" and name in INHERITED_PAINT:
+        overrides = group_overrides(obj, name)
+        if overrides:
+            log["paint_overrides"] = overrides
+    return log
+
+
 def patch(source, plan, sources):
     doc = minidom.parse(str(source))
     if doc.documentElement.localName != "svg":
@@ -98,6 +147,7 @@ def patch(source, plan, sources):
         op = change["op"]
         before = change.get("old")
         after = change["new"]
+        entry = deepcopy(change)
         if op == "text":
             if obj.localName not in {"text", "tspan", "title", "desc"} or any(
                 n.nodeType != Node.TEXT_NODE for n in obj.childNodes
@@ -109,13 +159,7 @@ def patch(source, plan, sources):
                 obj.removeChild(obj.firstChild)
             obj.appendChild(doc.createTextNode(after))
         elif op == "attribute":
-            name = change["name"]
-            if name == "id" or name.startswith("xmlns"):
-                raise ValueError("keep original IDs and namespaces")
-            actual = obj.getAttribute(name) if obj.hasAttribute(name) else None
-            if actual != before:
-                raise ValueError(f"old attribute mismatch for {obj.getAttribute('id')} {name}: found {actual!r}")
-            obj.setAttribute(name, after)
+            entry.update(update_attribute(obj, change["name"], before, after))
         elif op == "append":
             child = minidom.parseString(after).documentElement
             if not child.hasAttribute("id") or child.getAttribute("id") in lookup:
@@ -123,7 +167,6 @@ def patch(source, plan, sources):
             obj.appendChild(doc.importNode(child, True))
         else:
             raise ValueError(f"unknown edit {op}")
-        entry = deepcopy(change)
         entry["target_id"] = obj.getAttribute("id") or None
         if not entry["target_id"]:
             entry["element_index"] = list(doc.getElementsByTagName("*")).index(obj)

@@ -46,6 +46,11 @@ def main():
                 raise ValueError("original must be under input root")
             svg, edit = patch(original, model, sources)
             report.update(edit)
+            for change in edit["changes"]:
+                if change.get("paint_overrides"):
+                    targets = ", ".join(change["paint_overrides"][:8])
+                    report["warnings"].append(
+                        f"{change['target_id']}: children override group {change['name']} ({targets}); verify intended targets")
             prior = original.with_name("audit.json")
             if prior.is_file() and prior.resolve().is_relative_to(args.input_root.resolve()):
                 try:
@@ -66,7 +71,7 @@ def main():
         report["artifacts"].extend(["figure.png", "figure.pdf"])
         if args.mode == "edit":
             try:
-                diff = compare(original, args.out/"figure.png", render_report, report["changes"])
+                diff = compare(original, args.out/"figure.png", render_report, report["changes"], sources)
                 report["comparison"] = diff
                 if not diff["comparable"]:
                     report["warnings"].append(diff["reason"])
@@ -74,6 +79,12 @@ def main():
                     report["warnings"].append("no visible change; check target, CSS overrides and export")
                 elif diff.get("outside_node_pixels"):
                     report["warnings"].append("changed pixels outside target nodes; check text overflow and layout")
+                if "batch_review" in diff:
+                    report["warnings"].append(diff["batch_review"])
+                for item in diff.get("change_checks", []):
+                    if item["visible"] is not True:
+                        reason = item.get("reason", "no visible change; check target or inherited style")
+                        report["warnings"].append(f"change {item['change']} ({item['target']}): {reason}")
             except Exception as exc:
                 report["warnings"].append(f"original preview comparison unavailable: {exc}")
         report["status"] = "review_required" if report["warnings"] else "rendered"

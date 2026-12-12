@@ -109,6 +109,64 @@ class PathwayTests(unittest.TestCase):
         self.assertEqual(audit["comparison"]["changed_pixels"], 0)
         self.assertTrue(any("no visible change" in s for s in audit["warnings"]))
 
+    def test_batch_edit_reveals_masked_fill_and_preserves_unrelated_panel(self):
+        import fitz
+        source = self.root/"panels.svg"
+        source.write_text('<svg xmlns="http://www.w3.org/2000/svg" width="520" height="160">'
+                          '<rect width="520" height="160" fill="white"/>'
+                          '<g id="target" transform="translate(25,10)">'
+                          '<rect id="chip" style="stroke:#222222; fill: #225588; stroke-width: 2" '
+                          'fill="#225588" width="110" height="75"/>'
+                          '<text id="caption" x="5" y="108" font-size="20">Stage I</text></g>'
+                          '<g id="keep"><rect x="285" width="110" height="75" fill="#aa5533"/></g></svg>')
+        initial = source.read_bytes()
+        requests = [dict(op="text", id="caption", old="Stage I", new="Stage II", evidence=["s1"]),
+                    dict(op="attribute", id="target", name="fill", old=None, new="#337744", evidence=["s1"])]
+        plan = dict(case_id="panels", sources=self.model["sources"], changes=requests)
+        rc, audit = self.run_case("edit", plan, "masked", "--original", source.name)
+        self.assertEqual((rc, audit["status"]), (0, "review_required"))
+        # The caption inherits the new colour even though the rectangle does not.
+        self.assertEqual([c["visible"] for c in audit["comparison"]["change_checks"]], [True,True])
+        self.assertEqual(audit["changes"][1]["paint_overrides"], ["chip"])
+        self.assertTrue(any("override group fill (chip)" in s for s in audit["warnings"]))
+        fixed = self.root/"fixed.svg"
+        fixed.write_bytes(initial.replace(b'id="caption"', b'id="caption" fill="#111111"'))
+        rc, audit = self.run_case("edit", plan, "hidden", "--original", fixed.name)
+        self.assertEqual((rc, audit["status"]), (0, "review_required"))
+        self.assertEqual([c["visible"] for c in audit["comparison"]["change_checks"]], [True,False])
+        self.assertTrue(any("change 2 (target): no visible change" in s for s in audit["warnings"]))
+        requests[1].update(id="chip", old="#225588")
+        rc, audit = self.run_case("edit", plan, "corrected", "--original", source.name)
+        self.assertEqual((rc, audit["status"]), (0, "rendered"), audit)
+        self.assertEqual([c["visible"] for c in audit["comparison"]["change_checks"]], [True,True])
+        self.assertEqual(initial, source.read_bytes())
+        out = self.root/"corrected"
+        svg = ET.parse(out/"figure.svg")
+        chip = svg.find(".//*[@id='chip']")
+        self.assertEqual(chip.get("style"), "stroke:#222222; fill: #337744; stroke-width: 2")
+        self.assertEqual(chip.get("fill"), "#337744")
+        keep = ".//*[@id='keep']"
+        self.assertEqual(ET.tostring(svg.find(keep)), ET.tostring(ET.parse(source).find(keep)))
+        self.assertLess(audit["comparison"]["changed_bounds_px"][2], 285)
+        with fitz.open(out/"figure.pdf") as pdf:
+            self.assertTrue(pdf[0].search_for("Stage II"))
+            rgb = pdf[0].get_pixmap(dpi=96).pixel(50,30)
+            self.assertTrue(all(abs(a-b) <= 1 for a,b in zip(rgb, (51,119,68))))
+        self.assertEqual(fitz.Pixmap(str(out/"figure.png")).pixel(50,30)[:3], (51,119,68))
+
+    def test_inline_paint_needs_matching_old_value(self):
+        from patch_svg import update_attribute
+        from xml.dom.minidom import parseString
+        shape = parseString('<rect style="fill:#123456 !important;stroke:none"/>').documentElement
+        for old in (None, "#111111"):
+            with self.assertRaisesRegex(ValueError, "old inline fill mismatch"):
+                update_attribute(shape, "fill", old, "#abcdef")
+        update_attribute(shape, "fill", "#123456", "#abcdef")
+        self.assertEqual(shape.getAttribute("style"), "fill:#abcdef !important;stroke:none")
+        shape.setAttribute("style", "fill:white;fill:#abcdef")
+        with self.assertRaisesRegex(ValueError, "ambiguous"):
+            update_attribute(shape, "fill", "#abcdef", "red")
+
     def test_semantics_layout_and_export(self):
         self.model["lanes"][0].update(kind="compartment", evidence=["s1"])
         self.model["lanes"].append({"id":"other", "kind":"compartment", "label":"Second compartment", "evidence":["s2"]})
