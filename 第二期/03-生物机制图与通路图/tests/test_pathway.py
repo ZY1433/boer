@@ -368,6 +368,22 @@ class PathwayTests(unittest.TestCase):
         center = float(text.get("x")), float(text.get("y"))-5
         self.assertFalse(any(crosses(a,b,center,7.1*units(edge["label"]),16) for a,b in zip(pts,pts[1:])))
 
+    def test_cross_compartment_labels_clear_membranes_and_lane_borders(self):
+        examples = HERE/"examples"
+        model = json.loads((examples/"feedback.json").read_bytes())
+        raw, warnings = draw(model, resolve_sources(model["sources"], examples))
+        self.assertFalse(warnings)
+        svg = ET.fromstring(raw)
+        boundaries = []
+        for lane in svg.findall(".//*[@id='compartments']/s:g", NS):
+            rect = lane.find("s:rect", NS)
+            top = float(rect.get("y"))
+            boundaries.extend([top, top+float(rect.get("height"))])
+            boundaries.extend(float(line.get("y1")) for line in lane.findall("s:line", NS))
+        for label in svg.findall(".//*[@id='interactions']/s:g/s:text", NS):
+            y = float(label.get("y"))
+            self.assertFalse(any(y-15 < b < y+5 for b in boundaries), label.text)
+
     def test_spanning_placement_matches_both_membrane_lines(self):
         self.model["lanes"][0].update(kind="membrane", evidence=["s1"])
         for n, pos in zip(self.model["nodes"], ("spanning", "upper-face", "lower-face")):

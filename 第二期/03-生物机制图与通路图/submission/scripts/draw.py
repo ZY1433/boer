@@ -286,6 +286,12 @@ def draw(model, sources):
         heading = group.find("text")
         x, cy = float(heading.get("x")), float(heading.get("y"))
         label_obstacles.append((group.get("id"), (x, cy-15, x+units(heading.text or "")*8.5, cy+3)))
+        boundary = group.find("rect")
+        top = float(boundary.get("y"))
+        levels = [top, top+float(boundary.get("height"))]
+        levels.extend(float(line.get("y1")) for line in group.findall("line"))
+        for level in levels:
+            label_obstacles.append((group.get("id")+"-boundary", (24, level-2, width-24, level+2)))
     annotations = []
     strokes = []
     # Reserve explicit bends before routing the remaining edges around them.
