@@ -352,6 +352,32 @@ class DeliveryTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError,"unrecorded"):
             verify_scope(source,revised,undo)
 
+    def test_edit_keeps_port_landing_and_wrapped_title(self):
+        spec = read_json(EXAMPLE/"loop.json")
+        spec["nodes"][1]["lines"][0] = "Metering pump"
+        spec["nodes"][1]["box"] = [259,85,185,85]
+        spec["nodes"][2]["ports"].update(reject=["E","out",.24],filtrate=["E","out",.76])
+        xml = render(spec,build(spec)[0])
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            xml.write(str(root/"source.svg"),encoding="utf8")
+            job = {"original":"source.svg"}
+            sources = {"request":{"excerpt":"Update the pump setting to 36 mL/min."}}
+            def apply(op):
+                return edit({**job,"changes":[{**op,"refs":["request"]}]}, sources, root, [])[0]
+            revised = apply(dict(id="pump.text.3",field="#text",before="12 mL/min",after="36 mL/min"))
+            title = revised.xpath("string(//*[@id='pump']/*[local-name()='title'])")
+            self.assertEqual(title,"pump | Metering pump · 36 mL/min")
+            with self.assertRaisesRegex(ValueError,"R1.*port filter.filtrate"):
+                apply(dict(id="R1",field="data-from",before="filter.reject",after="filter.filtrate"))
+            with self.assertRaisesRegex(ValueError,"filter.*geometry"):
+                apply(dict(id="filter",field="transform",before=None,after="translate(0 30)"))
+            line = xml.xpath("//*[@id='F1']/*[local-name()='polyline']")[0]
+            original = line.get("points")
+            with self.assertRaisesRegex(ValueError,"F1.*port tank.out"):
+                apply(dict(xpath="//*[@id='F1']/s:polyline",field="points",before=original,
+                           after="185,128 "+" ".join(original.split()[1:])))
+
     def test_submission_package(self):
         files = [p for p in BASE.rglob("*") if p.is_file()]
         self.assertLessEqual(len(files),50)

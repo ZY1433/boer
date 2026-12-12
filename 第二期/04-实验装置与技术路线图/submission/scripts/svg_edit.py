@@ -9,7 +9,7 @@ from draw import stroke
 from model import STYLES
 from quantities import audit_label
 from sources import digest, input_path, resolve_value, source_ids
-from verify_topology import check_drawing, points
+from verify_topology import check_drawing, near, points
 
 SVG = "http://www.w3.org/2000/svg"
 NS = {"s": SVG}
@@ -95,6 +95,54 @@ def check_flows(entries):
             check_drawing(element, reference, name)
 
 
+def check_port_bindings(original, revised):
+    """A local SVG edit must still land on the named ports in the original drawing."""
+    units = ".//s:g[@id='layer.units']/s:g"
+    geometry = ("x", "y", "width", "height", "rx", "ry", "d", "points", "transform")
+    for old, new in zip(original.findall(units, NS), revised.findall(units, NS)):
+        old_outline = old.xpath("./s:rect | ./s:polygon | ./s:path", namespaces=NS)
+        if not old_outline:
+            continue
+        outline = new.xpath("./s:rect | ./s:polygon | ./s:path", namespaces=NS)[0]
+        if (any(old.get(k) != new.get(k) for k in ("id", "data-box", "transform"))
+                or any(old_outline[0].get(k) != outline.get(k) for k in geometry)):
+            raise ValueError(f"{old.get('id')}: equipment geometry changed; regenerate ports from the recipe")
+    groups = ".//s:g[@id='layer.connections']/s:g"
+    sockets = {}
+    for old in original.findall(groups, NS):
+        line = old.find("s:polyline", NS)
+        if line is None or len(coords := points(line)) < 2:
+            raise ValueError(f"{old.get('id')}: missing original port coordinates")
+        sockets["from", old.get("data-from")] = coords[0]
+        sockets["to", old.get("data-to")] = coords[-1]
+    for new in revised.findall(groups, NS):
+        coords = points(new.find("s:polyline", NS))
+        for side, point in (("from", coords[0]), ("to", coords[-1])):
+            name = new.get("data-"+side)
+            expected = sockets.get((side, name))
+            if expected is None or not near(point, expected):
+                raise ValueError(f"{new.get('id')}: {side} endpoint does not match original port {name}")
+        prefix = f"{new.get('data-from')} → {new.get('data-to')}"
+        caption = new.findtext("s:title", "", NS)
+        if caption.rstrip() != prefix and not caption.startswith(prefix + "   "):
+            raise ValueError(f"{new.get('id')}: connection title and port names differ")
+
+
+def updated_title(original, group):
+    """Preserve spaces and paragraph separators that are not part of wrapped SVG labels."""
+    previous = original.find(group.getroottree().getelementpath(group))
+    title = previous.findtext("s:title", "", NS)
+    cursor = len(group.get("id")) + 3
+    parts = [title[:cursor]]
+    for old, new in zip(previous.findall("s:text", NS), group.findall("s:text", NS)):
+        pos = title.find(old.text, cursor)
+        if pos < 0:
+            raise ValueError(f"{group.get('id')}: label no longer matches the original title")
+        parts.extend((title[cursor:pos], new.text))
+        cursor = pos + len(old.text)
+    return "".join(parts) + title[cursor:]
+
+
 def recolor(entries, kind, before, after, undo):
     if not re.fullmatch(r"#[0-9a-fA-F]{6}", after) or before == after:
         raise ValueError("flow-color needs a new six-digit hex color")
@@ -165,8 +213,7 @@ def edit(spec, sources, root, checks):
     for group, refs in titles.items():
         title = group.find("s:title", NS)
         if title is not None and (title.text or "").startswith(group.get("id")+" | "):
-            label = " · ".join(el.text or "" for el in group.findall("s:text", NS))
-            updated = group.get("id")+" | "+label
+            updated = updated_title(pristine, group)
             changes.append(dict(target=group.get("id"),field="title",before=title.text,
                                 after=updated,refs=sorted(set(refs)),derived=True))
             assign(title, "#text", updated, undo)
@@ -186,6 +233,8 @@ def edit(spec, sources, root, checks):
     if original_flows and not flows:
         raise ValueError("edit removed the generated flow structure")
     check_flows(flows)
+    if original_flows:
+        check_port_bindings(pristine, xml)
     return xml, {"original": spec["original"], "original_sha256": digest(original),
                  "scope_check":{"restored_original":True,"field_edits":len(undo),
                                 "generated_flow_check":bool(flows)},
