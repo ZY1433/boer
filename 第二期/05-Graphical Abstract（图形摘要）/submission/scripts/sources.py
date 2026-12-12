@@ -5,6 +5,7 @@ import json
 import shutil
 import subprocess
 from pathlib import Path
+from pdf_table import table_cell
 
 
 def read_json(path):
@@ -37,7 +38,11 @@ def resolve_sources(spec, root):
             hashes[path] = digest(path)
         entry = {k: item[k] for k in ("file", "lines", "select", "locator", "page", "quote") if k in item}
         entry["sha256"] = hashes[path]
-        if "select" in item:
+        if "table" in item:
+            if path.suffix.lower() != ".pdf" or "page" not in item or {"select","lines","quote"} & item.keys():
+                raise ValueError(f"{key}: table needs one PDF file and a page; use a separate key for prose")
+            entry.update(table_cell(path, item, hashes[path]))
+        elif "select" in item:
             field, value = item["select"]
             with path.open(encoding="utf-8-sig", newline="") as stream:
                 rows = csv.DictReader(stream, delimiter="\t" if path.suffix.lower() == ".tsv" else ",")

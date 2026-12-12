@@ -6,37 +6,55 @@ from pathlib import Path
 from sources import input_path, read_json
 
 
-def check(case, result):
-    if result["case_id"] != case["case_id"]:
+def descriptors(fields):
+    if isinstance(fields, dict):
+        return fields
+    if not isinstance(fields, list):
+        raise ValueError("expected named fields or descriptors in output_contract")
+    indexed = {}
+    for item in fields:
+        name = item.get("name") if isinstance(item, dict) else item
+        if not isinstance(name, str) or not name or name in indexed:
+            raise ValueError(f"missing or duplicate field name: {name}")
+        indexed[name] = item if isinstance(item, dict) else {}
+    return indexed
+
+
+def check(case, result, *, draft=False):
+    if result.get("case_id") != case["case_id"]:
         raise ValueError("case_id mismatch")
     contract = case["output_contract"]
     if isinstance(contract, dict) and ("properties" in contract or "$schema" in contract):
-        try:
-            import jsonschema
-        except ImportError:
-            raise ValueError("install jsonschema or validate the supplied JSON Schema with an available validator")
-        try:
-            jsonschema.validate(result, contract)
-        except jsonschema.exceptions.ValidationError as exc:
-            raise ValueError(f"output_contract {exc.json_path}: {exc.message}") from exc
-        keys = contract.get("properties", {}).keys()
-    elif isinstance(contract, list) and all(isinstance(item, str) for item in contract):
-        keys = contract
-    elif isinstance(contract, dict):
-        descriptors = contract.get("fields", contract.get("required_fields", contract.get("required")))
-        if descriptors is None:
-            keys = contract.keys()
-        elif isinstance(descriptors, dict):
-            keys = descriptors.keys()
-        elif isinstance(descriptors, list):
-            keys = [entry["name"] if isinstance(entry, dict) else entry for entry in descriptors]
-        else:
-            raise ValueError("inspect field descriptors in output_contract")
+        schema = contract
     else:
-        raise ValueError("inspect this output_contract structure and validate its fields directly")
-    missing = set(keys) - result.keys()
+        spec = contract if isinstance(contract, dict) else {"fields":contract}
+        required = spec.get("required_fields", spec.get("required"))
+        fields = descriptors(spec.get("fields", spec if required is None else required))
+        properties = {}
+        defaults = []
+        for name, desc in fields.items():
+            desc = dict(desc) if isinstance(desc, dict) else {}
+            if desc.get("required") is not False:
+                defaults.append(name)
+            if isinstance(desc.get("required"),bool):
+                del desc["required"]
+            if "type" in desc or "enum" in desc or "properties" in desc:
+                properties[name] = desc
+        schema = {"type":"object", "properties":properties,
+                  "required":defaults if required is None else list(descriptors(required))}
+    missing = set(schema.get("required", [])) - result.keys()
     if missing:
         raise ValueError(f"missing contract fields: {sorted(missing)}")
+    if draft or not schema.get("properties") and set(schema) <= {"type","properties","required"}:
+        return
+    try:
+        import jsonschema
+    except ImportError as exc:
+        raise ValueError("JSON Schema validation requires jsonschema") from exc
+    try:
+        jsonschema.validate(result, schema)
+    except (jsonschema.ValidationError, jsonschema.SchemaError) as exc:
+        raise ValueError(f"output_contract {exc.json_path}: {exc.message}") from exc
 
 
 def main():

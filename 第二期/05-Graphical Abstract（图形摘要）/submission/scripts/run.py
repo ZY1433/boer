@@ -76,6 +76,15 @@ def execute(args):
         for key, name in (("svg","figure.svg"), ("provenance","provenance.json"), ("recipe","recipe.json")):
             register(key, stage/"master"/name)
         checkpoint()
+        if args.mode == "edit" and spec.get("bar_updates"):
+            from audit_svg import inspect_updates
+            updates = inspect_updates(spec, args.materials, stage/"master/figure.svg")
+            path = stage/("updated-bars.json" if args.audit_map else "audit.json")
+            atomic_json(path, updates)
+            if args.audit_map:
+                facts["artifacts"].append(path.relative_to(args.out).as_posix())
+            else:
+                register("audit",path)
         if args.audit_map:
             if read_json(args.audit_map)["case_id"] != case["case_id"]:
                 raise ValueError("audit mapping belongs to another case")
@@ -84,6 +93,13 @@ def execute(args):
                      "--svg", stage/"master/figure.svg")
             finally:
                 register("audit", stage/"audit.json")
+        elif args.mode == "abstract" and "chart" in spec["result"]:
+            from audit_svg import inspect_chart
+            audit = inspect_chart(stage/"master", args.materials)
+            atomic_json(stage/"audit.json", audit)
+            register("audit", stage/"audit.json")
+            if audit["issues"]:
+                raise ValueError(f"comparison audit: {audit['issues'][0]}")
         try:
             options = ["--dpi", str(args.dpi), "--backend", args.backend]
             if args.require_font:
@@ -94,7 +110,9 @@ def execute(args):
         finally:
             for key, name in (("pdf","figure.pdf"), ("png","figure.png"), ("export_check","export-check.json")):
                 register(key, stage/"print"/name)
-        check(case, expand(fields, facts) | {"case_id": facts["case_id"]})
+        # The checkpoint can legitimately contain a state outside a final-only
+        # enum. Enforce required keys now, then the full schema at finalization.
+        check(case, expand(fields, facts) | {"case_id": facts["case_id"]}, draft=True)
     except (OSError, ValueError, KeyError, subprocess.TimeoutExpired) as exc:
         facts["errors"].append(str(exc))
         if not facts["svg"]:
@@ -167,5 +185,5 @@ def main():
 if __name__ == "__main__":
     try:
         main()
-    except (ValueError, OSError, KeyError, TypeError, subprocess.TimeoutExpired) as exc:
+    except (ValueError, OSError, KeyError, IndexError, TypeError, subprocess.TimeoutExpired) as exc:
         sys.exit(f"delivery: {exc}")

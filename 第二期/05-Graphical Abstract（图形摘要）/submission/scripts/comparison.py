@@ -31,7 +31,7 @@ def rows_for(chart, sources):
     items = []
     for ref in refs:
         if ref not in sources or "row" not in sources[ref]:
-            raise ValueError(f"{ref}: select a unique row in a CSV/TSV file")
+            raise ValueError(f"{ref}: select a unique CSV/TSV row or a PDF table cell")
         raw = sources[ref]["row"]
         cells = {k: (raw.get(cols[k]) or "").strip() for k in needed}
         if not all(cells.values()):

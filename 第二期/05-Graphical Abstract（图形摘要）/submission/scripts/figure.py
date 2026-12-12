@@ -172,8 +172,11 @@ def edit(spec, sources, root, checks):
     xml = ET.parse(str(original), ET.XMLParser(resolve_entities=False, no_network=True, remove_blank_text=False))
     if xml.getroot().tag != f"{{{SVG}}}svg":
         raise ValueError("expected an SVG source")
-    changes = []
-    for op in spec["changes"]:
+    from audit_svg import revise_bars
+    changes = revise_bars(xml, spec, sources)
+    if not changes and not spec.get("changes"):
+        raise ValueError("edit requires changes or bar_updates")
+    for op in spec.get("changes", []):
         refs = source_ids(op, sources)
         target = op.get("id") or op["xpath"]
         if "id" in op:

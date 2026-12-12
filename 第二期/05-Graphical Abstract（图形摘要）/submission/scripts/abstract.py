@@ -46,7 +46,7 @@ class Page:
         self.elements[name] = dict(refs=refs, **fields)
         return el
 
-    def text(self, parent, text, box, size=21, color=DARK, bold=False):
+    def text(self, parent, text, box, size=21, color=DARK, bold=False, valign="top"):
         if not isinstance(text, str) or not text.strip():
             raise ValueError(f"{parent.get('id')}: empty label")
         x, y, w, h = box
@@ -54,6 +54,9 @@ class Page:
             raise ValueError("canvas is too small for this layout")
         item = dict(id=parent.get("id"), box=box, size=max(size, self.min_size))
         rows, size = fit_label(item, [text], self.font, self.min_size)
+        if valign != "top":
+            free = h-size*(1+1.25*(len(rows)-1))
+            y += free/2 if valign == "middle" else free
         for i, (_, _, line) in enumerate(rows):
             tag(parent, "text", x=x, y=y+size*(1+1.25*i), fill=color,
                 font_size=size, font_family=self.font, font_weight="bold" if bold else "normal").text = line
@@ -113,23 +116,44 @@ def comparison(page, parent, chart, box):
             page.text(bar, row["display"], (value_x, top, x+w-value_x, pitch if inline else pitch-4), size=19, bold=True)
 
 
-def relations(page, parent, items, box):
+def relations(page, parent, items, box, method=False):
     if not isinstance(items, list) or not 1 <= len(items) <= 3:
         raise ValueError("supply 1–3 supported relationships for this layout")
     x, y, w, h = box
+    row_h = h/len(items)
+    shared = method and len(items) > 1 and len({r["object"] for r in items}) == 1
+    if shared:
+        refs = list(dict.fromkeys(key for rel in items for key in source_ids(rel, page.evidence)))
+        target = page.group(parent, "method-target", refs, text=items[0]["object"])
+        method_node(page, target, items[0]["object"], (x+w*.64, y+row_h*.18, w*.36, h-row_h*.36), True)
     for i, rel in enumerate(items):
         refs = source_ids(rel, page.evidence)
-        name = f"relationship-{i+1}"
+        name = f"method-edge-{i+1}" if method else f"relationship-{i+1}"
         node = page.group(parent, name, refs, **{k: rel[k] for k in ("subject", "predicate", "object", "kind")})
         for key in ("subject", "predicate", "object"):
             audit_label(name, rel[key], refs, page.evidence, page.checks)
-        row_h = h/len(items)
         top = y+i*row_h
+        if method:
+            cy = top+row_h*.55
+            method_node(page, node, rel["subject"], (x, top+row_h*.18, w*.29, row_h*.64))
+            page.text(node, rel["predicate"], (x+w*.30, top, w*.34, row_h*.55-10),
+                      size=16, color=ACCENT, bold=True, valign="bottom")
+            terminal(node, [(x+w*.30,cy),(x+w*.63,cy)], rel["kind"])
+            if not shared:
+                method_node(page, node, rel["object"], (x+w*.64,top+row_h*.18,w*.36,row_h*.64), True)
+            continue
         page.text(node, rel["predicate"], (x, top, w, row_h*.42), size=18, color=ACCENT, bold=True)
         cy = top+row_h*.62
         page.text(node, rel["subject"], (x, top+row_h*.43, w*.35, row_h*.53), size=22)
         terminal(node, [(x+w*.37, cy), (x+w*.60, cy)], rel["kind"])
         page.text(node, rel["object"], (x+w*.64, top+row_h*.43, w*.36, row_h*.53), size=22)
+
+
+def method_node(page, parent, text, box, target=False):
+    x,y,w,h = box
+    tag(parent, "rect", x=x, y=y, width=w, height=h, rx=7, fill=DARK if target else LIGHT)
+    page.text(parent, text, (x+7,y+3,w-10,h-6), size=18, color="white" if target else DARK,
+              valign="middle")
 
 
 def interpretation(spec, evidence):
@@ -167,13 +191,16 @@ def compose(spec, evidence):
     tag(c, "line", x1=30, x2=970, y1=footer, y2=footer, stroke=ACCENT, stroke_width=2)
     page.claim(c, "conclusion", interpretation(spec, evidence), (30, footer+35, 940, height-footer-42), size=22)
     steps = spec["method"]
-    if not isinstance(steps, list) or not 1 <= len(steps) <= 4:
-        raise ValueError("method: use 1–4 evidence-bound steps or compose a custom figure")
-    pitch = (footer-start-38)/len(steps)
-    for i, claim in enumerate(steps):
-        top = start+33+i*pitch
-        tag(m, "circle", cx=36, cy=top+13, r=4, fill=ACCENT)
-        page.claim(m, f"method-{i+1}", claim, (54, top, 345, pitch-4), size=21)
+    if isinstance(steps, dict) and set(steps) == {"relations"}:
+        relations(page, m, steps["relations"], (30,start+31,369,footer-start-45), method=True)
+    elif isinstance(steps, list) and 1 <= len(steps) <= 4:
+        pitch = (footer-start-38)/len(steps)
+        for i, claim in enumerate(steps):
+            top = start+33+i*pitch
+            tag(m, "circle", cx=36, cy=top+13, r=4, fill=ACCENT)
+            page.claim(m, f"method-{i+1}", claim, (54, top, 345, pitch-4), size=21)
+    else:
+        raise ValueError("method: use 1–4 evidence-bound steps or 1–3 relations")
     box = (445, start+31, 524, footer-start-45)
     result = spec["result"]
     if set(result) == {"chart"}:
