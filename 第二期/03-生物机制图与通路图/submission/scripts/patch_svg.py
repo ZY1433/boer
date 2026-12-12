@@ -54,6 +54,10 @@ def sync_node(obj, lookup, change):
     if (change["op"] == "attribute" and change["name"] == "fill" and obj.localName == "rect"
             and re.fullmatch(r"#[0-9a-fA-F]{6}", change["new"])):
         ink = ink_for(change["new"])
+        outline = lookup.get("outline-"+key)
+        if outline is not None:
+            outline.setAttribute("stroke", ink)
+            changed.append(outline.getAttribute("id"))
         for text in group.getElementsByTagName("text"):
             if text.getAttribute("fill") != ink:
                 text.setAttribute("fill", ink)

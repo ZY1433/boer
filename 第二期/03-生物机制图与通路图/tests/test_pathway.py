@@ -226,6 +226,9 @@ class PathwayTests(unittest.TestCase):
         self.assertEqual((rc, audit["status"]), (0, "review_required"), audit)
         self.assertEqual(len(audit["warnings"]), 1)
         self.assertIn("ND", audit["warnings"][0])
+        self.assertEqual(audit["diagram"]["nodes"]["b"]["legend"], "bin-1")
+        self.assertEqual(audit["diagram"]["edges"]["bs"]["endpoint"], "bar")
+        self.assertEqual(audit["diagram"]["edges"]["rb"]["endpoint"], "none")
         svg = ET.parse(self.root/"measured/figure.svg")
         for node, source, label, fill in [("r","r0","0.25 nM","#d2ece6"),
                                           ("b","b0","1.00 nM","#25615e"),("s","s0","ND","#e5e7eb")]:
@@ -237,6 +240,21 @@ class PathwayTests(unittest.TestCase):
         self.assertEqual(audit["sources"]["r0"]["resolved_cell"],
                          dict(record=2, column="signal", match={"entity":"R","condition":"control"},
                               text="0.25", unit="nM"))
+
+    def test_edit_rechecks_actual_readout_symbol_and_legend(self):
+        model = self.table_model()
+        rc, audit = self.run_case("draw", model, "quantified")
+        self.assertEqual(rc, 0, audit)
+        plan = dict(case_id=model["case_id"], sources=model["sources"], changes=[
+            dict(op="text", id="value-node-r", old="0.25 nM", new="2.50 nM", evidence=["notes"]),
+            dict(op="attribute", id="swatch-bin-1", name="fill", old="#25615e", new="#aabbcc",
+                 evidence=["notes"]),
+            dict(op="attribute", id="tip-edge-bs", name="stroke", old="#9a3443", new="#000000",
+                 evidence=["notes"])])
+        rc, audit = self.run_case("edit", plan, "mismatch", "--original", "quantified/figure.svg")
+        self.assertEqual((rc, audit["status"]), (0, "review_required"), audit)
+        for expected in ("node-r: displayed value", "node-b: fill differs", "edge-bs: line colour", "ND"):
+            self.assertTrue(any(expected in w for w in audit["warnings"]), audit["warnings"])
 
     def test_copy_errors_fail_before_export(self):
         model = self.table_model()

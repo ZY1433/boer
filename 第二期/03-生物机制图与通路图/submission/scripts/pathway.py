@@ -5,6 +5,7 @@ import sys
 import time
 
 from draw import draw
+from diagram_audit import inspect_diagram
 from evidence import digest, read_json, resolve_sources, write_json
 from patch_svg import patch
 from render import export
@@ -24,7 +25,7 @@ def main():
     if any(args.out.iterdir()):
         parser.error("--out must be empty; choose a new revision directory")
     start = time.monotonic()
-    report = {"version": "1.0", "status": "failed", "mode": args.mode, "artifacts": [],
+    report = {"version": "1.1", "status": "failed", "mode": args.mode, "artifacts": [],
               "warnings": [], "uncertainty": [], "changes": []}
     try:
         model = read_json(args.plan)
@@ -50,6 +51,7 @@ def main():
         write_json(args.out / "model.json", model)
         report.update(status="partial", artifacts=["figure.svg", "model.json"],
                       svg_sha256=digest(target), model_sha256=digest(args.out/"model.json"))
+        report["diagram"] = inspect_diagram(target, report["warnings"])
         render_report = export(target, args.dpi)
         report["export"] = render_report
         report["artifacts"].extend(["figure.png", "figure.pdf"])

@@ -78,7 +78,7 @@ def wrap(s, limit):
     return lines + [line.strip()]
 
 
-def edge_shape(g, points, kind, uncertain):
+def edge_shape(g, points, kind, uncertain, key):
     _, end, color = STYLES[kind]
     if uncertain or kind == "unknown":
         # Explicit segments survive SVG importers that drop dasharray on polylines.
@@ -90,7 +90,7 @@ def edge_shape(g, points, kind, uncertain):
                    x2=ax+(bx-ax)*hi, y2=ay+(by-ay)*hi, stroke=color, stroke_width=2.4)
     else:
         coords = " ".join(f"{x:.2f},{y:.2f}" for x, y in points)
-        el(g, "polyline", points=coords, fill="none", stroke=color, stroke_width=2.4,
+        el(g, "polyline", id="path-"+key, points=coords, fill="none", stroke=color, stroke_width=2.4,
            stroke_linejoin="round")
     (x0, y0), (x, y) = points[-2:]
     length = hypot(x - x0, y - y0)
@@ -102,13 +102,13 @@ def edge_shape(g, points, kind, uncertain):
         return f"{x - ux * back - uy * side:.2f},{y - uy * back + ux * side:.2f}"
 
     if end == "bar":
-        el(g, "polyline", points=f"{pt(2, 8)} {pt(2, -8)}", fill="none", stroke=color, stroke_width=3.5)
+        el(g, "polyline", id="tip-"+key, points=f"{pt(2, 8)} {pt(2, -8)}", fill="none", stroke=color, stroke_width=3.5)
     elif end != "none":
         corners = [pt(10, 5), pt(0, 0), pt(10, -5)]
         if end == "diamond":
             corners.append(pt(17, 0))
         tag = "polyline" if end == "open" else "polygon"
-        el(g, tag, points=" ".join(corners), fill="none" if end == "open" else color, stroke=color)
+        el(g, tag, id="tip-"+key, points=" ".join(corners), fill="none" if end == "open" else color, stroke=color)
 
 
 def crosses(p, q, center, width, height):
@@ -213,7 +213,7 @@ def draw(model, sources):
             tallest = max((heights[n] for _, ids in columns_here for n in ids), default=H)
             mid_y = y+54+tallest
             lane_height = 80 + 2*tallest
-        group = el(compartments, "g", id="lane-" + key)
+        group = el(compartments, "g", id="lane-" + key, data_kind=lane.get("kind", "panel"))
         if "evidence" in lane:
             group.set("data-evidence", evidence(lane, sources))
         el(group, "rect", x=24, y=y, width=width-48, height=lane_height, rx=12,
@@ -250,17 +250,30 @@ def draw(model, sources):
             fill = UNBINNED if reading.bin_index is None else bins[reading.bin_index][0]
         color = ink_for(fill)
         g = el(entities, "g", id="node-" + key, data_evidence=evidence(n, sources), data_lane=n["lane"])
-        if reading and reading.source:
-            g.set("data-measurement-source", reading.source)
+        if reading:
+            g.set("data-legend", "missing" if reading.bin_index is None else f"bin-{reading.bin_index}")
+            g.set("data-reading", reading.text)
+            if reading.review:
+                g.set("data-review", reading.review)
+            if reading.source:
+                g.set("data-measurement-source", reading.source)
+        elif "class" in n:
+            g.set("data-legend", "class-"+n["class"])
         if n.get("placement"):
             g.set("data-placement", n["placement"])
             g.set("data-placement-evidence", " ".join(n["placement_evidence"]))
         el(g, "title", id="title-node-"+key).text = n["label"] + " | " + " ".join(n["evidence"])
+        kind = n["kind"].casefold()
+        radius = {"gene": 2, "基因": 2, "metabolite": h/2, "代谢物": h/2,
+                  "small molecule": h/2, "小分子": h/2}.get(kind, 12)
         el(g, "rect", id="shape-node-"+key, x=x-W/2, y=cy-h/2, width=W, height=h,
-           rx=12, fill=fill, stroke=INK, stroke_width=1.6)
+           rx=radius, fill=fill, stroke=INK, stroke_width=1.6)
+        if kind in {"complex", "protein complex", "复合物", "蛋白复合物"}:
+            el(g, "rect", id="outline-node-"+key, x=x-W/2+4, y=cy-h/2+4,
+               width=W-8, height=h-8, rx=9, fill="none", stroke=color)
         label(g, x, cy-h/2+19, n["kind"], 12, id="kind-node-"+key, text_anchor="middle", fill=color)
         for i, line in enumerate(lines[key]):
-            style = {"font_style":"italic"} if n["kind"].lower() == "gene" else {}
+            style = {"font_style":"italic"} if kind in {"gene", "基因"} else {}
             label(g, x, cy-h/2+45+22*i, line, 17, id=f"label{i+1}-node-{key}",
                   font_weight="bold", text_anchor="middle", fill=color, **style)
         if value is not None:
@@ -286,11 +299,14 @@ def draw(model, sources):
         if location_issue:
             warnings.append(f"{key}: {location_issue}")
             g.set("data-review", "location-unresolved")
+            g.set("data-review-note", location_issue)
         shown_kind = "unknown" if location_issue else kind
         route, hits, overlaps = route_edge(e, slots[key], centers, heights, W, (width, y), crosses, port, strokes)
         for other, length in overlaps.items():
             warnings.append(f"{key} shares {length:.2f} SVG units with edge {other}; adjust via or columns")
-        edge_shape(g, route, shown_kind, e.get("uncertain", False))
+        g.set("data-symbol", shown_kind)
+        g.set("data-uncertain", str(bool(e.get("uncertain") or shown_kind == "unknown")).lower())
+        edge_shape(g, route, shown_kind, e.get("uncertain", False), "edge-"+key)
         warnings.extend(f"{key} crosses node {other}; adjust via or columns" for other in hits)
         tag = e.get("label", STYLES[kind][0])
         if location_issue:
@@ -307,23 +323,25 @@ def draw(model, sources):
         label(g, lx, ly, tag, 12, id="label-edge-"+key, text_anchor="middle", font_weight="bold")
     y += 20
     label(legend, 36, y, model.get("legend_title", "Legend"), 16, font_weight="bold")
-    items = [("edge", k, STYLES[k][0]) for k in used]
+    items = [("edge-"+k, None, STYLES[k][0]) for k in used]
     if any(e.get("uncertain") or e["kind"] == "unknown" for e in edges.values()):
         items.append(("uncertain", None, "uncertain"))
-    items += [("fill", v["fill"], v["label"]) for v in palette.values()]
+    items += [("class-"+k, v["fill"], v["label"]) for k,v in palette.items()]
     if bins:
-        items += [("fill", color, f"{scale['variable']} ({scale['unit']}) · {title}") for color, title in bins]
+        items += [(f"bin-{i}", color, f"{scale['variable']} ({scale['unit']}) · {title}")
+                  for i, (color, title) in enumerate(bins)]
         if any(m.bin_index is None for m in measurements.values()):
-            items.append(("fill", UNBINNED, "No bin assigned"))
+            items.append(("missing", UNBINNED, "No bin assigned"))
     cols = max(1, int((width - 72) / max(180, max((70+9*units(s) for _, _, s in items), default=180))))
-    for i, (typ, key, title) in enumerate(items):
+    for i, (code, fill, title) in enumerate(items):
         x = 36 + (i % cols) * ((width-72)/cols)
         yy = y + 26 + (i // cols)*29
-        if typ == "fill":
-            el(legend, "rect", id=f"swatch-{i+1}", x=x, y=yy-8, width=32, height=16, fill=key, stroke=INK)
+        if fill:
+            el(legend, "rect", id="swatch-"+code, x=x, y=yy-8, width=32, height=16, fill=fill, stroke=INK)
         else:
-            edge_shape(legend, [(x, yy), (x+32, yy)], key or "unknown", typ=="uncertain")
-        label(legend, x+43, yy+5, title, 14)
+            kind = "unknown" if code == "uncertain" else code.removeprefix("edge-")
+            edge_shape(legend, [(x, yy), (x+32, yy)], kind, code == "uncertain", "legend-"+code)
+        label(legend, x+43, yy+5, title, 14, id="legend-"+code, data_caption=title)
     height = int(y + 30 + 29 * ceil(len(items)/cols))
     svg.attrib.update(width=str(width), height=str(height), viewBox=f"0 0 {width} {height}")
     bg.attrib.update(width=str(width), height=str(height))
