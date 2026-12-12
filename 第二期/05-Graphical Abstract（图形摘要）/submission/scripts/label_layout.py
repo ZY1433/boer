@@ -31,8 +31,14 @@ def advance(text, size, font):
 def wrap(text, width, size, font):
     if advance(text, size, font) <= width:
         return [text]
-    # Keep Latin identifiers intact, allow breaks between CJK characters.
-    words = re.findall(r"\s+|[\u3000-\u9fff]|[^\s\u3000-\u9fff]+", text)
+    # Break a long hyphenated word only when the intact word cannot fit.
+    # Preserve the hyphen and never split a signed value or a numeric range.
+    words = []
+    for token in re.findall(r"\s+|[\u3000-\u9fff]|[^\s\u3000-\u9fff]+",text):
+        if advance(token,size,font)>width:
+            words.extend(re.split(r"(?<=[A-Za-z]-)(?=[A-Za-z])",token))
+        else:
+            words.append(token)
     pieces = []
     current = ""
     for word in words:

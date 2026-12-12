@@ -4,6 +4,8 @@ Make a one-page scientific figure or revise an existing SVG. The workflow keeps 
 
 [Agent instructions](SKILL.md) · [Plan and result formats](references/interface.md) · [Synthetic example](examples/abstract.json)
 
+For paired measures, a sourced selection limit or an SVG with unnumbered bars, see [From a table to the page or the original chart](references/table-and-master.md). These options use the same dependencies.
+
 ## Run the example
 
 Use Python 3.10 or newer. From this directory, with uv installed, run
@@ -19,7 +21,7 @@ Open `../ga-demo/output/initial/print/figure.png` and `../ga-demo/output/correct
 ## Use a new work order
 
 1. Inspect its contract and source files with `python -B scripts/read_case.py /input/case.json --find Results --find Table`. Identify the exact comparison, panel, unit, scope, and permitted changes.
-2. Choose **abstract** for a narrative with a chart or relationships, **build** for a custom diagram, or **edit** to retain the original SVG. See the [interface](references/interface.md) for PDF row and column selection, interval estimates, labeled inputs and synchronized bar revisions.
+2. Choose **abstract** for a narrative with a chart or relationships, **build** for a custom diagram, or **edit** to retain the original SVG. See the [interface](references/interface.md) for PDF selection, narrow print layouts, intervals and two-group comparisons. [Linked edits](references/linked-edits.md) covers synchronized bars, claims, legend checks and protected layers.
 3. Use `scripts/run.py make` with an actual plan and case field map. Each new revision gets an independent directory. Preserve the original inputs for later verification.
 4. Read the figure at final size. Compare claims to source passages, inspect the actual PDF, and verify the edits in context. Use `scripts/run.py finalize` on the reviewed result. Keep incomplete results and describe unresolved evidence when necessary.
 

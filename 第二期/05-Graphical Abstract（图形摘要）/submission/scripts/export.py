@@ -1,5 +1,6 @@
 """Render the SVG to a physical-size PDF and derive the PNG from that PDF."""
 import argparse
+import math
 import re
 import shutil
 import subprocess
@@ -23,6 +24,22 @@ def parts_in_points(length):
     return None
 
 
+def materialize_font_family(root):
+    # MuPDF can drop presentation attributes inherited from the root or a
+    # group. Expand only plain family declarations on the rendering copy.
+    if root.xpath("//*[local-name()='style']"):
+        return
+    for label in root.xpath("//*[local-name()='text' or local-name()='tspan']"):
+        if label.get("font-family"):
+            continue
+        for el in [label, *label.iterancestors()]:
+            if re.search(r"(?:^|;)\s*font(?:-family)?\s*:",el.get("style",""),re.I):
+                break
+            if el.get("font-family"):
+                label.set("font-family",el.get("font-family"))
+                break
+
+
 def convert(src, pdf, backend):
     if backend == "inkscape":
         subprocess.run(["inkscape", str(src), f"--export-filename={pdf}"],
@@ -36,20 +53,33 @@ def convert(src, pdf, backend):
         # viewport in points and keep the document's coordinate system.
         tree = ET.parse(str(src), ET.XMLParser(resolve_entities=False, no_network=True))
         root = tree.getroot()
+        materialize_font_family(root)
         width, height = (parts_in_points(root.get(dim)) for dim in ("width", "height"))
         if width and height:
             if not root.get("viewBox"):
                 root.set("viewBox", f"0 0 {width/.75:g} {height/.75:g}")
             root.set("width", f"{width:.12g}pt")
             root.set("height", f"{height:.12g}pt")
-            document = fitz.open(stream=ET.tostring(tree), filetype="svg")
-        else:
-            document = fitz.open(str(src))
+        document = fitz.open(stream=ET.tostring(tree), filetype="svg")
         with document as svg:
             pdf.write_bytes(svg.convert_to_pdf())
 
 
-def inspect_pdf(pdf, png, dpi):
+def rendered_type(page, minimum):
+    spans = [s for s in page.get_texttrace() if s["type"]!=3 and s.get("opacity",1)>0
+             and any(not chr(c[0]).isspace() for c in s["chars"])]
+    if not spans:
+        return dict(status="review",minimum_pt=minimum,reason="No measurable live PDF text")
+    smallest = min(spans,key=lambda s:s["size"])
+    actual = smallest["size"]
+    status = "below_floor" if minimum and actual < minimum-.01 else "checked"
+    return dict(status=status,minimum_pt=minimum,smallest_pt=round(actual,3),
+                rendered_faces=sorted({s["font"] for s in spans}),
+                example="".join(chr(c[0]) for c in smallest["chars"])[:60],
+                bbox_pt=[round(x,2) for x in smallest["bbox"]])
+
+
+def inspect_pdf(pdf, png, dpi, minimum=None):
     try:
         import fitz
     except ImportError:
@@ -66,7 +96,8 @@ def inspect_pdf(pdf, png, dpi):
             cols = line.split()
             if len(cols) >= 7:
                 records.append({"name": cols[0], "embedded": cols[-5] == "yes"})
-        return [float(x) for x in size.groups()], records
+        return [float(x) for x in size.groups()], records, dict(
+            status="review",minimum_pt=minimum,reason="Verify type size visually or use PyMuPDF")
     with fitz.open(pdf) as doc:
         if len(doc) != 1:
             raise ValueError("expected one PDF page")
@@ -75,7 +106,7 @@ def inspect_pdf(pdf, png, dpi):
         fonts = []
         for xref, ext, typ, name, *_ in page.get_fonts():
             fonts.append({"name": name, "type": typ, "embedded": ext != "n/a" and bool(doc.extract_font(xref)[3])})
-        return [page.rect.width, page.rect.height], fonts
+        return [page.rect.width, page.rect.height], fonts, rendered_type(page,minimum)
 
 
 def main():
@@ -85,10 +116,13 @@ def main():
     parser.add_argument("--dpi", type=int, default=300)
     parser.add_argument("--require-font", help="require this PDF face, e.g. Helvetica")
     parser.add_argument("--require-embedded-fonts", action="store_true")
+    parser.add_argument("--min-font-pt",type=float)
     parser.add_argument("--backend", choices=("auto", "inkscape", "cairosvg", "pymupdf"), default="auto")
     args = parser.parse_args()
     if args.dpi <= 0:
         parser.error("dpi must be positive")
+    if args.min_font_pt is not None and not (0 < args.min_font_pt < math.inf):
+        parser.error("minimum font size must be positive and finite")
     src = args.svg.resolve()
     svg = ET.parse(str(src), ET.XMLParser(resolve_entities=False, no_network=True)).getroot()
     expected = [parts_in_points(svg.get(dim)) for dim in ("width", "height")]
@@ -105,7 +139,11 @@ def main():
             with TemporaryDirectory(dir=args.out) as work:
                 pdf, png = Path(work)/"figure.pdf", Path(work)/"figure.png"
                 convert(src, pdf, backend)
-                size, fonts = inspect_pdf(pdf, png, args.dpi)
+                size, fonts, type_check = inspect_pdf(pdf, png, args.dpi,args.min_font_pt)
+                log["type_check"] = type_check
+                if type_check["status"]=="below_floor":
+                    raise ValueError(f"PDF font {type_check['smallest_pt']} pt below {args.min_font_pt} pt "
+                                     f"at {type_check['example']!r}")
                 if svg.get("data-check-live-text") == "true":
                     def compact(value):
                         return "".join(unicodedata.normalize("NFKC", value).split())
@@ -149,7 +187,8 @@ def main():
     if log["status"] == "needs_layout_fix":
         sys.exit(f"Layout issues in rendered preview; see {args.out/'export-check.json'}")
     if log["status"] != "rendered":
-        sys.exit(f"No usable export; see {args.out/'export-check.json'}")
+        detail = log["attempts"][-1]["error"][:240] if log["attempts"] else "no renderer"
+        sys.exit(f"No usable export. {detail}. See {args.out/'export-check.json'}")
 
 
 if __name__ == "__main__":

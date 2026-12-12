@@ -85,12 +85,27 @@ def execute(args):
                 facts["artifacts"].append(path.relative_to(args.out).as_posix())
             else:
                 register("audit",path)
-        if args.audit_map:
+        if args.mode=="edit" and spec.get("match_bars"):
+            from locate_bars import inspect
+            if args.audit_map:
+                raise ValueError("match_bars audits its inferred axes. Use explicit edits for a supplied map.")
+            atomic_json(stage/"audit.json",inspect(spec,args.materials,stage/"master/figure.svg"))
+            register("audit",stage/"audit.json")
+        elif args.mode=="abstract" and "pair" in spec["result"]:
+            from audit_pair import inspect_pair
+            if args.audit_map:
+                raise ValueError("paired charts use automatic row checks. Remove the separate bar map.")
+            atomic_json(stage/"audit.json",inspect_pair(stage/"master",args.materials))
+            register("audit",stage/"audit.json")
+        elif args.audit_map:
             if read_json(args.audit_map)["case_id"] != case["case_id"]:
                 raise ValueError("audit mapping belongs to another case")
             try:
+                comparison = []
+                if args.mode=="edit" and "conclusion" in spec.get("edit_checks",{}):
+                    comparison = ["--comparison-plan",args.plan]
                 call("audit_svg.py", args.audit_map, args.materials, stage/"audit.json",
-                     "--svg", stage/"master/figure.svg")
+                     "--svg", stage/"master/figure.svg",*comparison)
             finally:
                 register("audit", stage/"audit.json")
         elif args.mode == "abstract" and "chart" in spec["result"]:
@@ -102,11 +117,16 @@ def execute(args):
                 raise ValueError(f"comparison audit: {audit['issues'][0]}")
         try:
             options = ["--dpi", str(args.dpi), "--backend", args.backend]
+            if "min_font_pt" in spec:
+                options.extend(["--min-font-pt",str(spec["min_font_pt"])])
             if args.require_font:
                 options.extend(["--require-font", args.require_font])
             if args.require_embedded_fonts:
                 options.append("--require-embedded-fonts")
             call("export.py", stage/"master/figure.svg", stage/"print", *options)
+            check_type = read_json(stage/"print/export-check.json")["type_check"]
+            if check_type["status"]=="review" and "min_font_pt" in spec:
+                facts["uncertainty"].append(check_type["reason"])
         finally:
             for key, name in (("pdf","figure.pdf"), ("png","figure.png"), ("export_check","export-check.json")):
                 register(key, stage/"print"/name)

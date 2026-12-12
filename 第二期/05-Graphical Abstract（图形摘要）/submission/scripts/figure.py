@@ -173,7 +173,13 @@ def edit(spec, sources, root, checks):
     if xml.getroot().tag != f"{{{SVG}}}svg":
         raise ValueError("expected an SVG source")
     from audit_svg import revise_bars
-    changes = revise_bars(xml, spec, sources)
+    from edit_checks import comparison_for, verify
+    matched = []
+    if spec.get("match_bars"):
+        from locate_bars import apply
+        changes,matched = apply(xml,spec,sources)
+    else:
+        changes = revise_bars(xml, spec, sources)
     if not changes and not spec.get("changes"):
         raise ValueError("edit requires changes or bar_updates")
     for op in spec.get("changes", []):
@@ -194,7 +200,16 @@ def edit(spec, sources, root, checks):
         if field == "#text":
             if len(node):
                 raise ValueError("target the leaf tspan to preserve nested text")
-            audit_label(target, value, refs, sources, checks)
+            if value=="@comparison":
+                expected = spec.get("edit_checks",{}).get("conclusion",{}).get("id")
+                if not expected or node.get("id")!=expected:
+                    raise ValueError("@comparison needs its own edit_checks.conclusion target")
+                value, proof = comparison_for(spec,sources)
+                if not set(proof["refs"]).issubset(refs):
+                    raise ValueError("@comparison must cite both source rows")
+                checks.append(dict(target=target,status="calculated",**proof))
+            else:
+                audit_label(target, value, refs, sources, checks)
             node.text = value
         else:
             node.set(field, value)
@@ -210,8 +225,13 @@ def edit(spec, sources, root, checks):
                 raise ValueError(f"resolve nested or unsupported image dependency: {href}")
             node.set(key, f"data:{mime};base64," + base64.b64encode(asset.read_bytes()).decode("ascii"))
             assets.append({"href": href, "sha256": digest(asset), "action": "embedded original bytes"})
-    return xml, {"original": spec["original"], "original_sha256": digest(original),
-                 "changes": changes, "packaged_images": assets}
+    record = {"original":spec["original"], "original_sha256":digest(original),
+              "changes":changes, "packaged_images":assets}
+    if matched:
+        record["inferred_bars"] = matched
+    if "edit_checks" in spec:
+        record["edit_checks"] = verify(xml,original,spec,sources)
+    return xml,record
 
 
 def main():

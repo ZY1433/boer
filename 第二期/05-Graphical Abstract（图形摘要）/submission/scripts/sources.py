@@ -43,12 +43,22 @@ def resolve_sources(spec, root):
                 raise ValueError(f"{key}: table needs one PDF file and a page; use a separate key for prose")
             entry.update(table_cell(path, item, hashes[path]))
         elif "select" in item:
-            field, value = item["select"]
+            selection = item["select"]
+            if isinstance(selection,dict):
+                criteria = selection
+            else:
+                field,value = selection
+                criteria = {field:value}
+            if not criteria or not all(isinstance(v,str) for v in criteria.values()):
+                raise ValueError(f"{key}: use one or more exact string field matches")
             with path.open(encoding="utf-8-sig", newline="") as stream:
                 rows = csv.DictReader(stream, delimiter="\t" if path.suffix.lower() == ".tsv" else ",")
                 if not rows.fieldnames or len(set(rows.fieldnames)) != len(rows.fieldnames):
                     raise ValueError(f"{key}: missing or duplicate column")
-                matches = [(rows.line_num, row) for row in rows if row[field] == value]
+                if not criteria.keys()<=set(rows.fieldnames):
+                    raise ValueError(f"{key}: unknown selector column")
+                matches = [(rows.line_num,row) for row in rows
+                           if all(row[field]==value for field,value in criteria.items())]
             if len(matches) != 1:
                 raise ValueError(f"{key}: expected one row for {item['select']}, found {len(matches)}")
             entry["line_end"], entry["row"] = matches[0]

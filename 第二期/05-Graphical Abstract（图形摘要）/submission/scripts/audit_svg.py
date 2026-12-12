@@ -7,7 +7,7 @@ import re
 import sys
 
 from lxml import etree as ET
-from comparison import number, rows_for
+from comparison import number, rows_for, summary
 from quantities import audit_label
 from sources import digest, input_path, read_json, resolve_sources, source_ids, write_json
 
@@ -184,11 +184,19 @@ def inspect_chart(master, materials):
             checks.append(dict(id=key, source=ref, displayed=row["display"], coordinates=coords))
         except (ValueError, TypeError, KeyError) as exc:
             errors.append(dict(target=key, issue=str(exc)))
+    conclusion = spec["conclusion"]
+    if conclusion.get("compare") == "two_groups":
+        sentence,proof = summary(spec["result"]["chart"],source,conclusion.get("direction","higher"),
+                                 conclusion.get("gap",False),spec.get("language","en"))
+        words = xml.xpath("//*[@id='conclusion']//*[local-name()='text']/text()")
+        if (compact("".join(words)) != compact(sentence+conclusion["scope"]["text"])
+                or ledger["elements"]["conclusion"].get("comparison") != proof):
+            errors.append(dict(target="conclusion",issue="comparison or scope differs from source plan"))
     return dict(case_id=spec["case_id"], svg_sha256=digest(path), scale=ledger["scale"],
                 mark_checks=checks, issues=errors, status="issues" if errors else "checked")
 
 
-def inspect(spec, root, svg_path=None):
+def inspect(spec, root, svg_path=None, comparison_plan=None):
     path = svg_path if svg_path is not None else input_path(root, spec["original"])
     xml = ET.parse(str(path), ET.XMLParser(resolve_entities=False, no_network=True))
     if xml.getroot().tag != SVG+"svg":
@@ -200,6 +208,20 @@ def inspect(spec, root, svg_path=None):
             raise ValueError(f"ambiguous or missing SVG id: {key}")
         source_ids({"refs":refs}, sources)
     checks, errors = [], reference_issues(xml.getroot())
+    finding = None
+    if comparison_plan is not None:
+        from edit_checks import comparison_for, label as read_label, node
+        if comparison_plan["case_id"]!=spec["case_id"]:
+            raise ValueError("comparison plan belongs to a different case")
+        key = comparison_plan["edit_checks"]["conclusion"]["id"]
+        finding = node(xml,key)
+        expected, proof = comparison_for(comparison_plan,sources)
+        if key in assignments and not set(proof["refs"]).issubset(assignments[key]):
+            raise ValueError(f"{key}: comparison audit needs both source rows")
+        if read_label(xml,key) != " ".join(expected.split()):
+            errors.append(dict(target=key,issue=f"expected conclusion {expected}"))
+        else:
+            checks.append(dict(target=key,status="calculated",**proof))
     bars = []
     for bar in spec.get("bars", []):
         try:
@@ -207,6 +229,8 @@ def inspect(spec, root, svg_path=None):
         except (KeyError, ValueError, TypeError) as exc:
             errors.append({"target":bar.get("id"), "issue":str(exc)})
     for label in xml.iter(SVG+"text"):
+        if label is finding:
+            continue
         chain = [label, *label.iterancestors()]
         if any(el.tag in (SVG+"defs", SVG+"clipPath", SVG+"mask") or el.get("display") == "none"
                for el in chain):
@@ -236,8 +260,10 @@ def main():
     p.add_argument("sources",type=Path)
     p.add_argument("report",type=Path)
     p.add_argument("--svg", type=Path, help="audit the delivered master against this mapping")
+    p.add_argument("--comparison-plan",type=Path,help="recompute the linked sentence from audit rows")
     args = p.parse_args()
-    report = inspect(read_json(args.spec), args.sources, args.svg)
+    plan = read_json(args.comparison_plan) if args.comparison_plan else None
+    report = inspect(read_json(args.spec), args.sources, args.svg,plan)
     if args.report.exists():
         raise ValueError("report path already exists; use a new version")
     args.report.parent.mkdir(exist_ok=True,parents=True)

@@ -55,6 +55,10 @@ def evidence_fragments(entry):
             yield value + " " + (head[1] or head[2])
         elif col.casefold() in {"value", "measurement", "数值"}:
             yield value + " " + (row.get("unit") or row.get("单位") or "")
+        elif col in {"low","high"} and all(row.get(k) for k in ("low","high","value","interval","unit")):
+            # Use the same interval schema as the chart reader, and respect
+            # a separately specified end-point unit instead of assuming one.
+            yield value+" "+(row.get(col+"_unit",row["unit"]) or "")
 
 
 def equivalent_value(number, unit, available):
