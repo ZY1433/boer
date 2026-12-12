@@ -267,6 +267,31 @@ class PathwayTests(unittest.TestCase):
                 self.assertTrue(level < min(b.y0 for b in boxes[:len(nodes)]) or
                                 level > max(b.y1 for b in boxes[:len(nodes)]))
 
+    def test_long_node_text_fits_actual_pdf_without_clipping_or_resizing(self):
+        import fitz
+        wide = "AMMWMWMABCXYZ0123"
+        reading = "Condition B · 0.82 ± 0.15 relative units"
+        names = ["上游信号 α", wide, "标记单元 γ"]
+        for n, name in zip(self.model["nodes"], names):
+            n["label"] = name
+        self.model["nodes"][1].update(value=reading, kind="synthetic output complex subtype")
+        rc, audit = self.run_case("draw", self.model, "wide")
+        self.assertEqual((rc, audit["status"]), (0, "rendered"), audit)
+        svg = ET.parse(self.root/"wide/figure.svg")
+        self.assertEqual(svg.find(".//*[@id='label1-node-b']").get("font-size"), "17")
+        self.assertEqual(svg.find(".//*[@id='value-node-b']").text, reading)
+        with fitz.open(self.root/"wide/figure.pdf") as pdf:
+            page = pdf[0]
+            scale = page.rect.width / float(svg.getroot().get("width"))
+            for n in self.model["nodes"]:
+                rect = svg.find(f".//*[@id='shape-node-{n['id']}']")
+                x, y, w, h = [float(rect.get(k))*scale for k in ("x","y","width","height")]
+                bounds = fitz.Rect(x+3, y, x+w-3, y+h)
+                for expected in [n["label"]] + ([reading, n["kind"]] if n["id"] == "b" else []):
+                    [box] = page.search_for(expected)
+                    self.assertTrue(bounds.contains(box), (expected, bounds, box))
+        self.assertTrue(audit["diagram"]["edges"]["rb"]["geometry_ok"])
+
     def test_directed_topology_excludes_binding_and_unconfirmed_links(self):
         links = [
             ("ab", "r", "b", "activation"), ("ba", "b", "r", "inhibition"),

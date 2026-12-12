@@ -1,5 +1,6 @@
 """Render a reviewed, source-bound mechanism model to editable SVG."""
 from collections import defaultdict
+from functools import partial
 from math import hypot, ceil, isfinite
 import re
 import unicodedata
@@ -25,8 +26,8 @@ STYLES = {
 }
 INK = "#1e3448"
 UNBINNED = "#e5e7eb"
-W, H = 188, 76
-DX = 286
+MIN_WIDTH, H = 188, 76
+MIN_GAP = 98
 
 
 def el(parent, tag, **attrs):
@@ -61,6 +62,23 @@ def numeric_bins(scale, sources):
 
 def units(s):
     return sum(2 if unicodedata.east_asian_width(c) in "WF" else 1 for c in s)
+
+
+def text_width(text, size):
+    """Estimate glyph advances before routing, without requiring an installed font."""
+    em = 0
+    for ch in str(text):
+        if unicodedata.combining(ch):
+            continue
+        if unicodedata.east_asian_width(ch) in "WF" or ch in "MW@%":
+            em += 1
+        elif ch in " .,:;|!'iltI":
+            em += .34
+        elif ch.isupper() or ch in "mw":
+            em += .8
+        else:
+            em += .6
+    return ceil(em*size)
 
 
 def wrap(s, limit):
@@ -124,9 +142,9 @@ def crosses(p, q, center, width, height):
     return lo < hi
 
 
-def port(c, dest, h):
+def port(c, dest, h, width):
     dx, dy = dest[0] - c[0], dest[1] - c[1]
-    factor = max(abs(dx) / (W / 2 + 2), abs(dy) / (h / 2 + 2))
+    factor = max(abs(dx) / (width / 2 + 2), abs(dy) / (h / 2 + 2))
     if factor == 0:
         raise ValueError("edge needs a distinct bend or endpoint")
     return (c[0] + dx / factor, c[1] + dy / factor)
@@ -144,9 +162,10 @@ def transport_route(edge, nodes, lanes):
     return None
 
 
-def column_layout(edges, positions, ports):
+def column_layout(edges, positions, ports, node_width):
     """Reserve space for the actual label in each inter-column gap."""
     gaps = {}
+    step = node_width + MIN_GAP
     for key, edge in edges.items():
         lane, a = positions[edge["from"]]
         other_lane, b = positions[edge["to"]]
@@ -154,16 +173,16 @@ def column_layout(edges, positions, ports):
             continue
         text = edge.get("label", STYLES[edge["kind"]][0])
         turn = ports[key][3] if key in ports else 0
-        spacing = W + turn + ceil(units(text)*7.1) + 12
+        spacing = node_width + turn + ceil(units(text)*7.1) + 12
         index = min(a,b)
-        gaps[index] = max(gaps.get(index, DX), spacing)
+        gaps[index] = max(gaps.get(index, step), spacing)
     columns = sorted({col for lane, col in positions.values()})
     offsets = {}
     extra = 0
     for col in columns:
-        offsets[col] = 154 + DX*col + extra
-        extra += gaps.get(col, DX) - DX
-    return offsets, max(760, 140 + DX*(columns[-1]+1) + extra)
+        offsets[col] = 60 + node_width/2 + step*col + extra
+        extra += gaps.get(col, step) - step
+    return offsets, max(760, 140 + step*(columns[-1]+1) + extra)
 
 
 def draw(model, sources):
@@ -185,6 +204,7 @@ def draw(model, sources):
         if lane.get("kind") in {"compartment", "membrane"}:
             evidence(lane, sources)
     occupied = defaultdict(set)
+    node_width = MIN_WIDTH
     for key, n in nodes.items():
         evidence(n, sources)
         if n["lane"] not in lanes or type(n["column"]) is not int or n["column"] < 0:
@@ -211,13 +231,19 @@ def draw(model, sources):
             occupied[n["lane"]].add(col)
         cells[n["lane"], col].append(key)
         lines[key] = wrap(n["label"], 17)
+        # A common width keeps box size independent of scientific values.
+        value = reading.text if reading else n.get("value", "")
+        widest = max(text_width(n["kind"], 12), text_width(value, 13),
+                     *(text_width(line, 17) for line in lines[key]))
+        node_width = max(node_width, widest + 20)
         heights[key] = H + 22 * (len(lines[key]) - 1)
     for key, edge in edges.items():
         if edge["kind"] not in STYLES:
             raise ValueError(f"{key}: unknown relation type")
     slots = parallel_slots(edges)
     positions, ports = branch_ports(cells, edges, slots, heights)
-    offsets, width = column_layout(edges, positions, ports)
+    offsets, width = column_layout(edges, positions, ports, node_width)
+    clip = partial(port, width=node_width)
     svg = ET.Element("svg", {"xmlns": "http://www.w3.org/2000/svg", "font-family": model.get("font", "sans-serif")})
     svg.set("data-generator", "draw-evidence-pathway")
     el(svg, "title", id="drawing-title").text = model["title"]
@@ -294,11 +320,11 @@ def draw(model, sources):
         kind = n["kind"].casefold()
         radius = {"gene": 2, "基因": 2, "metabolite": h/2, "代谢物": h/2,
                   "small molecule": h/2, "小分子": h/2}.get(kind, 12)
-        el(g, "rect", id="shape-node-"+key, x=x-W/2, y=cy-h/2, width=W, height=h,
+        el(g, "rect", id="shape-node-"+key, x=x-node_width/2, y=cy-h/2, width=node_width, height=h,
            rx=radius, fill=fill, stroke=INK, stroke_width=1.6)
         if kind in {"complex", "protein complex", "复合物", "蛋白复合物"}:
-            el(g, "rect", id="outline-node-"+key, x=x-W/2+4, y=cy-h/2+4,
-               width=W-8, height=h-8, rx=9, fill="none", stroke=color)
+            el(g, "rect", id="outline-node-"+key, x=x-node_width/2+4, y=cy-h/2+4,
+               width=node_width-8, height=h-8, rx=9, fill="none", stroke=color)
         label(g, x, cy-h/2+19, n["kind"], 12, id="kind-node-"+key, text_anchor="middle", fill=color)
         for i, line in enumerate(lines[key]):
             style = {"font_style":"italic"} if kind in {"gene", "基因"} else {}
@@ -307,7 +333,7 @@ def draw(model, sources):
         if value is not None:
             label(g, x, cy+h/2-8, value, 13, id="value-node-"+key, text_anchor="middle", fill=color)
     used = {}
-    label_obstacles = [(k, (x-W/2, cy-heights[k]/2, x+W/2, cy+heights[k]/2))
+    label_obstacles = [(k, (x-node_width/2, cy-heights[k]/2, x+node_width/2, cy+heights[k]/2))
                        for k, (x, cy) in centers.items()]
     for group in compartments:
         heading = group.find("text")
@@ -334,9 +360,9 @@ def draw(model, sources):
             g.set("data-review", "location-unresolved")
             g.set("data-review-note", location_issue)
         shown_kind = "unknown" if location_issue else kind
-        preferred = branch_path(ports[key], a, centers, W) if key in ports else None
-        route, hits, overlaps = route_edge(e, slots[key], centers, heights, W, (width, y),
-                                          crosses, port, strokes, preferred)
+        preferred = branch_path(ports[key], a, centers, node_width) if key in ports else None
+        route, hits, overlaps = route_edge(e, slots[key], centers, heights, node_width, (width, y),
+                                          crosses, clip, strokes, preferred)
         for other, length in overlaps.items():
             warnings.append(f"{key} shares {length:.2f} SVG units with edge {other}; adjust via or columns")
         g.set("data-symbol", shown_kind)
