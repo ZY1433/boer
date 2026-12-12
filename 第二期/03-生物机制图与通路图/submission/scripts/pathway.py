@@ -48,7 +48,8 @@ def main():
         target = args.out / "figure.svg"
         target.write_bytes(svg)
         write_json(args.out / "model.json", model)
-        report.update(status="partial", artifacts=["figure.svg", "model.json"], svg_sha256=digest(target))
+        report.update(status="partial", artifacts=["figure.svg", "model.json"],
+                      svg_sha256=digest(target), model_sha256=digest(args.out/"model.json"))
         render_report = export(target, args.dpi)
         report["export"] = render_report
         report["artifacts"].extend(["figure.png", "figure.pdf"])
