@@ -62,6 +62,31 @@ class SourceTests(unittest.TestCase):
             with self.subTest(item=item), self.assertRaisesRegex(ValueError,"rendered source refs differ"):
                 verify(self.spec,xml,EXAMPLE)
 
+    def test_visible_ink_and_labels_must_match(self):
+        routes,_,_ = build(self.spec)
+        mutations = [
+            ("R1","/*[local-name()='path']","remove",None),
+            ("R1","/*[local-name()='path']","d","M 0,0"),
+            ("F1","","display","none"),
+            ("F1","/*[local-name()='polyline']","stroke","#ff0000"),
+            ("tank","","transform","translate(0 15)"),
+            ("pump.text.1","","text","Wrong pump"),
+            ("layer.connections","","style","opacity:0"),
+            ("layer.legend","/*[local-name()='text'][1]","text","Gas"),
+        ]
+        for key, selector, field, value in mutations:
+            with self.subTest(key=key,field=field):
+                xml = render(self.spec,routes)
+                target, = xml.xpath("//*[@id=$key]"+selector,key=key)
+                if field == "remove":
+                    target.getparent().remove(target)
+                elif field == "text":
+                    target.text = value
+                else:
+                    target.set(field,value)
+                with self.assertRaisesRegex(ValueError,key):
+                    verify(self.spec,xml,EXAMPLE)
+
     def test_wrong_quantity_and_unit(self):
         for value in ("21 mL/min","12 L/min"):
             self.spec["nodes"][1]["lines"][-1] = value

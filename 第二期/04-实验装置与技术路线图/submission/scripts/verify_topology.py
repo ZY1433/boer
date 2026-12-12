@@ -7,6 +7,7 @@ from itertools import pairwise
 from pathlib import Path
 
 from lxml import etree as ET
+from draw import render
 from model import table_check
 from routing import SIDES, clear, node_ports
 from sources import read_json
@@ -37,7 +38,9 @@ def verify_references(xml):
 
 
 def points(element):
-    coords = list(map(float, element.get("points","").replace(","," ").split()))
+    # Keep integer coordinates for deterministic replay of both paths and labels.
+    coords = [int(v) if v.lstrip("-").isdigit() else float(v)
+              for v in element.get("points","").replace(","," ").split()]
     if len(coords) % 2 or not all(math.isfinite(v) for v in coords):
         raise ValueError("invalid SVG coordinates")
     return list(zip(coords[::2],coords[1::2]))
@@ -45,6 +48,24 @@ def points(element):
 
 def near(a,b):
     return math.dist(a,b) < .01
+
+
+def check_drawing(actual, expected, owner="figure"):
+    """Check the generated SVG dialect, including visible strokes and enclosing groups."""
+    owner = expected.get("id", owner)
+    if actual.tag != expected.tag:
+        raise ValueError(f"{owner}: unexpected drawing element, expected {ET.QName(expected).localname}")
+    if actual.attrib != expected.attrib:
+        keys = set(actual.attrib) | set(expected.attrib)
+        changed = sorted(k for k in keys if actual.get(k) != expected.get(k))
+        raise ValueError(f"{owner}: {ET.QName(expected).localname} differs in {changed}")
+    if (actual.text or "").strip() != (expected.text or "").strip():
+        raise ValueError(f"{owner}: visible text or title differs from recipe")
+    children = [child for child in actual if isinstance(child.tag, str)]
+    if len(children) != len(expected):
+        raise ValueError(f"{owner}: missing or extra drawing elements")
+    for child, reference in zip(children, expected):
+        check_drawing(child, reference, owner)
 
 
 def verify(spec, xml, root):
@@ -65,6 +86,7 @@ def verify(spec, xml, root):
     edges = {e["id"]:e for e in spec["edges"]}
     if sorted(e.get("id") for e in groups) != sorted(edges):
         raise ValueError("rendered connection IDs differ from recipe")
+    routes = {}
     for g in groups:
         name = g.get("id")
         edge = edges[name]
@@ -77,6 +99,7 @@ def verify(spec, xml, root):
         if len(lines) != 1:
             raise ValueError(f"{name}: expected one connection centerline")
         coords = points(lines[0])
+        routes[name] = coords
         start,end = ports[edge["from"]],ports[edge["to"]]
         if len(coords)<2 or not near(coords[0],start.surface) or not near(coords[-1],end.surface):
             raise ValueError(f"{name}: rendered endpoints differ from source ports")
@@ -100,7 +123,11 @@ def verify(spec, xml, root):
         tip,left,right = triangle
         if any((tip[0]-p[0])*dx+(tip[1]-p[1])*dy <= 0 for p in (left,right)):
             raise ValueError(f"{name}: reversed arrowhead")
-    return {"checked_edges":len(edges),"source_table":table}
+    # The routing check above allows different valid paths. Reconstruct the visible
+    # ink along those paths; a dashed line's non-painting polyline is not proof of ink.
+    check_drawing(xml.getroot(), render(spec, routes).getroot())
+    return {"checked_edges":len(edges), "checked_nodes":len(units), "source_table":table,
+            "drawing_check":"generated SVG shapes, labels, strokes, arrows and legend matched"}
 
 
 if __name__ == "__main__":
