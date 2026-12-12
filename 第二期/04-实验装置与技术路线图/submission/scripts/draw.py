@@ -95,8 +95,11 @@ def shape(group, n):
              id=f"{n['id']}.text.{i+1}",font_weight="bold" if i==0 else "normal")
 
 
-def stroke(group, points, kind):
-    color, dash, _ = STYLES[kind]
+def stroke(group, points, kind, color=None):
+    default, dash, _ = STYLES[kind]
+    color = default if color is None else color
+    if not re.fullmatch(r"#[0-9a-fA-F]{6}", color):
+        raise ValueError(f"{kind}: use a six-digit hex flow color")
     mark(group,"polyline",points=" ".join(f"{x},{y}" for x,y in points),
          fill="none",stroke="none" if dash else color,stroke_width=2.6,stroke_linejoin="round")
     if dash:
@@ -130,6 +133,9 @@ def render(spec,routes):
     x0,y0 = min(x for x,y in coords)-24, min(y for x,y in coords)-78
     right,bottom = max(x for x,y in coords)+24,max(y for x,y in coords)+26
     kinds = list(dict.fromkeys(e["kind"] for e in spec["edges"]))
+    colors = spec.get("flow_colors", {})
+    if set(colors) - set(STYLES):
+        raise ValueError("unknown flow type in flow_colors")
     legend = [(kind,spec.get("legend",{}).get(kind, STYLES[kind][2])) for kind in kinds]
     multiport = set()
     for node in spec["nodes"]:
@@ -168,7 +174,7 @@ def render(spec,routes):
         group = mark(wires,"g",id=e["id"],data_from=e["from"],data_to=e["to"],
                      data_kind=e["kind"],data_sources=" ".join(e["refs"]))
         points = routes[e["id"]]
-        stroke(group,points,e["kind"])
+        stroke(group,points,e["kind"],colors.get(e["kind"]))
         mark(group,"title").text = f"{e['from']} → {e['to']}   {e.get('label','')}"
         if e["id"] in captions:
             # A short reference sits beside a wire. Its full description stays in the key.
@@ -198,7 +204,7 @@ def render(spec,routes):
     mark(key,"line",x1=x0+20,x2=x0+w-20,y1=bottom,y2=bottom,stroke="#c3d2d4")
     sx = x0+24
     for kind,value in legend:
-        stroke(key,[(sx,bottom+21),(sx+28,bottom+21)],kind)
+        stroke(key,[(sx,bottom+21),(sx+28,bottom+21)],kind,colors.get(kind))
         text(key,sx+35,bottom+25,value,13)
         sx += width(value,13)+62
     for i,(ref,caption) in enumerate(captions.items()):

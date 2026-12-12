@@ -17,6 +17,7 @@ from draw import fit_lines, render
 from model import analyze
 from routing import node_ports
 from sources import read_json, resolve_sources
+from svg_edit import assign, edit, verify_scope
 from stage_layout import place_stages
 from verify_topology import verify
 from compare_checks import variants
@@ -254,6 +255,11 @@ class DeliveryTests(unittest.TestCase):
             revised = ET.parse(str(root/"second/figure.svg"))
             label = revised.xpath("//*[@id='pump.text.1']")[0]
             self.assertEqual(label.text,"Feed pump")
+            title = revised.xpath("//*[@id='pump']/*[local-name()='title']")[0]
+            self.assertEqual(title.text,"pump | Feed pump · 12 mL/min")
+            scope = read_json(root/"second/provenance.json")["record"]["scope_check"]
+            self.assertEqual(scope,{"restored_original":True,"field_edits":2,"generated_flow_check":True})
+            title.text = title.text.replace("Feed pump","Loop pump")
             label.text = "Loop pump"
             self.assertEqual(ET.tostring(xml,method="c14n"),ET.tostring(revised,method="c14n"))
             edit["changes"][0]["before"] = "other"
@@ -261,6 +267,38 @@ class DeliveryTests(unittest.TestCase):
             bad = run(job,first,root/"bad")
             self.assertNotEqual(bad.returncode,0)
             self.assertEqual(read_json(root/"bad/result.json")["status"],"partial")
+
+    def test_generated_recolor_and_malformed_ink(self):
+        spec = read_json(EXAMPLE/"loop.json")
+        xml = render(spec, build(spec)[0])
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            xml.write(str(root/"figure.svg"),encoding="utf8")
+            sources = {"req":{"excerpt":"Change all return strokes to purple."}}
+            recolor = {"kind":"return","field":"flow-color","before":"#9d5426",
+                       "after":"#93249e","refs":["req"]}
+            job = {"original":"figure.svg","changes":[recolor]}
+            revised, record = edit(job,sources,root,[])
+            self.assertEqual(record["scope_check"]["field_edits"],4)
+            self.assertEqual(record["changes"][0]["targets"],["layer.legend","R1"])
+            verify({**spec,"flow_colors":{"return":"#93249e"}},revised,EXAMPLE)
+            for tag,field,after in [("path","d","M 0,0"), ("polyline","stroke","#93249e")]:
+                xpath = f"//*[@id='R1']/s:{tag}"
+                before = xml.xpath("//*[@id='R1']/*[local-name()=$tag]",tag=tag)[0].get(field)
+                job["changes"] = [dict(xpath=xpath, field=field, before=before,after=after,refs=["req"])]
+                with self.assertRaisesRegex(ValueError,"R1"):
+                    edit(job,sources,root,[])
+
+    def test_scope_detects_unrecorded_edits_in_foreign_svg(self):
+        source = ET.ElementTree(ET.fromstring(b'<svg xmlns="http://www.w3.org/2000/svg"><g>'
+                                               b'<text>old</text><text>untouched</text></g></svg>'))
+        revised = copy.deepcopy(source)
+        undo = []
+        assign(revised.getroot()[0][0],"#text","new",undo)
+        verify_scope(source,revised,undo)
+        revised.getroot()[0][1].set("opacity","0")
+        with self.assertRaisesRegex(ValueError,"unrecorded"):
+            verify_scope(source,revised,undo)
 
     def test_submission_package(self):
         files = [p for p in BASE.rglob("*") if p.is_file()]
