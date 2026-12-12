@@ -15,8 +15,11 @@ from pptx.enum.text import MSO_AUTO_SIZE
 from pptx.util import Inches, Pt
 
 from charts import add_chart
+from comparisons import chart_review, table_bindings
+from measurements_grid import compare_title, visual_grid
+from template_marks import static_marks, apply_marks
 from native import insert, shape_at, visible_box_pt
-from pagination import number_blocks, number_holder, write_number
+from pagination import ensure_footer, number_blocks, number_holder, write_number
 from verify import verify
 from coverage_map import account_for_start
 from sources import check_claim, check_notes, checked_evidence, digest, index, open_template, read, write
@@ -55,7 +58,8 @@ def write_text(shape, lines, pt=None):
     frame.clear()
     frame.word_wrap = True
     frame.auto_size = MSO_AUTO_SIZE.NONE
-    for i, text in enumerate(lines):
+    # Paragraph.text would turn embedded newlines into soft breaks on save.
+    for i, text in enumerate(part for line in lines for part in line.split("\n")):
         p = frame.paragraphs[0] if i == 0 else frame.add_paragraph()
         p.text = text
         if pt:
@@ -96,6 +100,9 @@ def insert_visual(slide, target, spec, sources, entries):
             bounds = page.rect
             clip = fitz.Rect(bounds.width*x0, bounds.height*y0, bounds.width*x1, bounds.height*y1)
             pix = page.get_pixmap(matrix=fitz.Matrix(2, 2), clip=clip, alpha=False)
+            if not pix.width or not pix.height or pix.is_unicolor:
+                raise ValueError(f"{spec['evidence']}: blank or solid-color crop on PDF page {evidence['at']}; "
+                                 "check normalized bounds against the actual figure")
             scale = min(w / pix.width, h / pix.height)
             pw, ph = int(scale * pix.width), int(scale * pix.height)
             slide.shapes.add_picture(io.BytesIO(pix.tobytes("png")), x + (w-pw)//2, y + (h-ph)//2, pw, ph)
@@ -104,7 +111,7 @@ def insert_visual(slide, target, spec, sources, entries):
     return cells
 
 
-def make_slide(deck, spec, sources, entries, number, fill, starting):
+def make_slide(deck, spec, sources, entries, number, fill, starting, min_font_pt=None):
     master, layout = spec["layout"]
     if min(master, layout) < 0:
         raise ValueError("master/layout indices start at zero")
@@ -124,6 +131,12 @@ def make_slide(deck, spec, sources, entries, number, fill, starting):
         kind = block["kind"]
         cells, texts = [], []
         record = {"kind": kind, "box_pt": box, "binding": block, "shape_id": shape.shape_id}
+        requested = block.get("pt")
+        if (min_font_pt and kind in {"text","template_text","table","page_number"} and
+                ((type(requested) in (int,float) and 0 < requested < min_font_pt)
+                 or (requested is None and kind in {"page_number","template_text"}))):
+            block = {**block, "pt": min_font_pt}
+            record["font_change"] = {"requested_pt": requested, "applied_pt": min_font_pt}
         if kind == "text":
             claims = block["lines"]
             if not claims:
@@ -157,6 +170,7 @@ def make_slide(deck, spec, sources, entries, number, fill, starting):
             refs.extend(point_refs)
         elif kind == "table":
             cells = insert_visual(slide, shape, block, sources, entries)
+            record["table_bindings"] = table_bindings(block["rows"], entries)
             for row in block["rows"]:
                 for claim in row:
                     refs.extend(claim["refs"])
@@ -178,7 +192,7 @@ def make_slide(deck, spec, sources, entries, number, fill, starting):
             record["box_pt"] = [v / 12700 for v in geometry(created)]
         records.append({**record, "texts": texts, "cells": cells})
     notes = spec["notes"].strip()
-    if not notes or notes == title["text"]:
+    if (not notes and not spec.get("keep_notes_from")) or notes == title["text"]:
         raise ValueError("supply real speaker notes")
     unique = list(dict.fromkeys(refs + spec.get("speaking_refs", [])))
     notes, notes_issues = check_notes(notes, spec.get("speaking_refs", unique), entries)
@@ -196,16 +210,25 @@ def make_slide(deck, spec, sources, entries, number, fill, starting):
         src = starting.slides[page-1]
         if src.has_notes_slide and src.notes_slide.notes_text_frame is not None:
             original_notes.append(src.notes_slide.notes_text_frame.text)
+    if not notes and not any(t.strip() and t.strip() != title["text"] for t in original_notes):
+        raise ValueError("supply real speaker notes or retain substantive notes from the starting deck")
     frame.text = "\n\n".join(filter(None, [notes, *original_notes, "\n".join(locations)]))
     return {"slide": number, "role": spec.get("role"), "claim": title, "layout": slide.slide_layout.name,
             "layout_part": str(slide.slide_layout.part.partname), "seconds": spec["seconds"],
             "notes": frame.text, "notes_issues": notes_issues, "evidence": unique, "objects": records}
 
 
-def build(plan_path, out, page_numbers=None):
+def build(plan_path, out, page_numbers=None, min_font_pt=None, footer=None):
     plan = read(plan_path)
+    if isinstance(footer, str) and footer.strip():
+        plan["footer"] = footer.strip()
     if page_numbers is not None:
         plan["page_numbers"] = page_numbers
+    floors = [f for f in (min_font_pt, plan.get("min_font_pt")) if f is not None]
+    if floors:
+        if any(type(f) not in (int, float) or not math.isfinite(f) or f <= 0 for f in floors):
+            raise ValueError("min_font_pt must be a positive number of points; use min_render_pt on individual blocks for role-specific floors")
+        plan["min_font_pt"] = max(floors)
     slides = plan["slides"]
     if not slides or len(slides) != plan["slide_count"]:
         raise ValueError("slide count differs from plan constraints")
@@ -230,6 +253,7 @@ def build(plan_path, out, page_numbers=None):
     if mode not in {"generate", "fill"}:
         raise ValueError("mode must be generate or fill")
     fill = mode == "fill"
+    marks = static_marks(deck) if not fill and plan.get("preserve_template_marks", True) else []
     if fill:
         if len(deck.slides) != len(slides):
             raise ValueError("fill mode preserves the existing slide order and count")
@@ -240,8 +264,11 @@ def build(plan_path, out, page_numbers=None):
     pages = []
     for number, slide in enumerate(slides, 1):
         try:
+            ensure_footer(deck, plan, slide, number-1)
             slide = {**slide, "blocks": number_blocks(deck, plan, slide, number-1)}
-            pages.append(make_slide(deck, slide, sources, entries, number, fill, starting))
+            pages.append(make_slide(deck, slide, sources, entries, number, fill, starting, plan.get("min_font_pt")))
+            if marks:
+                apply_marks(deck.slides[number-1],marks,pages[-1])
         except (KeyError, AttributeError, TypeError, ValueError, IndexError) as exc:
             raise ValueError(f"slide {number}: {exc}") from exc
     out.mkdir(parents=True, exist_ok=True)
@@ -253,6 +280,24 @@ def build(plan_path, out, page_numbers=None):
         for page, actual in zip(pages, reopened.slides, strict=True):
             if page["notes"] != actual.notes_slide.notes_text_frame.text:
                 raise ValueError(f"slide {page['slide']}: notes changed on reopening")
+            visuals = {s.shape_id: s for s in actual.shapes if s.has_chart or s.has_table}
+            for obj in page["objects"]:
+                if obj["kind"] != "native" or obj["shape_id"] not in visuals:
+                    continue
+                shape = visuals[obj["shape_id"]]
+                refs = obj["binding"]["refs"]
+                grid = visual_grid(shape, refs, entries, sources)
+                compare_title(page["claim"]["text"], grid)
+                if shape.has_chart:
+                    citations = [(k, entries[k].get("quote", "")) for k in refs]
+                    review = chart_review(shape.chart, citations, page["claim"]["text"])
+                    if grid:
+                        review["grid"] = grid
+                        review["issues"].extend(grid["issues"])
+                        review["status"] = "conflict" if review["issues"] else grid["status"]
+                    obj["chart_review"] = review
+                elif grid:
+                    obj["table_review"] = grid
         replay = {**plan, "template": {**plan["template"], "path": str(template.resolve())},
                   "sources": {k: {"path": v["path"], "sha256": v["sha256"]} for k,v in sources.items()}}
         if starting is not None:
@@ -263,8 +308,8 @@ def build(plan_path, out, page_numbers=None):
               "template": plan["template"], "plan_sha256": digest(plan_path), "deck_sha256": digest(target),
               "pptx_version": pptx.__version__, "python_version": sys.version.split()[0],
               "pymupdf_version": fitz.VersionBind, "evidence": entries, "pages": pages,
-              "starting_objects": crosswalk, "page_numbers": plan.get("page_numbers"),
-              "uncertainty": plan["uncertainty"], "changes": plan["changes"]})
+              "starting_objects": crosswalk, "page_numbers": plan.get("page_numbers"), "min_font_pt": plan.get("min_font_pt"),
+              "footer": plan.get("footer"), "uncertainty": plan["uncertainty"], "changes": plan["changes"]})
         verify(stage/"replay.json", stage)
         for item in stage.iterdir():
             shutil.move(item, out/item.name)

@@ -12,6 +12,38 @@ def number_holder(shape):
             shape.placeholder_format.type == PP_PLACEHOLDER.SLIDE_NUMBER)
 
 
+def ensure_footer(deck, plan, spec, index):
+    """Use only an unambiguous template location. Always verify visibility after export."""
+    footer = plan.get("footer")
+    if not isinstance(footer, str) or not footer.strip():
+        return
+    text = footer.strip()
+    blocks = spec["blocks"]
+    if any(b["kind"] == "template_text" and b["text"].strip() == text for b in blocks):
+        return
+    master, layout = spec["layout"]
+    design = deck.slide_masters[master].slide_layouts[layout]
+    holders = [s for s in design.placeholders if s.placeholder_format.type == PP_PLACEHOLDER.FOOTER]
+    if len(holders) != 1:
+        return
+    holder = holders[0]
+    idx = holder.placeholder_format.idx
+    if any(b.get("slot") == idx for b in [spec["title"], *blocks]):
+        return
+    if plan.get("mode") == "fill":
+        existing = deck.slides[index].shapes
+        if any(s.has_text_frame and s.text.strip() == text for s in existing):
+            return
+        if any(s.is_placeholder and s.placeholder_format.idx == idx and
+               (not s.has_text_frame or s.text.strip() or any(b.get("shape_name") == s.name for b in blocks))
+               for s in existing):
+            return
+    if any(v is None for v in (holder.left, holder.top, holder.width, holder.height)):
+        return
+    blocks.append({"kind":"template_text", "slot":idx, "text":text})
+    plan.setdefault("changes", []).append(f"Slide {index+1}: added case footer in template slot {idx}.")
+
+
 def number_blocks(deck, plan, spec, index):
     blocks = list(spec["blocks"])
     policy = plan.get("page_numbers")
