@@ -1,0 +1,6 @@
+Fictional drawing exercise. R spans the membrane. A, B, C, D and E are in the cytoplasm.
+R recruits A. A activates B. B binds C. C activates D. D activates E.
+E inhibits A. D inhibits B. Both feedback links are required.
+E moves from cytoplasm to nucleus. The nuclear state is shown separately.
+A is a protein, B is a complex, C is a small molecule, D and E are proteins.
+Revision request for this example only: replace the label B with B (complex).

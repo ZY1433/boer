@@ -1,0 +1,35 @@
+{
+  "case_id": "fictional-feedback",
+  "title": "Illustrative network with two feedback loops",
+  "sources": [
+    {"id":"location","file":"feedback.txt","locator":"line 1","lines":[1,1],"quote":"R spans the membrane"},
+    {"id":"forward","file":"feedback.txt","locator":"line 2","lines":[2,2],"quote":"R recruits A. A activates B. B binds C. C activates D. D activates E."},
+    {"id":"return","file":"feedback.txt","locator":"line 3","lines":[3,3],"quote":"E inhibits A. D inhibits B."},
+    {"id":"move","file":"feedback.txt","locator":"line 4","lines":[4,4],"quote":"E moves from cytoplasm to nucleus."},
+    {"id":"types","file":"feedback.txt","locator":"line 5","lines":[5,5],"quote":"B is a complex, C is a small molecule"}
+  ],
+  "lanes": [
+    {"id":"mem","kind":"membrane","label":"Membrane","evidence":["location"]},
+    {"id":"cyt","kind":"compartment","label":"Cytoplasm","evidence":["location"]},
+    {"id":"nuc","kind":"compartment","label":"Nucleus","evidence":["move"]}
+  ],
+  "nodes": [
+    {"id":"r","kind":"receptor","label":"R","lane":"mem","column":0,"placement":"spanning","placement_evidence":["location"],"evidence":["location","forward"]},
+    {"id":"a","kind":"protein","label":"A","lane":"cyt","column":0,"evidence":["location","types"]},
+    {"id":"b","kind":"complex","label":"B","lane":"cyt","column":1,"evidence":["location","types"]},
+    {"id":"c","kind":"small molecule","label":"C","lane":"cyt","column":2,"evidence":["location","types"]},
+    {"id":"d","kind":"protein","label":"D","lane":"cyt","column":3,"evidence":["location","types"]},
+    {"id":"e","kind":"protein","label":"E","lane":"cyt","column":4,"evidence":["types","move"]},
+    {"id":"en","kind":"protein","label":"E","lane":"nuc","column":4,"evidence":["types","move"]}
+  ],
+  "edges": [
+    {"id":"ra","from":"r","to":"a","kind":"recruitment","evidence":["forward"]},
+    {"id":"ab","from":"a","to":"b","kind":"activation","evidence":["forward"]},
+    {"id":"bc","from":"b","to":"c","kind":"binding","evidence":["forward"]},
+    {"id":"cd","from":"c","to":"d","kind":"activation","evidence":["forward"]},
+    {"id":"de","from":"d","to":"e","kind":"activation","evidence":["forward"]},
+    {"id":"ea","from":"e","to":"a","kind":"inhibition","evidence":["return"]},
+    {"id":"db","from":"d","to":"b","kind":"inhibition","evidence":["return"]},
+    {"id":"entry","from":"e","to":"en","kind":"transport","from_lane":"cyt","to_lane":"nuc","evidence":["move"]}
+  ]
+}

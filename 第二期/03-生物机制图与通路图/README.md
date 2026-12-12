@@ -37,7 +37,24 @@ uv run --no-project python -m unittest discover -s tests -v
 
 本地复现使用 Python 3.14、PyMuPDF 1.27.2.3 和 jsonschema 4.26.0。150 DPI 简例得到 1560 × 577 像素 PNG 和 748.5 × 276.75 点的单页 PDF，并通过结果契约校验。
 
-## 83 分目标的本地验收
+## 与 72 分提交版的同工单对照
+
+[玻尔 155141](https://play.bohrium.com/api/attempts/155141) 正式得分 72。下表使用虚构的 [双反馈工单](submission/examples/feedback.txt)，在相同输入、150 DPI 和 PyMuPDF 后端下比较该版与当前本地版。旧脚本的 Git 树与归档提交包的 8 个脚本逐字节一致。
+
+| 复核项 | 155141 版 | 当前本地版 |
+| --- | --- | --- |
+| 两条反馈线共享的水平线段 | 572 个 SVG 坐标单位 | 0 |
+| 有独立 ID 的文本 | 0 / 32 | 32 / 32 |
+| 用节点 ID 将 B 改名为 B (complex) | 编辑失败 | PDF 中可检索到新标签 |
+| 修订图与原图像素差异 | 无修订图 | 1,357 个像素变化，节点范围外 0 个 |
+
+从本题目录运行下列命令，使用一个新输出目录。对照需要含历史脚本的 Git 仓库。输出包括原稿、修改后的 SVG、PDF、PNG、审计文件及 comparison.json。字体和渲染后端可能影响像素总数。验收检查改动实际发生且局限于目标节点。
+
+```bash
+uv run --no-project python tests/revision_replay.py --out local-edit
+```
+
+## 早期基线与公开论文验收
 
 2026 年 12 月 11 日核对同一题号的公开记录，两次已知最高分均为 83.00，均来自 11 月 13 日。这是跨分站同题参照。这里的旧版为本仓库 `d59ffa9`，新版绘图器为 `1ee3f03`；下列对照只度量本地工单。[官方记录 73244](https://play.bohrium.com/api/attempts/73244) · [官方记录 73876](https://play.bohrium.com/api/attempts/73876)
 
@@ -69,4 +86,4 @@ uv run --no-project python tests/acceptance.py --pdf source.pdf --out local-repl
 uv run --no-project python submission/scripts/pathway.py draw submission/examples/quantified.json --input-root submission/examples --out quantified-demo --dpi 150
 ```
 
-本次 14 项回归检查全部通过，其中 5 项新增检查覆盖记录定位、数值与单位冲突、缺测、带引号的 CSV 以及阈值处的十进制分箱。相同环境重跑了前述两份合成工单及 phyB-GFP 论文工单。
+回归测试还覆盖记录定位、数值与单位冲突、缺测、带引号的 CSV、阈值分箱、嵌套反馈、无编号文字修订、图例偏差与交付文件校验。

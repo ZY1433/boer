@@ -1,0 +1,9 @@
+{
+  "case_id": "fictional-feedback",
+  "sources": [
+    {"id":"request","file":"examples/feedback.txt","locator":"line 6","lines":[6,6],"quote":"replace the label B with B (complex)"}
+  ],
+  "changes": [
+    {"id":"node-b","op":"text","old":"B","new":"B (complex)","evidence":["request"]}
+  ]
+}

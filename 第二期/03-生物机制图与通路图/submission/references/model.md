@@ -1,4 +1,4 @@
-# 图稿模型与编辑接口 v1.0
+# 图稿模型与编辑接口 v1.1
 
 完整的最小模型见 [model.json](../examples/model.json)。输入为 UTF-8 JSON。稳定 ID 以英文字母开头，可含数字、下划线、点和短横线；显示名称可用 Unicode。脚本复制模型至运行产物，额外的物种、别名、证据类型和判断说明字段可保留供复核。
 
@@ -48,11 +48,22 @@ CSV/TSV 使用第一条记录作为表头。在来源的 `cell.match` 中按原�
 
 ### 保留原图的修订
 
-改图计划含 `case_id,sources,changes,uncertainty`。changes 按顺序执行，引用材料中的请求和科学依据。每个目标通过原有 ID 唯一定位。文字需定位到叶子 text 或 tspan，属性优先检查样式是否被 CSS 或 style 覆盖。下列对象仅示意请求格式。
+改图计划含 `case_id,sources,changes`，可选 `uncertainty`。changes 按顺序执行，引用请求和科学依据。用原有 ID 定位。无 ID 的纯文本可省略 id，以 old 精确匹配唯一的 text 或 tspan。重名时给出所在组的 id 限定搜索范围，组内仍重名则停止。属性修改前检查 CSS 或 style 的覆盖关系。
 
 ```json
 {"op":"text","id":"label-7","old":"S","new":"S (active)","evidence":["caption"]}
 ```
+
+本工具生成的 `node-b` 可直接用于单行改名或修改底色，分别定位到 `label1-node-b` 和 `shape-node-b`。多行标签逐行指定 `label1-node-b`、`label2-node-b` 等。修改底色填入实际旧色，六位十六进制新色会联动文字对比度。边的显示文字用 `label-edge-ab`，作用端点用 `tip-edge-ab`，无方向关系不设端点。带分箱或分类的底色应随模型和图例一同更新。复合物用双框，小分子用胶囊框，基因用近直角框和斜体，名称上方始终给出实体类型。
+
+在 Skill 根目录用两个新目录重放 [双反馈示例](../examples/feedback.txt)。第二步以当前目录为输入根目录，同时读取初稿与修订依据。
+
+```bash
+python scripts/pathway.py draw examples/feedback.json --input-root examples --out initial --dpi 150
+python scripts/pathway.py edit examples/relabel.json --input-root . --original initial/figure.svg --out revised --dpi 150
+```
+
+在新版 PDF 中查找 B (complex)，并核对两条抑制线仍分别回到 A 和 B。若初稿同目录有匹配 SVG 哈希的审计，修订审计的 `original_sources` 保留原图来源，`sources` 记录修订依据。像素框使用左上原点和右、下开区间。只有本工具生成且所有目标均为节点子元素时才推断局部区域。外部 SVG 报告整幅变化范围，图层及科学含义由审阅者确认。
 
 `attribute` 使用 `name,old,new`，新增属性时 old 为 null。`append` 在目标组中加入 new 中的 SVG 元素片段，新元素必须有独立 ID。改边时同时核对方向、端点、标签和图例。无 ID 的对象可在工作副本中根据唯一的层级路径增加 ID 并记录原稿哈希和定位。复杂图可直接在 DOM 上做有依据的局部修改，保留源格式、定义、层次和文本。按需使用已安装工具处理外部字体、剪裁、滤镜；检查实际预览中的效果。
 
@@ -64,6 +75,6 @@ PYTHONPATH=scripts python -c "from pathlib import Path; from render import expor
 
 ### 审计与恢复
 
-`audit.json` 记录模型输入哈希、来源文件和定位、警告、修改操作、导出后端、PDF 点数、PNG 像素、有效 DPI、实际耗时与产物哈希。模型描述每个要素；SVG 的 node-*、edge-*、lane-* 可与模型 ID 对照。编辑模式保留原稿 ID。rendered 表示导出成功，review_required 表示存在布局警告，partial 表示可交付源文件但导出遇阻，failed 表示当前工序未形成可用主图。Agent 另行判定科学任务的完成状态。
+`audit.json` 记录输入哈希、来源定位、警告、修改、后端、PDF 点数、PNG 像素、有效 DPI、耗时与产物哈希。成稿回读检查节点与图例填色、绑定读数、关系端点形状、线色与虚实线。图面 ID 对应 `diagram` 中的元素。rendered 表示已导出，review_required 表示存在待复核项，partial 表示源文件可用但后续步骤遇阻，failed 表示当前工序未形成可用主图。科学判断由 Agent 对照原文完成。
 
 新建不同的修订目录可以重复试画。若 PDF 文本层有连字或扫描图，渲染指定物理页复核，使用可辨认的图号、面板和位置作为视觉证据。若渲染器缺少字形，选环境中有目标字符的字体并重导出。图件多且密时优先按工单划分面板，保留跨面板指向并核对最终版面。

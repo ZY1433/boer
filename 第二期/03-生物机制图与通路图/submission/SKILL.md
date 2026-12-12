@@ -16,6 +16,8 @@ description: 从原论文、图注、数据表与改图工单生成或修订可�
 
 ## 生成或就地修订
 
+先对照工单列出必画的实体、关系、分支、反馈、图例项和必交文件。每项写下来源定位与预期图元 ID。初稿后用这份清单逐项检查漏画、方向和条件，尤其留意名称相同但区室、状态不同的实体。把仍需判断的项写进结果。贯穿多层的示例见 [双反馈模型](examples/feedback.json)。
+
 脚本需要 Python 3.10+。优先使用环境已安装的工具。PyMuPDF 和 jsonschema 的本地复现配置见 `requirements.txt`，可用 `uv pip install -r requirements.txt` 安装到已激活环境。图稿导出还支持已有的 Inkscape 或 CairoSVG。运行时无需下载词表或访问外部数据库。
 
 ```bash
@@ -23,7 +25,7 @@ S=/skills/weekly-skill
 python "$S/scripts/pathway.py" draw /app/work/model.json --input-root /input --out /app/output/figure --dpi 300
 ```
 
-收到现成 SVG 和修改指令时，先渲染原图作对照，改用以下入口。将路径和 DPI 改成工单的实际值。若要求初稿及修订稿，保留两个版本并分别记录哈希。
+收到现成 SVG 和修改指令时，保留原稿并使用以下入口。脚本用相同后端与 DPI 渲染前后两版，比较实际像素。将路径和 DPI 改成工单的实际值。若要求初稿及修订稿，保留两个版本并分别记录哈希。
 
 ```bash
 python "$S/scripts/pathway.py" edit /app/work/edits.json --input-root /input --original original.svg --out /app/output/revision --dpi 300
@@ -33,6 +35,9 @@ python "$S/scripts/pathway.py" edit /app/work/edits.json --input-root /input --o
 
 ## 看图、核对并交付
 
+1. 先读 `audit.json`。本工具生成的 SVG 提供 `diagram.nodes`、`edges` 和 `legend`。按工单逐边核对起终点、实际端点、虚实线、定位和证据。遇到 `shares` 时查看重合的两条边，先释放非必要的 `via` 再调整折点。复查图例色块与节点读数，数据变化时从更新后的原表和模型重绘。
+2. 改图时按 [修订工单](examples/relabel.json) 核对旧值。查看 `comparison.changed_pixels` 与 `changed_bounds_px`，局部改节点时检查 `outside_node_pixels`。像素无变化要检查是否命中了被覆盖的样式，越界则检查长标签、意外位移和相邻图元。外部 SVG 仍需按工单逐处核查图层及视觉差异。
+
 - 打开最终 PNG 和 PDF，查看实际字号、中文和希腊字母、分图边界、回路、交叉及图例；在原稿上做局部修改时并排检查改动处及外围区域。SVG 中试改一个副本的标签并重新导出。把实际检查过的对象与结果记入案例结果。自动报告只覆盖记录的机器检查。若 `audit.json` 提示边穿过节点，调整列、分组或折点再生成。
 - CSV/TSV 中的测量值按实体、条件和必要的重复编号唯一选行，在 `sources[].cell` 指定数值列和单位列，节点用 `measurement_source` 引用。标签与颜色由表中原值生成。检查 `audit.json` 中的实际记录号、列名、值、单位，并抽查阈值处的分箱。保留缺测代码和原因。原图语义与原论文冲突时，以工单指定的依据处理并登记差异。明确写出人工确认是已发生还是待确认。[带原表的示例模型](examples/quantified.json)
 - 填写 `/app/work/result-draft.json` 的**实际契约字段与类型**、原 case_id、主结果、要素证据、图稿相对路径、修改记录、状态和未解决项。结果引用输出目录中真实存在的文件。严格 schema 限制附加字段时将详单放在附件并用允许的字段引用。按工单整理最终名称和位置。默认命名可用以下命令校验和写入。
@@ -41,7 +46,7 @@ python "$S/scripts/pathway.py" edit /app/work/edits.json --input-root /input --o
 python "$S/scripts/finish.py" --case /input/case.json --draft /app/work/result-draft.json --audit /app/output/figure/audit.json --output /app/output/result.json
 ```
 
-编辑模式改用 revision 下的 audit。校验检查 case_id、契约及审计所列产物哈希。若工单要求不同命名、采用其他工具或契约用自然语言表达，按实际约定核查文件、字段与类型，直接写入并重读 result.json。保留真实渲染与核对证据。材料缺失、科学判断待确认、工具失败分别记录。导出失败时交付已生成 SVG、模型、审计、失败原因与受影响的格式，并将结果标为部分完成。
+编辑模式改用 revision 下的审计文件。校验检查 case_id、契约、成果路径及文件哈希。图稿路径相对于 result.json 所在目录，例如 `revision/figure.svg`。校验失败先修正引用、类型或版本并重跑。自然语言契约与其他工具产物按工单核实后写入并重读 result.json。分别记录材料缺失、科学判断待确认和工具失败。导出失败时保留已有 SVG、模型、审计、失败原因及受影响格式，按契约标记部分完成。
 
 本地最小调用示例见 [示例输入](examples/notes.txt) 和 [示例模型](examples/model.json)。从本 Skill 根目录执行以下命令。示意输出为 `demo/figure.svg` 中的无向结合线和虚线抑制横杠，以及对应 PDF、PNG、模型和审计记录。示例是虚构素材，仅说明接口。
 
