@@ -1,0 +1,9 @@
+condition,group,signal_mV,sd_mV,sem_mV,n
+Untreated control,Ref,10,1.2,0.6,4
+Untreated control,Test,11,1.2,0.6,4
+Solvent control,Ref,12,1.2,0.6,4
+Solvent control,Test,13,1.2,0.6,4
+Low-dose treatment,Ref,14,1.2,0.6,4
+Low-dose treatment,Test,15,1.2,0.6,4
+High-dose treatment,Ref,16,1.2,0.6,4
+High-dose treatment,Test,17,1.2,0.6,4

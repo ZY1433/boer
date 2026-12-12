@@ -4,6 +4,7 @@ from pathlib import Path
 import tempfile
 
 from chart import build, digest, load_json, verify_svg, write_json
+from bundle import verify_bundle
 
 
 def audit(bundle, source_root):
@@ -23,11 +24,9 @@ def audit(bundle, source_root):
         count = verify_svg(bundle / "figure.svg", expected)
         if (rerun / "figure.svg").read_bytes() != (bundle / "figure.svg").read_bytes():
             raise ValueError("Final SVG differs from deterministic replay of the recipe")
-        saved = load_json(bundle / "checks.json")
-        for name in ("figure.png", "figure.pdf", "figure.svg", "spec.json", "mapping.json"):
-            if digest(bundle / name) != saved["artifacts"][name]:
-                raise ValueError(f"Artifact changed since export: {name}")
+        saved = verify_bundle(bundle, ["figure.png", "figure.pdf", "figure.svg", "spec.json", "mapping.json"])
         return dict(status="pass", byte_identical_svg=True, verified_source_marks=count,
+                    warnings=saved.get("warnings", []),
                     reread_sources=sorted({p["source"] for p in expected}),
                     svg_sha256=digest(bundle / "figure.svg"))
 

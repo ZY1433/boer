@@ -1,0 +1,8 @@
+{
+  "style": {"size_mm": [85, 85], "font_pt": 9, "min_font_pt": 7, "dpi": 300, "png_mode": "RGB"},
+  "panels": [{
+    "kind": "bar", "source": "treatments.csv", "x": "condition", "y": "signal_mV",
+    "series": "group", "error": "sd_mV", "error_meaning": "±1 SD", "n": "n", "show_n": true,
+    "xlabel": "Condition", "ylabel": "Signal (mV)", "units": {"y": "mV"}, "ylim": [0, 22]
+  }]
+}

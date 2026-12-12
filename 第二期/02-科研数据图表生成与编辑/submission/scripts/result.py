@@ -1,10 +1,11 @@
 """Install the agent-authored case result after checking contract keys and actual files."""
 import argparse
-import hashlib
 import json
 import os
 from pathlib import Path
 import tempfile
+
+from bundle import verify_bundle
 
 
 def read(path):
@@ -28,6 +29,23 @@ def field_names(contract):
         if "type" not in contract and "$schema" not in contract:
             return set(contract)
     raise ValueError("Read the original output_contract and pass its field names via --fields")
+
+
+def output_references(draft):
+    """Only inspect explicit output collections. Source references need not live under /app/output."""
+    for key in ("files", "output_files", "artifacts"):
+        entries = draft.get(key, [])
+        if isinstance(entries, dict) and "path" not in entries:
+            entries = list(entries.values())
+        if not isinstance(entries, list):
+            entries = [entries]
+        for item in entries:
+            if isinstance(item, dict):
+                if item.get("status") in ("missing", "failed", "unavailable", "not_applicable"):
+                    continue
+                item = item.get("path")
+            if isinstance(item, str) and item.strip() and "://" not in item:
+                yield item
 
 
 def install(case_path, draft_path, out, files, fields=None):
@@ -54,16 +72,20 @@ def install(case_path, draft_path, out, files, fields=None):
     missing = (set(names) | set(fields or [])) - draft.keys()
     if missing:
         raise ValueError("Missing original output fields: " + ", ".join(sorted(missing)))
-    for name in files:
+    inspected = set()
+    for name in dict.fromkeys([*files, *output_references(draft)]):
         path = (out / name).resolve()
         path.relative_to(out.resolve())
+        if path.is_dir():
+            verify_bundle(path, ["figure.svg", "figure.pdf", "figure.png"])
+            inspected.add(path)
+            continue
         if not path.is_file() or path.stat().st_size == 0:
             raise ValueError("Missing artifact: " + str(name))
         checks = path.parent / "checks.json"
-        if checks.is_file():
-            expected = read(checks).get("artifacts", {}).get(path.name)
-            if expected and hashlib.sha256(path.read_bytes()).hexdigest() != expected:
-                raise ValueError("Artifact changed after verification: " + str(name))
+        if checks.is_file() and path.parent not in inspected:
+            verify_bundle(path.parent)
+            inspected.add(path.parent)
     out.mkdir(parents=True, exist_ok=True)
     content = json.dumps(draft, ensure_ascii=False, indent=2, allow_nan=False) + "\n"
     with tempfile.NamedTemporaryFile(mode="w", encoding="utf-8", dir=out, delete=False) as tmp:

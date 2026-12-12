@@ -3,23 +3,28 @@ import math
 
 import matplotlib as mpl
 from matplotlib.patches import Patch, Rectangle
+from layout import luminance
 
 from svg_checks import SVG, coordinates, geometry, paint, text_value
 
 
-def ordered_values(rows, field, requested):
+def ordered_values(rows, field, requested, *, allow_absent=False):
     values = list(dict.fromkeys(r[field] for r in rows))
     if requested is None:
         return values
+    if not isinstance(requested, list):
+        raise ValueError(f"{field}_order must be a list")
     order = [str(v) for v in requested]
-    if not order or len(set(order)) != len(order) or not set(values).issubset(order):
-        raise ValueError(f"{field}_order must include every observed category exactly once")
+    missing, extra = set(values) - set(order), set(order) - set(values)
+    if not order or len(set(order)) != len(order) or missing or (extra and not allow_absent):
+        raise ValueError(f"{field}_order must include each observed category exactly once. "
+                         f"Missing {sorted(missing)}, additional {sorted(extra)}")
     return order
 
 
 def draw_matrix(ax, panel, rows, index):
-    xs = ordered_values(rows, "x", panel.get("x_order"))
-    ys = ordered_values(rows, "y", panel.get("y_order"))
+    xs = ordered_values(rows, "x", panel.get("x_order"), allow_absent=True)
+    ys = ordered_values(rows, "y", panel.get("y_order"), allow_absent=True)
     present = {}
     for row in rows:
         key = row["x"], row["y"]
@@ -53,13 +58,10 @@ def draw_matrix(ax, panel, rows, index):
             color = missing_color if row["value"] is None else mpl.colors.to_hex(scale.to_rgba(row["value"]))
             ax.add_patch(Rectangle((x - .5, y - .5), 1, 1, facecolor=color, edgecolor="none", gid=gid))
             if panel.get("annotate") and row["value"] is not None:
-                rgb = mpl.colors.to_rgb(color)
-                linear = [v / 12.92 if v <= .04045 else ((v + .055) / 1.055) ** 2.4 for v in rgb]
-                luminance = sum(w * v for w, v in zip((.2126, .7152, .0722), linear))
                 label_id = gid + "-value"
                 labels[label_id] = str(row["raw"]["value"])
                 ax.text(x, y, labels[label_id], ha="center", va="center", gid=label_id,
-                        color="black" if luminance > .179 else "white")
+                        color="black" if luminance(color) > .179 else "white")
     ax.set(xlim=(-.5, len(xs)-.5), ylim=(len(ys)-.5, -.5), xlabel=panel["xlabel"],
            ylabel=panel["ylabel"], title=panel.get("title", ""))
     ax.set_xticks(range(len(xs)), xs, rotation=panel.get("rotation", 0))
@@ -120,5 +122,5 @@ def verify_matrix(groups, panel):
     for i, path in enumerate(paths):
         paint(path, "fill", cmap((i + .5) / len(paths)), key)
     for gid, label in panel["svg_labels"].items():
-        if text_value(groups[gid]) != label:
+        if gid not in groups or text_value(groups[gid]) != label.replace("\n", ""):
             raise ValueError(f"SVG heatmap label mismatch: {gid}")

@@ -1,0 +1,14 @@
+{
+  "style": {"size_mm": [178, 88], "columns": 2, "font_pt": 9, "dpi": 300, "png_mode": "RGB",
+            "series_colors": {"Ref": "#245579", "Test": "#b4491b"}},
+  "panels": [
+    {"kind": "bar", "title": "A    Sample dispersion", "source": "treatments.csv",
+     "x": "condition", "y": "signal_mV", "series": "group", "n": "n", "show_n": true,
+     "error": "sd_mV", "error_meaning": "±1 SD", "ylim": [0, 22],
+     "xlabel": "Condition", "ylabel": "Signal (mV)"},
+    {"kind": "bar", "title": "B    Precision of the mean", "source": "treatments.csv",
+     "x": "condition", "y": "signal_mV", "series": "group", "n": "n", "show_n": true,
+     "error": "sem_mV", "error_meaning": "±1 SEM", "ylim": [0, 22],
+     "xlabel": "Condition", "ylabel": "Signal (mV)"}
+  ]
+}
